@@ -56,7 +56,6 @@ namespace Commander
         static constexpr uint32 CHANNEL_CHECK_MS = 200;
         static constexpr float SPOT_REACHED_YD = 2.0f;
         static constexpr float MAX_STEP_Z = 4.0f;
-        static constexpr float LOS_EYE_HEIGHT = 2.0f;
         static constexpr float MAX_PATH_DETOUR = 1.8f;
         static constexpr float RUN_YD_PER_SEC = 7.0f;
         static constexpr uint32 HOLD_EXTRA_MS = 500;

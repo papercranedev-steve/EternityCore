@@ -21,7 +21,15 @@
  * The cells are ranked by slip + walk first; AreaValue values the best MAX_EVALUATED. The
  * caster moves when the best cell beats standing here by more than SpotCost::Walk(MOVE_MARGIN_SEC).
  * The best MAX_SPOTS cells are handed on: the cerebellum checks sight and path (live) in that order.
- * Pure (facts and plan).
+ *
+ * Sight (2026-11-29, rivendare-20261129-011514: planned from a spot that did not see the
+ * centre, the cast check refused it every tick and the mage cast nothing for 21 s): the
+ * spell's line from the caster's eyes to the centre (SightCache::Point / LivePoint, the line of
+ * TeamBotAI::CanTryToCastSpellAt). Here is valid only when it sees the centre; a cell is valued
+ * only when it does (kept answers, at most SIGHT_CHECKS new ones per Pick; an unknown cell
+ * waits for a later refresh). The cells keep their order, so when the far ones do not see the
+ * centre the nearer ones that do come next.
+ * Facts and plan, and the position field's sight cache.
  */
 
 #ifndef MANGOS_COMMANDER_AREA_SPOT_H
@@ -42,6 +50,12 @@ namespace Commander
         static constexpr float MOVE_MARGIN_SEC = 1.0f;
         static constexpr uint32 MAX_EVALUATED = 3;
         static constexpr uint32 MAX_SPOTS = 3;
+        static constexpr uint32 SIGHT_CHECKS = 12;
+
+        // The spell's line from `from` (the caster's eyes, PartyMemberFacts::eyeHeight) to a
+        // ground point (header "Sight"). No position field: true (nothing to check with).
+        bool SeesPoint(WorldModel const& world, PartyMemberFacts const& caster, Position3 const& from,
+                       Position3 const& to);
 
         struct Choice
         {

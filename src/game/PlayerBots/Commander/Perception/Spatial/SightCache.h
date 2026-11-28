@@ -19,6 +19,14 @@
  *
  * LiveFromCell(viewer, cell, to): Live from the ground the viewer will stand on at a cell.
  *
+ * Point(eyeHeight, from, to, budget) / LivePoint(eyeHeight, from, to): the line of a spell cast
+ * at a point (a ground area spell, TeamBotAI::CanTryToCastSpellAt -> WorldObject::IsWithinLOS):
+ * from `eyeHeight` above `from` to POINT_HEIGHT above `to`, on the map of the last build
+ * (SetMap, PositionFieldBuilder). For the brain, which has positions and no units
+ * (2026-11-29, rivendare-20261129-011514: the area phase planned a Blizzard from a spot that
+ * did not see its centre; the cast check refused it for 21 s and the mage cast nothing).
+ * Point keeps its answers per pair of cells like Cells (its own table: another target height).
+ *
  * PathFailed / MarkPathFailed: a short memo of failed path checks (below), kept here since the
  * same modules use it on the same cells. StandFailed / MarkStandFailed: the same for a cell the
  * bot stood on and did not see the target from.
@@ -35,6 +43,7 @@
 #include <vector>
 
 class Unit;
+class Map;
 
 namespace Commander
 {
@@ -57,6 +66,12 @@ namespace Commander
         static constexpr float STAND_Z_TOLERANCE = 1.0f;
         static bool LiveFromCell(Unit const* viewer, Position3 const& cell, Position3 const& to);
         Sight Cells(Unit const* viewer, Position3 const& from, Position3 const& to, uint32& budget);
+
+        // A spell at a point (header). WorldObject::IsWithinLOS's default target height.
+        static constexpr float POINT_HEIGHT = 2.0f;
+        void SetMap(Map const* map);
+        bool LivePoint(float eyeHeight, Position3 const& from, Position3 const& to) const;
+        Sight Point(float eyeHeight, Position3 const& from, Position3 const& to, uint32& budget);
 
         // The walk of `walker` to the cell of `to` failed SafeRoute::PathIsSafe (`tight`: on the
         // hard line) within PATH_FAIL_MS, from the cell it stands in now. The stance modules
@@ -105,6 +120,9 @@ namespace Commander
         };
         std::unordered_map<uint64, Entry> m_entries;
         uint32 m_mapId = 0;
+        std::unordered_map<uint64, Entry> m_points;
+        Map const* m_map = nullptr;
+        uint32 m_pointsMapId = 0;
     };
 }
 

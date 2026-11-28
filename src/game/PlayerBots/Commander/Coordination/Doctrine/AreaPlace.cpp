@@ -41,6 +41,9 @@ namespace AreaPlace
         Position3 side;
         if (!AreaCentre::NearSide(r.from, anchor.pos, covered, spell.radius, side))
             return out;
+        // The moved centre is cast at too: seen from where it is cast (AreaSpot.h "Sight").
+        if (!AreaSpot::SeesPoint(world, m, r.from, side))
+            return out;
         AreaValue::Request moved = r;
         moved.centre = side;
         AreaValue::Result const v = AreaValue::Evaluate(world, moved);
@@ -49,13 +52,13 @@ namespace AreaPlace
         out.request = moved;
         out.value = v;
         // Here: the moved centre is nearer the spot, not always nearer the caster.
-        if (PackResolver::Distance(m.pos, side) > spell.range)
+        if (PackResolver::Distance(m.pos, side) > spell.range || !AreaSpot::SeesPoint(world, m, m.pos, side))
             out.netHere = 0.0f;
         if (out.move)
         {
             std::vector<Position3> spots;
             for (Position3 const& s : out.spots)
-                if (PackResolver::Distance(s, side) <= spell.range)
+                if (PackResolver::Distance(s, side) <= spell.range && AreaSpot::SeesPoint(world, m, s, side))
                     spots.push_back(s);
             out.spots = spots;
         }
@@ -70,7 +73,8 @@ namespace AreaPlace
         AreaValue::Request r = base;
         r.from = m.pos;
         r.centre = AreaCentre::AheadOf(lead, m.pos, spell.radius);
-        if (PackResolver::Distance(m.pos, r.centre) > spell.range || spell.periodSec <= 0.0f)
+        if (PackResolver::Distance(m.pos, r.centre) > spell.range || spell.periodSec <= 0.0f ||
+            !AreaSpot::SeesPoint(world, m, m.pos, r.centre))
             return out;
         AreaValue::Result const v = AreaValue::Evaluate(world, r);
         if (!v.valid)

@@ -151,6 +151,7 @@ namespace WorldModelBuilder
             f.mana = unit->GetPower(POWER_MANA);
             f.maxMana = unit->GetMaxPower(POWER_MANA);
             f.pos = PositionOf(unit);
+            f.eyeHeight = unit->GetCollisionHeight();
             f.standAt = f.pos;
             if (unit->IsMoving() && unit->movespline && !unit->movespline->Finalized())
             {

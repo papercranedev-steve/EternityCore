@@ -636,6 +636,10 @@ namespace Commander
         // The spot it holds for the others (FieldSpots: a cell another member stands on or walks
         // to is taken last among equally good ones, position field doc section 6).
         Position3 standAt;
+        // Its eyes above its feet (Unit::GetCollisionHeight): where a spell's line of sight
+        // starts (WorldObject::IsWithinLOSAtPosition). The brain's sight checks from a position
+        // (SightCache::Point / LivePoint, AreaSpot::SeesPoint) use it.
+        float eyeHeight = 2.0f;
         ObjectGuid victim;          // who this member is attacking
         ObjectGuid selection;       // players (bots too): what is selected
         // Bots: the first live enemy carrying one of the raid marks the player told this bot to

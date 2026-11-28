@@ -136,6 +136,7 @@ namespace Commander
         field.worldVersion = world.version;
         if (!m_sight)
             m_sight = std::make_shared<SightCache>();
+        m_sight->SetMap(map);
         field.sight = m_sight;
 
         // 1. Blocks within COVER_YD of a participant, nearest first.

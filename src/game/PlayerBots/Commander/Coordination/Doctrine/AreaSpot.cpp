@@ -6,6 +6,7 @@
 #include "Commander/Perception/Spatial/HazardZones.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
 #include "Commander/Perception/Spatial/PositionField.h"
+#include "Commander/Perception/Spatial/SightCache.h"
 #include "Commander/Perception/Values/AggroTurnCost.h"
 #include "Commander/Perception/Values/Exposure.h"
 #include "Commander/Perception/Values/SpotCost.h"
@@ -44,6 +45,13 @@ namespace AreaSpot
                                                   centre, spell.radius, p, 0.0f);
         float const speed = sec > 0.0f ? gap / sec : AggroTurnCost::RUN_YARDS_PER_SEC;
         return Exposure::ChannelLoss(world, m, gap, speed, channelSec);
+    }
+
+    bool SeesPoint(WorldModel const& world, PartyMemberFacts const& m, Position3 const& from, Position3 const& to)
+    {
+        if (!world.field || !world.field->sight)
+            return true;
+        return world.field->sight->LivePoint(m.eyeHeight, from, to);
     }
 
     std::vector<CasterCell> CasterCells(WorldModel const& world, TeamPlan const& plan, PartyMemberFacts const& m,
@@ -91,7 +99,7 @@ namespace AreaSpot
         // Here.
         bool const idleHere = world.field && world.field->At(m.pos) && world.field->At(m.pos)->idle;
         out.hereValid = PackResolver::Distance(m.pos, base.centre) <= spell.range && !idleHere &&
-                        (!evaluate || hereValue.valid);
+                        (!evaluate || hereValue.valid) && SeesPoint(world, m, m.pos, base.centre);
         out.hereNet = hereValue.valid ? hereValue.net : 0.0f;
         float const hereScore = out.hereNet - (evaluate ? 0.0f : slipAt(m.pos));
         out.value = hereValue;
@@ -123,12 +131,16 @@ namespace AreaSpot
         float const tie = SpotCost::Walk(world, m, PositionField::CELL_YD * PATH_FACTOR / RUN_YD_PER_SEC);
         FieldSpots::PreferFree(cells, cheap, [](Cell const& c) { return c.taken; }, tie);
 
-        // The best few, valued from there.
+        // The best few that see the centre (header "Sight"), valued from there.
         std::vector<Cell> valued;
+        uint32 sightBudget = SIGHT_CHECKS;
         for (Cell& c : cells)
         {
             if (valued.size() >= MAX_EVALUATED)
                 break;
+            if (world.field->sight &&
+                world.field->sight->Point(m.eyeHeight, c.pos, base.centre, sightBudget) != SightCache::Sight::Yes)
+                continue;
             if (evaluate)
             {
                 AreaValue::Request r = base;

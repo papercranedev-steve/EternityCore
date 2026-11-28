@@ -7,6 +7,7 @@
 #include "Commander/Perception/Spatial/HazardZones.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
 #include "Commander/Perception/Spatial/SafeRoute.h"
+#include "Commander/Perception/Spatial/SightCache.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "Commander/Perception/WorldModel.h"
 #include "Commander/CommanderMgr.h"
@@ -63,8 +64,9 @@ namespace Commander
             SafeRoute::IdleCreatures const idle(me);
             if (idle.Near(spot))
                 return false;
-            if (!map->isInLineOfSight(spot.x, spot.y, spot.z + AB::LOS_EYE_HEIGHT,
-                                      centre.x, centre.y, centre.z + AB::LOS_EYE_HEIGHT))
+            // The cast's own line from there (CanTryToCastSpellAt: the eyes to 2 yd above the point).
+            if (!me->IsWithinLOSAtPosition(spot.x, spot.y, spot.z, centre.x, centre.y, centre.z, true,
+                                           SightCache::POINT_HEIGHT))
                 return false;
             return SafeRoute::PathIsSafe(me, idle, spot, AB::MAX_PATH_DETOUR);
         }
@@ -350,7 +352,24 @@ namespace Commander
             if (ground > INVALID_HEIGHT && std::fabs(ground - at.z) <= AB::MAX_STEP_Z)
                 at.z = ground;
             if (!bot->CanTryToCastSpellAt(at.x, at.y, at.z, spell))
+            {
+                // Written to the decision log as a dropped order: the brain plans it again next
+                // refresh (from a place that sees the point, AreaSpot.h "Sight"); without a
+                // record the caster stood there with no decision at all (rivendare-20261129-011514).
+                if (!me->IsWithinLOS(at.x, at.y, at.z))
+                    p.reason = "area phase: the point is out of sight from here";
+                else if (me->GetDistance(at.x, at.y, at.z, SizeFactor::None) > bot->SpellMaxRange(me, spell))
+                    p.reason = "area phase: the point is out of range from here";
+                else
+                    return;     // the global cooldown, its mana: the next tick
+                p.action.atPoint = true;
+                p.action.x = at.x;
+                p.action.y = at.y;
+                p.action.z = at.z;
+                p.SetValue(0.0f, 0.0f);
+                out.push_back(p);
                 return;
+            }
             p.action.atPoint = true;
             p.action.x = at.x;
             p.action.y = at.y;

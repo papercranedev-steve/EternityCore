@@ -73,6 +73,60 @@ namespace Commander
         return sees ? Sight::Yes : Sight::No;
     }
 
+    void SightCache::SetMap(Map const* map)
+    {
+        m_map = map;
+        uint32 const id = map ? map->GetId() : 0;
+        if (id != m_pointsMapId)
+        {
+            m_points.clear();
+            m_pointsMapId = id;
+        }
+    }
+
+    bool SightCache::LivePoint(float eyeHeight, Position3 const& from, Position3 const& to) const
+    {
+        // No map (not built yet): no answer to refuse with.
+        if (!m_map)
+            return true;
+        return m_map->isInLineOfSight(from.x, from.y, from.z + eyeHeight, to.x, to.y, to.z + POINT_HEIGHT);
+    }
+
+    SightCache::Sight SightCache::Point(float eyeHeight, Position3 const& from, Position3 const& to, uint32& budget)
+    {
+        if (!m_map)
+            return Sight::Unknown;
+        int32 const fx = PositionField::CellOf(from.x), fy = PositionField::CellOf(from.y);
+        int32 const tx = PositionField::CellOf(to.x), ty = PositionField::CellOf(to.y);
+        uint8 const eye = uint8(std::min(255.0f, eyeHeight / EYE_STEP + 0.5f));
+        uint32 const now = WorldTimer::getMSTime();
+        uint64 const key = PairKey(fx, fy, tx, ty);
+        auto const it = m_points.find(key);
+        if (it != m_points.end())
+        {
+            Entry const& e = it->second;
+            if (e.eye == eye && std::fabs(e.fromZ - from.z) <= Z_TOLERANCE && std::fabs(e.toZ - to.z) <= Z_TOLERANCE &&
+                WorldTimer::getMSTimeDiff(e.atMs, now) <= KEEP_MS)
+                return e.sees ? Sight::Yes : Sight::No;
+        }
+        if (budget == 0)
+            return Sight::Unknown;
+        --budget;
+        float const half = PositionField::CELL_YD * 0.5f;
+        Position3 const a{ fx * PositionField::CELL_YD + half, fy * PositionField::CELL_YD + half, from.z };
+        Position3 const b{ tx * PositionField::CELL_YD + half, ty * PositionField::CELL_YD + half, to.z };
+        bool const sees = LivePoint(eyeHeight, a, b);
+        if (m_points.size() >= MAX_ENTRIES)
+            m_points.clear();
+        Entry& e = m_points[key];
+        e.fromZ = from.z;
+        e.toZ = to.z;
+        e.atMs = now;
+        e.eye = eye;
+        e.sees = sees;
+        return sees ? Sight::Yes : Sight::No;
+    }
+
     bool SightCache::PathFailed(Unit const* walker, Position3 const& to, bool tight) const
     {
         uint64 const w = walker->GetObjectGuid().GetRawValue();
