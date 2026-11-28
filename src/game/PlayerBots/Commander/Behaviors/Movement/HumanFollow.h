@@ -138,18 +138,24 @@ namespace HumanFollow
 
     // Close (user 2026-11-28): the leader within SealedRoom::CLOSE_FOLLOW_YD of a boss door that
     // shuts when the boss starts (BossPrep::seal; Baron Rivendare's gate shut with the bots
-    // outside, rivendare-20261128-190203). Every bot follows CLOSE_DIST_MIN..MAX right behind
-    // him, its side the personality's scaled to CLOSE_SIDE_MAX; no lead in front (the tank
-    // would step through first), no drift, idle acts, sitting or spreading; it starts at once
-    // (CLOSE_* style). A leader who walks in has them through with him before the door shuts
-    // (the boss's first pulse comes 0-2 s after he is in reach). The leader past the door:
-    // the places are in front of him towards the boss (behind him may still be outside), and
-    // FollowSpot does not move them back (InSealedRoom). A new close place only when the wanted
-    // one moved CLOSE_REISSUE_YD.
+    // outside, rivendare-20261128-190203). No lead in front (the tank would step through
+    // first), no drift, idle acts, sitting or spreading.
+    // Fix (user 2026-11-29): the places were 1.5-2.5 yd behind him, and behind was too late:
+    // the fight starts about 1 yd outside the door (the aura's 30 yd, the door 28 yd from him)
+    // and the door shuts at his first pulse, 0.2-0.8 s after the leader stepped into reach
+    // (rivendare-20261129-012043: all four 5-6 yd outside; -011514, 20261128-235925). Now:
+    //  - the leader outside and out of reach: beside him, as deep towards the boss as he is,
+    //    CLOSE_DIST_MIN..MAX to the personality's side across the doorway (the other side when
+    //    its own leaves SealedRoom::HALF_WIDTH_YD of the middle), moved back where that would
+    //    be in reach;
+    //  - the leader in reach or past the door (GoesInSealedRoom): ENTER_YD inside the door,
+    //    the same side, and FollowSpot does not move it back outside;
+    //  - every bot starts the moment he moves (no reaction, startOnPoint).
+    // A new close place only when the wanted one moved CLOSE_REISSUE_YD.
     constexpr float CLOSE_DIST_MIN = 1.5f;
     constexpr float CLOSE_DIST_MAX = 2.5f;
-    constexpr float CLOSE_SIDE_MAX = 0.4f;          // radians
-    constexpr uint32 CLOSE_REACTION_MS = 100;
+    constexpr uint32 CLOSE_REACTION_MS = 0;
+    constexpr float CLOSE_MIN_OFFSET = 0.5f;        // a close place on the leader: this far off him
     constexpr float CLOSE_START_SLACK = 0.8f;
     constexpr float CLOSE_STOP_SLACK = 0.3f;
     constexpr float CLOSE_REISSUE_YD = 0.75f;
@@ -202,9 +208,9 @@ namespace HumanFollow
     // The sealed room whose door `leader` is near (CLOSE_*; TeamPlan::bossPreps of the bot's
     // commander, out of the fight only), or false.
     bool NearSealedRoom(Player const* bot, Unit const* leader, SealedRoom& out);
-    // `leader` is past the door of that room: FollowSpot must not move the close place back
-    // behind him (outside the door).
-    bool InSealedRoom(Player const* bot, Unit const* leader);
+    // `leader` is past the door of that room or within its boss's reach: the close place is
+    // inside, and FollowSpot must not move it back outside the door.
+    bool GoesInSealedRoom(Player const* bot, Unit const* leader);
 
     // A new place in the bot's preferred part of its zone (behind `leader`, in front for the
     // lead), MIN_GAP from the team's other members where possible (FollowSpot not asked: the

@@ -224,18 +224,46 @@ namespace HumanFollow
             return p;
         }
 
-        // The close place at a sealed room's door (CLOSE_*): behind the leader, in front of him
-        // towards the boss once he is past the door; the personality's depth and side, scaled.
+        bool GoesIn(SealedRoom const& seal, Position3 const& leader)
+        {
+            return seal.Inside(leader) || seal.InReach(leader);
+        }
+
+        // The close place at a sealed room's door (CLOSE_*), as an offset in the leader's frame:
+        // beside him as deep as he is while he is outside and out of reach, ENTER_YD inside
+        // once he goes in; the personality's side and distance.
         FollowSpot::Offset ClosePlace(Player const* bot, Unit const* leader, float heading, SealedRoom const& seal)
         {
             Personality const p = Of(bot);
             float const share = Clamp01((p.offset.dist - DIST_MIN) / (DIST_MAX - DIST_MIN));
-            float const side = std::remainder(p.offset.angle - float(M_PI), 2.0f * float(M_PI)) / SIDE_MAX * CLOSE_SIDE_MAX;
-            float const center = seal.Inside(PosOf(leader))
-                ? std::remainder(seal.Bearing() - heading, 2.0f * float(M_PI)) : float(M_PI);
+            float const sign = std::remainder(p.offset.angle - float(M_PI), 2.0f * float(M_PI)) >= 0.0f ? 1.0f : -1.0f;
+            Position3 const at = PosOf(leader);
+
+            Position3 want;
+            if (GoesIn(seal, at))
+                want = seal.PointAt(SealedRoom::ENTER_YD, sign * share * SealedRoom::HALF_WIDTH_YD);
+            else
+            {
+                float const gap = CLOSE_DIST_MIN + share * (CLOSE_DIST_MAX - CLOSE_DIST_MIN);
+                float const across = seal.Across(at);
+                float side = across + sign * gap;
+                // (the other side when its own would leave the doorway and the other is nearer its middle)
+                if (std::fabs(side) > SealedRoom::HALF_WIDTH_YD && std::fabs(across - sign * gap) < std::fabs(side))
+                    side = across - sign * gap;
+                // As deep as he is, but out of reach (off the line it is nearer the boss than he is).
+                float const toBoss = seal.PastDoor(seal.boss);
+                float const safe = seal.pullYd + SealedRoom::SAFE_MARGIN_YD;
+                float past = seal.PastDoor(at);
+                if (std::fabs(side) < safe)
+                    past = std::min(past, toBoss - std::sqrt(safe * safe - side * side));
+                want = seal.PointAt(past, side);
+            }
+
+            float const dx = want.x - at.x;
+            float const dy = want.y - at.y;
             FollowSpot::Offset o;
-            o.dist = CLOSE_DIST_MIN + share * (CLOSE_DIST_MAX - CLOSE_DIST_MIN);
-            o.angle = center + side;
+            o.dist = std::max(CLOSE_MIN_OFFSET, std::sqrt(dx * dx + dy * dy));
+            o.angle = std::remainder(std::atan2(dy, dx) - heading, 2.0f * float(M_PI));
             return o;
         }
 
@@ -271,10 +299,10 @@ namespace HumanFollow
         return false;
     }
 
-    bool InSealedRoom(Player const* bot, Unit const* leader)
+    bool GoesInSealedRoom(Player const* bot, Unit const* leader)
     {
         SealedRoom seal;
-        return NearSealedRoom(bot, leader, seal) && seal.Inside(PosOf(leader));
+        return NearSealedRoom(bot, leader, seal) && GoesIn(seal, PosOf(leader));
     }
 
     bool Leads(Player const* bot, Unit const* leader)
@@ -503,6 +531,7 @@ namespace HumanFollow
             s.reactionMs = std::min(s.reactionMs, CLOSE_REACTION_MS);
             s.startSlack = std::min(s.startSlack, CLOSE_START_SLACK);
             s.stopSlack = std::min(s.stopSlack, CLOSE_STOP_SLACK);
+            s.startOnPoint = true;
         }
         s.faceArc = p.faceArc;
         s.turnDelayMs = p.turnDelayMs;

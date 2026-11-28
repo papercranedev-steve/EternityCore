@@ -53,7 +53,8 @@ bool FollowMovementGenerator<T>::IsFarEnoughToMoveStationaryFollower(T &owner) c
     // follow point is startSlack away. Before, the leader walking towards it came closer, so the
     // tank leading the way stood until the leader had walked through it and was offset +
     // startSlack past it, then ran behind at the leader's speed.
-    if (std::cos(m_fAngle) <= 0.0f || (!i_target->IsMoving() && i_target->movespline->Finalized()))
+    if ((!m_style.startOnPoint && std::cos(m_fAngle) <= 0.0f) ||
+        (!i_target->IsMoving() && i_target->movespline->Finalized()))
         return false;
     float const d = m_fOffset + owner.GetObjectBoundingRadius() + i_target->GetObjectBoundingRadius();
     float const px = i_target->GetPositionX() + d * std::cos(m_heading + m_fAngle);

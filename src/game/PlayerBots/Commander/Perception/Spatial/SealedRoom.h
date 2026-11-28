@@ -35,10 +35,13 @@ namespace Commander
         // Out of pullYd by this much at least to count as safely outside.
         static constexpr float SAFE_MARGIN_YD = 1.0f;
         // The leader within this of the door, the boss not started: the bots follow close
-        // behind him (HumanFollow), so they come through with him if he goes in.
+        // beside him (HumanFollow CLOSE_*), so they come through with him if he goes in.
         static constexpr float CLOSE_FOLLOW_YD = 30.0f;
         // Where the others walk to behind the tank: this far past the door.
         static constexpr float ENTER_YD = 6.0f;
+        // Close followers stay within this of the doorway's middle, across it (a guess on the
+        // safe side, not the door's measured width: a place by the wall would walk round it).
+        static constexpr float HALF_WIDTH_YD = 3.0f;
 
         // How far `p` is past the door towards the boss; > 0 inside the room.
         float PastDoor(Position3 const& p) const
@@ -49,6 +52,23 @@ namespace Commander
             return (p.x - door.x) * ax + (p.y - door.y) * ay;
         }
         bool Inside(Position3 const& p) const { return PastDoor(p) > 0.0f; }
+
+        // How far `p` is off the line from the door to the boss, sideways (signed: left > 0).
+        float Across(Position3 const& p) const
+        {
+            float ax = 0.0f, ay = 0.0f;
+            if (!Axis(ax, ay))
+                return 0.0f;
+            return -(p.x - door.x) * ay + (p.y - door.y) * ax;
+        }
+
+        // Within pullYd of the boss: standing there starts him (his first pulse within 2 s).
+        bool InReach(Position3 const& p) const
+        {
+            float const dx = p.x - boss.x;
+            float const dy = p.y - boss.y;
+            return dx * dx + dy * dy <= pullYd * pullYd;
+        }
 
         // Outside the room and out of pullYd of the boss (+ SAFE_MARGIN_YD): standing there starts nothing.
         bool SafeOutside(Position3 const& p) const
@@ -69,12 +89,18 @@ namespace Commander
         // The point `yd` past the door on the way to the boss (the door's height).
         Position3 PointPast(float yd) const
         {
+            return PointAt(yd, 0.0f);
+        }
+
+        // The point `past` yd past the door and `across` yd off its line (PastDoor, Across).
+        Position3 PointAt(float past, float across) const
+        {
             Position3 out = door;
             float ax = 0.0f, ay = 0.0f;
             if (Axis(ax, ay))
             {
-                out.x += ax * yd;
-                out.y += ay * yd;
+                out.x += ax * past - ay * across;
+                out.y += ay * past + ax * across;
             }
             return out;
         }
