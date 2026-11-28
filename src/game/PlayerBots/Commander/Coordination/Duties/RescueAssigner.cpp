@@ -9,8 +9,10 @@
 #include "Commander/Perception/Values/SurvivalValue.h"
 #include "Commander/Perception/Tanks.h"
 #include "Commander/Perception/WorldModel.h"
+#include "Commander/Trace/Trace.h"
 #include <algorithm>
 #include <limits>
+#include <string>
 
 namespace Commander
 {
@@ -108,10 +110,22 @@ namespace Commander
             // The area phase counts on the tanks' taunts for the enemies it turns (AreaPhase,
             // this refresh's situation step): a taunt spent outside its area pays that.
             float const areaReserve = plan.area.TauntReserveOutside(e.guid);
+            // Calculation trace: every way tried and its points, the ones that do not pay too
+            // (rivendare-20261129-011514: a Sentry on the rogue for 12 s, the tank's Taunt
+            // ready, and no rescue need at all; nothing told why).
+            std::string tried;
+            auto const note = [&tried](ObjectGuid bot, uint32 spellId, char const* why, float benefit, float cost)
+            {
+                if (!Trace::On())
+                    return;
+                tried += Trace::Format("%s{\"bot\":\"%s\",\"spell\":%u,\"why\":\"%s\",\"b\":%.2f,\"c\":%.2f}",
+                    tried.empty() ? "" : ",", Trace::Guid(bot).c_str(), spellId, why, benefit, cost);
+            };
             auto const add = [&](ObjectGuid bot, uint32 spellId, RescueValue::Option o)
             {
                 if (spellId && bot != victimGuid)
                     o.cost += areaReserve;
+                note(bot, spellId, o.Net() > 0.0f ? "pays" : "does not pay", o.benefit, o.cost);
                 if (o.Net() <= 0.0f)
                     return;
                 DutyCandidate c;
@@ -130,7 +144,10 @@ namespace Commander
             {
                 float const distance = PackResolver::Distance(tank->pos, e.pos);
                 if (distance > TANK_REACH)
+                {
+                    note(tank->guid, 0, "out of reach", 0.0f, 0.0f);
                     continue;
+                }
                 float const tankRate = LooseEnemy::TankRate(world, tank->guid);
                 // On the hard line (RouteFact::safeTight, 2026-11-15, stockade-20261115-010336: the
                 // player pulled a cell, the opposite cell's margin closed the door to the tank for
@@ -140,12 +157,22 @@ namespace Commander
                                          RouteRisk::Blocked(world, *tank, e, true);
                 if (!walkBlocked)
                     add(tank->guid, 0, RescueValue::Threat(world, e, victim, *tank, tankRate, distance));
+                else
+                    note(tank->guid, 0, "walk blocked", 0.0f, 0.0f);
                 for (TauntAbility const& t : tank->taunts)
                 {
                     if (noTaunt)
                         break;
                     if (walkBlocked && distance - e.boundingRadius > t.maxRange)
+                    {
+                        note(tank->guid, t.spellId, "walk blocked, out of its range", 0.0f, 0.0f);
                         continue;
+                    }
+                    if (!t.ready || !e.InSightOf(tank->guid))
+                    {
+                        note(tank->guid, t.spellId, !t.ready ? "not ready" : "out of sight", 0.0f, 0.0f);
+                        continue;
+                    }
                     RescueValue::Option o = RescueValue::Taunt(world, e, victim, *tank, t, tankRate, distance, enemyDps);
                     // Kept for an enemy on this tank about to wipe its threat (Knock Away).
                     o.cost += RescueValue::WipeReserve(world, *tank, t, e.guid);
@@ -174,6 +201,10 @@ namespace Commander
                 for (ThreatDropAbility const& a : member->threatDrops)
                     add(member->guid, a.spellId, RescueValue::ThreatDrop(world, e, *member, a));
 
+            if (Trace::On())
+                Trace::Emit("rescue", Trace::Format("loose %s on %s: %u that pay%s", Trace::Guid(e.guid).c_str(),
+                        Trace::Guid(victimGuid).c_str(), uint32(need.candidates.size()), tanks.empty() ? ", no tank bot" : ""),
+                    "{\"tried\":[" + tried + "]}");
             if (!need.candidates.empty())
                 out.push_back(std::move(need));
         }

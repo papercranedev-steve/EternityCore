@@ -152,6 +152,24 @@ namespace Commander
             return nullptr;
         }
 
+        // `e` hits its holder (a tank, an off-tank holding it, a tank-like ally), or the party
+        // has no tank bot that can act (nobody else would take it).
+        bool HeldOrNoTankBot(WorldModel const& world, TeamPlan const& plan, EnemyFacts const& e)
+        {
+            bool const tankBot = std::any_of(world.party.begin(), world.party.end(), [](PartyMemberFacts const& m)
+                { return m.isBot && !m.isPet && m.CanAct() && Tanks::IsTank(m); });
+            if (!tankBot)
+                return true;
+            if (e.victim.IsEmpty())
+                return false;
+            if (plan.doctrine.OffTankHolds(e.victim, e.guid))
+                return true;
+            if (PartyMemberFacts const* v = world.FindMember(e.victim))
+                return Tanks::IsHolder(*v);
+            AllyFacts const* a = world.FindAlly(e.victim);
+            return a && a->tankLike;
+        }
+
         // Moved from FocusAssigner::Apply (2026-11-07): the focus is chosen where the targets are.
         void ChooseFocus(WorldModel const& world, std::vector<DutyResult> const& results, TeamPlan& plan)
         {
@@ -254,8 +272,11 @@ namespace Commander
             // The player's target (player combat doc T1, user 2026-11-28): what a real player who
             // is not a tank hits is the focus when it is allowed and worth PLAYER_FOCUS_SHARE of
             // the best; before the sticky rule (he switched: the party follows him).
+            // Only once a tank holds it (user 2026-11-29: "the damage dealers switch to the player's
+            // target only after the tank has it"; rivendare-20261129-011514: the rogue followed the
+            // player onto a Sentry the tank never touched and held it 12 s), or with no tank bot.
             if (EnemyFacts const* his = PlayerTarget(world))
-                if (his->guid != best->guid && allowed(*his))
+                if (his->guid != best->guid && allowed(*his) && HeldOrNoTankBot(world, plan, *his))
                 {
                     FocusScore s = FocusAssigner::Evaluate(world, *his);
                     if (s.score > 0.0f && s.score >= TargetAssigner::PLAYER_FOCUS_SHARE * bestScore.score)

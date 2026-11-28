@@ -50,9 +50,16 @@ namespace DamageTargets
             holder = Tanks::IsHolder(*v);
         else if (AllyFacts const* a = world.FindAlly(e.victim))
             holder = a->tankLike;
-        // On a healer or another damage dealer: taking it is not worse.
+        // On a healer or another damage dealer (a real player too): taking it is not worse, unless
+        // someone else is taking it off its victim (a tank's taunt or threat, the victim's own
+        // threat drop, RescueAssigner): then hitting it now pulls it to this bot instead (user
+        // 2026-11-29, rivendare-20261129-011514: the rogue took a Sentry from the player and
+        // held it 12 s). Nobody is: the old rule, the damage dealers take it.
         if (!holder)
-            return true;
+        {
+            RescueDuty const* rescue = ctx.plan.FindRescueOf(e.guid);
+            return !rescue || rescue->bot == bot.guid || rescue->way == RescueWay::Save;
+        }
         float const room = ThreatView::Headroom(e, bot.guid);
         float const needed = staying ? ThreatRoom::Stop(world, bot.guid, e, ctx.tickSec)
                                      : ThreatRoom::Enter(world, bot.guid, e, ctx.tickSec);
