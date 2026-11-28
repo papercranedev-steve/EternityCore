@@ -282,6 +282,86 @@ namespace Commander
             return soon >= HealPlanBehavior::PARTY_MIN_HURT;
         }
 
+        // Someone is dying and a heal boost is ready or up (Inner Focus; user 2026-11-29: "if the
+        // tank is in danger while the priest holds the big party heal, cast it now: it is free,
+        // better than reading a Greater Heal"). The boosted party heal goes now when it reaches
+        // every dying member and lands before each would die; its value counts their deaths it
+        // prevents, as the single emergency heal does, and the mana the boost saves, so the
+        // arbiter takes it over a paid single heal that saves no more. False = none: the dying
+        // one's own heal (the single-target loop).
+        bool ProposeEmergencyPartyHeal(TeamBotAI const* bot, WorldModel const& world, HealPlan::Healer const& healer,
+                                       std::vector<Candidate> const& all, bool checkAggro,
+                                       std::function<float(float)> const& landSec, std::vector<Proposal>& out)
+        {
+            Player* me = bot->me;
+            ClassKit const& kit = bot->Kit();
+            SpellEntry const* boostSpell = nullptr;
+            HealPlan::Boost boost;
+            if (!ReadyBoost(bot, boostSpell, boost))
+                return false;
+            PartyMemberFacts const* self = world.FindMember(me->GetObjectGuid());
+            if (!self)
+                return false;
+            float const factor = 1.0f + std::min(1.0f, std::max(0.0f, boost.critChance)) * (HealPlan::CRIT_MULT - 1.0f);
+            SpellEntry const* best = nullptr;
+            PartyHealForecast::Result bestR;
+            float bestPenalty = 0.0f;
+            float bestMana = 0.0f;
+            for (SpellEntry const* spell : bot->m_spellListDirectHeal)
+            {
+                if (!PartyHealForecast::IsPartyHeal(spell) || kit.CombatHealUse(spell) == HealUse::Never ||
+                    !bot->CanTryToCastHeal(me, spell))
+                    continue;
+                float const castSec = landSec(float(spell->GetCastTime(me)) / 1000.0f);     // with the pushback
+                PartyHealForecast::Result const r = Scaled(PartyHealForecast::Of(bot, world, spell, castSec), factor);
+                if (r.effective <= 0.0f)
+                    continue;
+                // Every dying member: reached, and still alive when it lands.
+                bool saves = true;
+                float penalty = 0.0f;
+                float const nextChanceSec = std::max(HealPlan::GCD_SEC, castSec) + healer.tickSec * 2.0f;
+                for (Candidate const& c : all)
+                {
+                    if (c.assessment.need != HealPlan::Need::Emergency)
+                        continue;
+                    bool const reached = std::any_of(r.targets.begin(), r.targets.end(),
+                        [&c](PartyHealForecast::Reach const& t) { return t.guid == c.guid && t.effective > 0.0f; });
+                    if (!reached || castSec + HealPlan::LANDING_MARGIN_SEC >= c.assessment.timeToDie)
+                    {
+                        saves = false;
+                        break;
+                    }
+                    if (c.assessment.timeToDie < nextChanceSec)
+                        penalty += c.deathPenalty;
+                }
+                if (!saves || (best && r.effective <= bestR.effective))
+                    continue;
+                if (checkAggro && ThreatBehavior::HealPullLossOf(bot, world, me, spell, r.effective) > 0.0f)
+                    continue;
+                best = spell;
+                bestR = r;
+                bestPenalty = penalty;
+                bestMana = HealSpells::ManaCost(me, spell);
+            }
+            if (!best)
+                return false;
+            Proposal p;
+            p.kind = ProposalKind::HealOrder;
+            p.tier = ProposalTier::Urgent;
+            p.source = "heal";
+            p.reason = "emergency: boost, party heal now";
+            p.action.type = BotActionType::Cast;
+            p.action.target = me->GetObjectGuid();
+            p.action.spell = best;
+            p.action.prepSpell = boostSpell;
+            float benefit = Value::Points(world, bestR.effective) + bestPenalty;
+            if (boost.free)
+                benefit += ManaWorth::Points(world, *self, bestMana);
+            p.SetValue(benefit, Value::Points(world, bestR.heal - bestR.effective));
+            out.push_back(p);
+            return true;
+        }
+
         // A party heal around the healer (Prayer of Healing, every rank; header "Party heal").
         bool ProposePartyHeal(TeamBotAI const* bot, WorldModel const& world, HealPlan::Healer const& healer,
                               std::vector<Candidate> const& all, bool checkAggro,
@@ -291,7 +371,9 @@ namespace Commander
             ClassKit const& kit = bot->Kit();
             for (Candidate const& c : all)
                 if (c.assessment.need == HealPlan::Need::Emergency)
-                    return false;   // the dying one first, by its own heal
+                    // The dying one first: by its own heal, or by the boosted party heal when it
+                    // lands in time on every dying one (ProposeEmergencyPartyHeal).
+                    return ProposeEmergencyPartyHeal(bot, world, healer, all, checkAggro, landSec, out);
 
             // The castable ranks; one that someone it reaches would not last for is out (that
             // one's own heal first).

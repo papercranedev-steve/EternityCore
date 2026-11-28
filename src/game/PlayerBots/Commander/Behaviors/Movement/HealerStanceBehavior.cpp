@@ -361,7 +361,11 @@ namespace Commander
         ctx.enemies = Exposure::Turnable(world, ctx.self->guid);
 
         // Someone is about to die and can be healed from here: heal first. Not when standing in
-        // an idle creature's reach: the arbiter weighs the emergency heal order against the walk.
+        // an idle creature's reach or in the enemies' melee: the arbiter weighs the emergency
+        // heal order against the walk (an emergency heal still goes first, MakeUnsafeProposal).
+        // Until 2026-11-29 the melee did not count here: the priest stood on the tank for 20 s
+        // while the tank was low, four Sentries' cleaves on it, and died (rivendare-20261129-011514).
+        bool const inMelee = !ctx.prepare && MinGap(ctx, ctx.here) < DANGER_ENEMY_GAP;
         bool anyInjured = false;
         for (PartyMemberFacts const& m : world.party)
         {
@@ -369,7 +373,7 @@ namespace Commander
                 continue;
             if (m.healthPct < INJURED_PCT)
                 anyInjured = true;
-            if (!unsafe && m.healthPct < URGENT_HEALTH_PCT && Distance2d(ctx.here, m.pos) <= HEAL_RANGE &&
+            if (!unsafe && !inMelee && m.healthPct < URGENT_HEALTH_PCT && Distance2d(ctx.here, m.pos) <= HEAL_RANGE &&
                 (m.guid == ctx.self->guid || Los(me, ctx.here, m.pos)))
                 return;
         }
