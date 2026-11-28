@@ -198,6 +198,22 @@ namespace Commander
         bool IsInside(std::vector<HazardZone> const& zones, uint8 roleBit, Position3 const& pos,
                       ObjectGuid spare = ObjectGuid());
 
+        // Way out (user 2026-11-29: Rivendare's Unholy Aura, 30 yd around him, fills his room
+        // and the party voice told the player "watch your feet" there): `member` can step out
+        // of `zone` and still do its job. True when a position field cell in the band
+        // WAY_OUT_RING_YD .. + WAY_OUT_BAND_YD outside the zone (FieldSpots::Collect, reached by
+        // the grid walk) is outside every non-Range zone dangerous to `roleBit` and keeps the
+        // job: melee and tanks their victim within MELEE_JOB_YD, ranged their victim within
+        // JOB_RANGE_YD, healers the hit taker (Tanks::HitTaker) within JOB_RANGE_YD; a member
+        // of unknown role (all bits) its victim within JOB_RANGE_YD, if any. No line of sight or
+        // path checks. No position field (built whenever the party fights): true, not known.
+        static constexpr float WAY_OUT_RING_YD = 1.0f;
+        static constexpr float WAY_OUT_BAND_YD = 8.0f;
+        static constexpr float MELEE_JOB_YD = 5.0f;
+        static constexpr float JOB_RANGE_YD = 30.0f;
+        bool HasWayOut(WorldModel const& world, std::vector<HazardZone> const& zones, HazardZone const& zone,
+                       PartyMemberFacts const& member, uint8 roleBit);
+
         char const* KindName(HazardKind kind);
     }
 }

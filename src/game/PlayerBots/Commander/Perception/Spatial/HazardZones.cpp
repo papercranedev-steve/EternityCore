@@ -1,6 +1,8 @@
 #include "Commander/Perception/Spatial/HazardZones.h"
 #include "Commander/Perception/Values/CastValue.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
+#include "Commander/Perception/Spatial/FieldSpots.h"
+#include "Commander/Perception/Tanks.h"
 #include "Commander/Perception/Profiles/ProfileStore.h"
 #include "Commander/Perception/Profiles/BossSheets.h"
 #include "Commander/Perception/Profiles/SpellTags.h"
@@ -572,6 +574,58 @@ namespace HazardZones
         for (HazardZone const& z : zones)
             if (z.DangerousTo(roleBit) && (spare.IsEmpty() || z.aim != spare) && Covers(z, pos))
                 return true;
+        return false;
+    }
+
+    bool HasWayOut(WorldModel const& world, std::vector<HazardZone> const& zones, HazardZone const& zone,
+                   PartyMemberFacts const& member, uint8 roleBit)
+    {
+        if (!world.field)
+            return true;
+
+        // What the member must stay near (header): nothing = any cell out of the zones does.
+        bool hasJob = false;
+        Position3 jobAt;
+        float jobYd = JOB_RANGE_YD;
+        bool const allRoles = (roleBit & (HAZARD_HEALER | HAZARD_RANGED | HAZARD_MELEE)) ==
+                              (HAZARD_HEALER | HAZARD_RANGED | HAZARD_MELEE);
+        if (roleBit == HAZARD_HEALER)
+        {
+            PartyMemberFacts const* taker = Tanks::HitTaker(world);
+            if (taker && taker->guid != member.guid)
+            {
+                hasJob = true;
+                jobAt = taker->pos;
+            }
+        }
+        else if (EnemyFacts const* victim = world.FindEnemy(member.victim))
+        {
+            hasJob = true;
+            jobAt = victim->pos;
+            if (!allRoles && (roleBit & (HAZARD_MELEE | HAZARD_TANK)))
+                jobYd = MELEE_JOB_YD;
+        }
+
+        FieldSpots::Query q;
+        q.center = zone.center;
+        q.minYd = zone.Cone() ? 0.0f : zone.radius + WAY_OUT_RING_YD;
+        q.maxYd = zone.radius + WAY_OUT_RING_YD + WAY_OUT_BAND_YD;
+        for (FieldSpots::Spot const& c : FieldSpots::Collect(world, member, q))
+        {
+            if (!c.reached)
+                continue;
+            if (hasJob && PackResolver::Distance(c.pos, jobAt) > jobYd)
+                continue;
+            bool clear = true;
+            for (HazardZone const& z : zones)
+                if (z.kind != HazardKind::Range && z.DangerousTo(roleBit) && Covers(z, c.pos))
+                {
+                    clear = false;
+                    break;
+                }
+            if (clear)
+                return true;
+        }
         return false;
     }
 

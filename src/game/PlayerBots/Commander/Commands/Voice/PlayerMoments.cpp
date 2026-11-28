@@ -7,7 +7,8 @@
  *    over the bot that can raise him says so (still in his body: don't release; a ghost: come
  *    back to the corpse), or nobody can and the party waits; back on his feet near us later.
  *  - In the fight: the tank going for an enemy on a human who is not a tank; a human standing in
- *    an area on the ground or a pulse dangerous to him (HAZARD_SAY_MS).
+ *    an area on the ground or a pulse dangerous to him (HAZARD_SAY_MS), when he has a way out
+ *    of it (HazardZones::HasWayOut).
  *  - His long buffs on bots, out of a fight, gathered into one thanks (BUFF_SETTLE_MS).
  *  - Praise, after a fight, one line at most and PRAISE_GAP_MS apart (praise is worth something
  *    because it is rare): his heal reached a bot below CLOSE_CALL_PCT that lived; his interrupt
@@ -229,7 +230,10 @@ namespace Commander
                 auto const was = m_hazardSince.find(key);
                 uint32 const since = was != m_hazardSince.end() ? was->second : nowMs;
                 standing[key] = since;
-                if (WorldTimer::getMSTimeDiff(since, nowMs) >= HAZARD_SAY_MS)
+                // Nowhere to go where he can still play (Unholy Aura fills Rivendare's room):
+                // telling him to move is no help.
+                if (WorldTimer::getMSTimeDiff(since, nowMs) >= HAZARD_SAY_MS &&
+                    HazardZones::HasWayOut(world, zones, z, m, roleBit))
                     Say("voice.player.hazard", HealerBot(world), VoiceTier::Urgent, nowMs, { { "name", MemberName(map, m.guid) } },
                         "phz:" + key + ":" + fight, 10 * MINUTE * IN_MILLISECONDS);
             }
