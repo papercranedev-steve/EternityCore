@@ -18,6 +18,9 @@ namespace IncomingTimeline
     namespace
     {
         uint32 const HORIZON_MS = uint32(HORIZON_SEC * 1000.0f);
+        // Two players' bounding radii (about 0.39 each), which the server's chain search adds
+        // to a range (ReachedFrom).
+        float const CHAIN_PAIR_REACH_YD = 0.8f;
 
         struct Hit
         {
@@ -302,6 +305,14 @@ namespace IncomingTimeline
             if (chain <= 1)
                 return radius > 0.0f && PackResolver::Distance(first->pos, m.pos) <= radius;
 
+            // No radius in the effect: Spell::SetTargetMap takes the spell's max range (a
+            // creature's Cleave, 15623: melee range, so whoever stands within it of the victim,
+            // nearest first, facing not counted), the units' bounding radii on top
+            // (IsWithinDistInMap). Until 2026-11-29 such a chain reached nobody here, and the
+            // priest standing on the tank took four Sentries' cleaves unforeseen
+            // (rivendare-20261129-011514).
+            if (radius <= 0.0f)
+                radius = Spells::GetSpellMaxRange(sSpellRangeStore.LookupEntry(spell->rangeIndex)) + CHAIN_PAIR_REACH_YD;
             float const range = spell->DmgClass == SPELL_DAMAGE_CLASS_MELEE
                 ? radius : radius + float(chain) * CHAIN_SPELL_JUMP_RADIUS;
             Position3 const& center = spell->HasAttribute(SPELL_ATTR_EX2_CHAIN_FROM_CASTER) ? e.pos : first->pos;
