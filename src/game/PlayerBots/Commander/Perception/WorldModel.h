@@ -495,6 +495,9 @@ namespace Commander
         // them at random, SpellEntry::MaxAffectedTargets).
         uint32 maxTargets = 0;
         float range = 0.0f;         // onTarget: how far the centre may be
+        // A cone in front of the caster (Cone of Cold): its full width in radians
+        // (SpellTags::ConeArc), 0 = a circle. The caster turns first (AreaCast::facing).
+        float coneArc = 0.0f;
         float slowPct = 0.0f;       // ClassKit::AreaDamageSpell::slowPct (Improved Blizzard)
         // Off cooldown, its power (any type), can act and cast: now or after a warrior's stance
         // swap within the rage it may lose (TeamBotAI::IsReadyWithStance).
@@ -1159,6 +1162,12 @@ namespace Commander
         // In WorldModel::targeted because the boss module listed it (IEncounter::ListEnemies):
         // the party must kill it though it does not fight us (Flamelash's Burning Spirits).
         bool listed = false;
+        // It goes away by itself this many seconds from now, and the party loses `expiryPoints`
+        // if it is still alive then (Rivendare's Death Pact: each skeleton left heals him).
+        // Boss modules fill it (IEncounter::AddFacts); 0 = nothing known. FocusAssigner and the
+        // area spells' kill value (AreaValue.h "Kill value") read it.
+        float expiresInSec = 0.0f;
+        float expiryPoints = 0.0f;
         FleeFacts flee;
 
         // Every spell (interruptible or not) seen cast by it since it joined our lists, with the

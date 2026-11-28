@@ -35,6 +35,10 @@ namespace AreaIntent
         {
             if ((!s.ready && s.spellId != m.areaChannel.spellId) || s.periodSec <= 0.0f)
                 continue;
+            // A cone (Cone of Cold, 10 s cooldown) is a finisher on what stands in front, not
+            // the spell the tactic plans the threat and the caster's place by.
+            if (s.coneArc > 0.0f)
+                continue;
             float const rate = s.tickThreat / s.periodSec;
             if (rate > bestRate)
             {

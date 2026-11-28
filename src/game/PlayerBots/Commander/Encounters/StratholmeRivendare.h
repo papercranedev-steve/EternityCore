@@ -16,8 +16,13 @@
  * (voice.boss.sealed.gather).
  *
  * In the fight (Refresh): the gate shut with a member outside: said once
- * (voice.boss.sealed.locked_out). Nothing else: his skeletons (Raise Dead) are the generic
- * modules'.
+ * (voice.boss.sealed.locked_out). His skeletons (Raise Dead, 6 every 15 s) are the generic
+ * modules' fodder, with one fact from here (AddFacts): Raise Dead's aura on him (17473, 12 s)
+ * triggers Death Pact (17471) when it ends; every Mindless Skeleton still alive then dies and
+ * heals him DEATH_PACT_HEAL (rivendare-20261129-012342: 12000 in one fight). So each skeleton
+ * gets EnemyFacts::expiresInSec = the aura left and expiryPoints = the fight that heal adds
+ * (Value::FightExtension, his missing health shared out): the kill order and the area spells'
+ * kill value (AreaValue.h) then want them dead before it.
  *
  * Known limits: a member left outside only waits at the gate (no way in until the fight is
  * over); a healer still outside in the 0-2 s before the first pulse may take its place outside.
@@ -52,18 +57,29 @@ namespace Commander
         // A member this near the gate on the outside counts as shut out (not one that ran off).
         static constexpr float LOCKED_OUT_YD = 40.0f;
 
+        // Death Pact (header): Raise Dead's aura on him triggers it when it ends.
+        static constexpr uint32 NPC_MINDLESS_SKELETON = 11197;
+        static constexpr uint32 SPELL_RAISE_DEAD_AURA = 17473;
+        // His heal per skeleton it takes (spell 17471, rivendare-20261129-012342: 2000 each).
+        static constexpr float DEATH_PACT_HEAL = 2000.0f;
+
         char const* GetId() const override { return "rivendare"; }
         bool Matches(WorldModel const& world, uint32 mapId) const override;
         void Refresh(TeamBotAI* bot, WorldModel const& world) override;
+        void AddFacts(WorldModel& world) override;
         void BeforePull(WorldModel const& world, std::vector<BossPrep>& out) const override;
         void OnReset() override;
 
     private:
         static SealedRoom Room();
+        void ReadDeathPact(TeamBotAI* bot, WorldModel const& world);
+        void CheckGate(TeamBotAI* bot, WorldModel const& world);
 
         ObjectGuid m_gate;
         uint32 m_lastSearchMs = 0;
         bool m_lockedOutSaid = false;
+        // Ms until his Death Pact (Raise Dead's aura left), read in Refresh; 0 = no aura.
+        uint32 m_pactInMs = 0;
     };
 }
 

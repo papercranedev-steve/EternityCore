@@ -4,6 +4,7 @@
 #include "Commander/Perception/Forecast/Runners.h"
 #include "Commander/Coordination/Doctrine/AreaSpot.h"
 #include "Commander/Coordination/Doctrine/TacticalDoctrine.h"
+#include "Commander/Coordination/Duties/FocusAssigner.h"
 #include "Commander/Perception/Spatial/PositionField.h"
 #include "Commander/Coordination/TeamPlan.h"
 #include "Commander/Perception/Forecast/ThreatGap.h"
@@ -116,8 +117,18 @@ namespace Commander
             bool shield = false;            // its own shield first
             float shieldGain = 0.0f;
             ObjectGuid centre;
+            ObjectGuid aim;                 // a cone: the enemy it is turned to
             std::vector<Position3> spots;   // move: AreaSpot's cells, best first
         };
+
+        // The orientation (0 .. 2 pi) from `from` to `to`.
+        float FacingTo(Position3 const& from, Position3 const& to)
+        {
+            float o = std::atan2(to.y - from.y, to.x - from.x);
+            if (o < 0.0f)
+                o += 2.0f * float(M_PI);
+            return o;
+        }
 
         // What the casts planned so far put on the enemies (header "Several casters"): their
         // damage (AreaValue::Request::others) and their threat (the tank's wait).
@@ -459,9 +470,11 @@ namespace Commander
             {
                 AreaValue::Result const& v = c->value;
                 data += Trace::Format(",\"net\":%.2f,\"benefit\":%.2f,\"cost\":%.2f,\"turnLoss\":%.2f,\"mana\":%.2f,\"power\":%.2f,"
+                                      "\"kill\":%.2f,\"killed\":%u,"
                                       "\"targets\":%u,\"turning\":%u,\"shieldGain\":%.2f,\"move\":%s,\"moveCost\":%.2f,"
                                       "\"netHere\":%.2f,\"score\":%.2f",
-                    v.net, v.benefit, v.cost, v.turnLoss, v.mana, v.power, uint32(v.targets.size()), uint32(v.turning.size()),
+                    v.net, v.benefit, v.cost, v.turnLoss, v.mana, v.power, v.killValue, uint32(v.killed.size()),
+                    uint32(v.targets.size()), uint32(v.turning.size()),
                     c->shieldGain, c->move ? "true" : "false", c->moveCost, c->netHere, c->score);
             }
             Trace::Emit("areacand", label, data + "}");
@@ -471,7 +484,8 @@ namespace Commander
         // centre), valued with the casts planned so far. False: none pays.
         bool BestOf(WorldModel const& world, TeamPlan const& plan, AreaPlan const& prev, PartyMemberFacts const& m,
                     Planned const& planned, std::vector<ObjectGuid> const& busy,
-                    std::function<bool(EnemyFacts const&)> const& forbidden, Candidate& best)
+                    std::function<bool(EnemyFacts const&)> const& forbidden,
+                    std::function<float(EnemyFacts const&)> const& harm, Candidate& best)
         {
             bool found = false;
             AreaCast const* prevCast = prev.CastOf(m.guid);
@@ -495,13 +509,17 @@ namespace Commander
                     TraceCandidate(m, spell, nullptr, "the tank moves the fight", nullptr);
                     continue;
                 }
+                // A cone (Cone of Cold): one candidate turned to each enemy within its radius,
+                // cast from here (`centres` are the enemies it is aimed at).
+                bool const cone = !spell.onTarget && spell.coneArc > 0.0f;
                 std::vector<EnemyFacts const*> centres;
                 if (ground && !runners.empty())
                     centres.push_back(runners.front().facts);
-                else if (spell.onTarget)
+                else if (spell.onTarget || cone)
                 {
                     for (EnemyFacts const& e : world.enemies)
-                        if (e.acting && !e.crowdControlled && !e.onAllyOnly && e.health)
+                        if (e.acting && !e.crowdControlled && !e.onAllyOnly && e.health &&
+                            (!cone || PackResolver::Distance(m.pos, e.pos) - e.boundingRadius <= spell.radius))
                             centres.push_back(&e);
                 }
                 else
@@ -518,8 +536,18 @@ namespace Commander
                     c.request.forbidden = forbidden;
                     c.request.noHold = NoHoldOf(plan);
                     c.request.others = planned.damage;
+                    c.request.harm = harm;
                     c.centre = e ? e->guid : ObjectGuid();
-                    if (e && ground)
+                    if (e && cone)
+                    {
+                        c.centre = ObjectGuid();
+                        c.aim = e->guid;
+                        c.request.centre = m.pos;
+                        c.request.facing = FacingTo(m.pos, e->pos);
+                        c.value = AreaValue::Evaluate(world, c.request);
+                        c.netHere = c.value.valid ? c.value.net : 0.0f;
+                    }
+                    else if (e && ground)
                     {
                         // A ground channel: the user's placement rules (AreaPlace.h).
                         AreaPlace::Choice const ch = runners.empty()
@@ -609,7 +637,8 @@ namespace Commander
                     }
 
                     c.score = c.value.net + c.shieldGain;
-                    if (prevCast && prevCast->spellId == spell.spellId && prevCast->centre == c.centre)
+                    if (prevCast && prevCast->spellId == spell.spellId && prevCast->centre == c.centre &&
+                        prevCast->aim == c.aim)
                         c.score += AreaPhaseAssigner::STICKY_POINTS;
                     bool const pays = c.value.net + c.shieldGain > 0.0f;
                     TraceCandidate(m, spell, e, pays ? "pays" : "does not pay", &c);
@@ -680,6 +709,17 @@ namespace Commander
         if (plan.fightSpot.moving)
             busy.push_back(plan.fightSpot.tank);
         std::function<bool(EnemyFacts const&)> const forbidden = [&plan](EnemyFacts const& e) { return plan.AreaKeepsUnbroken(e); };
+        // AreaValue::Request::harm (its "Kill value"): the kill order's harm rate, once per enemy.
+        std::vector<std::pair<ObjectGuid, float>> harmOf;
+        std::function<float(EnemyFacts const&)> const harm = [&world, &harmOf](EnemyFacts const& e)
+        {
+            for (auto const& h : harmOf)
+                if (h.first == e.guid)
+                    return h.second;
+            float const v = FocusAssigner::Evaluate(world, e).harmRate;
+            harmOf.emplace_back(e.guid, v);
+            return v;
+        };
         Planned planned;
 
         // 1. The channels running: each one is its caster's spell.
@@ -733,7 +773,7 @@ namespace Commander
                     a.CastBy(m.guid) || a.WaitOf(m.guid))
                     continue;
                 Candidate c;
-                if (BestOf(world, plan, prev, m, planned, busy, forbidden, c) && (!found || c.score > best.score))
+                if (BestOf(world, plan, prev, m, planned, busy, forbidden, harm, c) && (!found || c.score > best.score))
                 {
                     best = c;
                     found = true;
@@ -761,6 +801,10 @@ namespace Commander
             c.caster = m.guid;
             c.spellId = best.request.spell->spellId;
             c.centre = best.centre;
+            c.aim = best.aim;
+            if (!best.aim.IsEmpty())
+                c.facing = best.request.facing;
+            c.killed = best.value.killed;
             c.centrePos = best.request.centre;
             c.spot = best.request.from;
             c.spots = best.spots;

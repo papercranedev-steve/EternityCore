@@ -1112,6 +1112,13 @@ namespace Commander
         // Ground spell: the enemy the centre is placed by (AreaPlace.h: the pile's anchor or the
         // first runner); empty = around the caster.
         ObjectGuid centre;
+        // A cone around the caster (Cone of Cold, AreaSpellFacts::coneArc): the enemy it is
+        // turned to and the orientation to cast it at (BotAction::facing); empty = no cone.
+        ObjectGuid aim;
+        float facing = 0.0f;
+        // Targets the whole spell kills (AreaValue::Result::killed): AreaRoomBehavior keeps no
+        // room from them, the spell is the answer to them.
+        std::vector<ObjectGuid> killed;
         Position3 centrePos;         // ground spell: the point it is cast at (BotAction::atPoint)
         Position3 spot;              // Move: where to cast from (spots[0])
         // Move: the best cells first (AreaSpot.h); the cerebellum takes the first that passes
@@ -1141,6 +1148,11 @@ namespace Commander
         bool Targets(ObjectGuid enemy) const
         {
             return std::find(targets.begin(), targets.end(), enemy) != targets.end();
+        }
+
+        bool Kills(ObjectGuid enemy) const
+        {
+            return std::find(killed.begin(), killed.end(), enemy) != killed.end();
         }
     };
 

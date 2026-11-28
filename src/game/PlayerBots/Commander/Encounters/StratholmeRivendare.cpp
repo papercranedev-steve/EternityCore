@@ -4,7 +4,11 @@
 
 #include "Commander/Encounters/StratholmeRivendare.h"
 #include "Commander/Encounters/EncounterHelpers.h"
+#include "Commander/Perception/Values/ValueModel.h"
+#include "Commander/Perception/WorldModel.h"
 #include "TeamBotAI.h"
+#include "Creature.h"
+#include "SpellAuras.h"
 #include "DBCStores.h"
 #include "GameObject.h"
 #include "GridSearchers.h"
@@ -12,6 +16,7 @@
 #include "Player.h"
 #include "SpellMgr.h"
 #include "Timer.h"
+#include <algorithm>
 #include <list>
 
 namespace Commander
@@ -69,7 +74,53 @@ namespace Commander
 
     void StratholmeRivendare::Refresh(TeamBotAI* bot, WorldModel const& world)
     {
-        if (m_lockedOutSaid || !bot || !bot->me->IsInWorld())
+        m_pactInMs = 0;
+        if (!bot || !bot->me->IsInWorld())
+            return;
+        ReadDeathPact(bot, world);
+        CheckGate(bot, world);
+    }
+
+    void StratholmeRivendare::ReadDeathPact(TeamBotAI* bot, WorldModel const& world)
+    {
+        EnemyFacts const* baron = EncounterHelpers::FindEnemyByEntry(world, NPC_RIVENDARE);
+        if (!baron)
+            return;
+        Creature const* unit = bot->me->GetMap()->GetCreature(baron->guid);
+        SpellAuraHolder const* raise = unit ? unit->GetSpellAuraHolder(SPELL_RAISE_DEAD_AURA) : nullptr;
+        if (raise && raise->GetAuraDuration() > 0)
+            m_pactInMs = uint32(raise->GetAuraDuration());
+    }
+
+    void StratholmeRivendare::AddFacts(WorldModel& world)
+    {
+        if (!m_pactInMs)
+            return;
+        EnemyFacts const* baron = EncounterHelpers::FindEnemyByEntry(world, NPC_RIVENDARE);
+        if (!baron)
+            return;
+        uint32 skeletons = 0;
+        for (EnemyFacts const& e : world.enemies)
+            if (e.entry == NPC_MINDLESS_SKELETON && e.health)
+                ++skeletons;
+        if (!skeletons)
+            return;
+        // Each heal is capped by what he is missing, shared out over the skeletons left.
+        float const missing = float(baron->maxHealth - std::min(baron->health, baron->maxHealth));
+        float const heal = std::min(DEATH_PACT_HEAL, missing / float(skeletons));
+        float const points = heal > 0.0f ? Value::FightExtension(world, heal / Value::DealtDps(world)) : 0.0f;
+        for (EnemyFacts& e : world.enemies)
+        {
+            if (e.entry != NPC_MINDLESS_SKELETON || !e.health)
+                continue;
+            e.expiresInSec = float(m_pactInMs) / 1000.0f;
+            e.expiryPoints = points;
+        }
+    }
+
+    void StratholmeRivendare::CheckGate(TeamBotAI* bot, WorldModel const& world)
+    {
+        if (m_lockedOutSaid)
             return;
         EnemyFacts const* baron = EncounterHelpers::FindEnemyByEntry(world, NPC_RIVENDARE);
         if (!baron)

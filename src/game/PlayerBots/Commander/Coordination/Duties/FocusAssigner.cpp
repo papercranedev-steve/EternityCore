@@ -450,6 +450,13 @@ namespace Commander
             harm += summon.points / std::max(1.0f, summon.leftSec);
             AddReason(s.reason, "summons in %.1fs", summon.leftSec);
         }
+        // Lost if still alive when it goes away by itself (a boss module's fact: Death Pact),
+        // spread over the seconds left like the summons.
+        if (e.expiryPoints > 0.0f && e.expiresInSec > 0.0f)
+        {
+            harm += e.expiryPoints / std::max(1.0f, e.expiresInSec);
+            AddReason(s.reason, "expires in %.1fs", e.expiresInSec);
+        }
 
         s.harmRate = harm;
         s.score = harm / s.killSec;

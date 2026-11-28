@@ -57,9 +57,12 @@ namespace Commander
                 Player const* me = m_bot.me;
                 float const chill = me->HasSpell(12488) ? 0.65f : me->HasSpell(12487) ? 0.5f
                                   : me->HasSpell(11185) ? 0.3f : 0.0f;
-                // Cone of Cold is a slow for what runs at the mage (SlowCone; user 2026-11-12,
-                // doc .kiro/docs/2026-11-12-mage-hold.md 3.5), not an area damage spell.
-                return { { s.pBlizzard, true, chill }, { s.pArcaneExplosion, false }, { s.pBlastWave, false } };
+                // Cone of Cold is also a slow for what runs at the mage (SlowCone; user 2026-11-12,
+                // doc .kiro/docs/2026-11-12-mage-hold.md 3.5). Since 2026-11-29 (user: it kills
+                // fodder as well as Arcane Explosion does) also an area damage spell, a cone
+                // (AreaSpellFacts::coneArc): the area phase picks it or Arcane Explosion by value.
+                return { { s.pBlizzard, true, chill }, { s.pArcaneExplosion, false }, { s.pBlastWave, false },
+                         { s.pConeofCold, false } };
             }
 
             // Fireball for a fire build (more points in fire than in frost), else Frostbolt

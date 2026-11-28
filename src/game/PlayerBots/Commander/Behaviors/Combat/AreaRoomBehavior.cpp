@@ -158,6 +158,14 @@ namespace Commander
                 x.inMeleeSec = Runners::ArriveSec(*r.facts, self->pos, area, centre);
                 line.runners.push_back(x);
             }
+            // Header "Killed": the area phase's next spell for it kills them, no room to keep
+            // from them (user 2026-11-29, rivendare-20261129-012342: a Frostbolt stopped, then
+            // Frost Nova and Cone of Cold on skeletons one Arcane Explosion would have killed).
+            if (AreaCast const* mine = plan.area.CastOf(self->guid))
+                if (mine->step != AreaStep::Channel && !mine->killed.empty())
+                    line.runners.erase(std::remove_if(line.runners.begin(), line.runners.end(),
+                                                      [mine](Runner const& r) { return mine->Kills(r.facts->guid); }),
+                                       line.runners.end());
             return true;
         }
 

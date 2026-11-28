@@ -56,12 +56,27 @@
  * Later (Request::inSec, user 2026-11-29: adds run at whoever they hit while the caster walks
  * to its spot): every position of an enemy above (in the radius, melee reach of `from`, its
  * walk back) is where Runners::PosAfter puts it after inSec; health and threat stay as now.
+ * Kill value (Request::harm, user 2026-11-29, rivendare-20261129-012342: after one Arcane
+ * Explosion the mage left two full skeletons to the rogue, "less damage per mana than the
+ * filler", while each one left at Death Pact healed Rivendare 2000): for fodder (noHold) and
+ * enemies that cost something when they go away by themselves (EnemyFacts::expiryPoints),
+ * damage on them is worth what they do while alive, not only the fight it shortens. Each
+ * such target adds harm(e) x life(e) x dealt(n) / health: the share of its remaining life the
+ * spell takes off. life = health / the others' damage on it now (EnemyFacts::dealtBy, the
+ * caster's own left out), at most expiresInSec and AggroTurnCost::HORIZON_SEC (nobody on it:
+ * the cap). harm includes expiryPoints spread over expiresInSec (FocusAssigner), so a kill
+ * before the expiry gets all of it. Added to the benefit (Result::killValue) and counted as
+ * filler damage in the mana rule below (harm points / the filler's points per damage).
+ * Cone (AreaSpellFacts::coneArc, user 2026-11-29: Cone of Cold is an area spell too when it
+ * kills): targets within the arc around Request::facing from `from` (SpellTags::InCone,
+ * radius to their edge); the caster turns first.
  * Value of n ticks: benefit = LostAction(damage(n) / filler damage per second) [+ paid: the
- * filler's mana for that time, ManaWorth], cost = LostAction(n x period) + turn loss(n).
+ * filler's mana for that time, ManaWorth] + kill value(n), cost = LostAction(n x period) +
+ * turn loss(n).
  *   not paid  the whole spell is judged (user 2026-11-08: a Blizzard is paid in full at the
  *             start, so starting one planned to stop is wasted mana): net = value(all ticks) -
  *             ManaWorth(mana above what the filler spends in that time); not valid when it does
- *             less damage per mana than the filler.
+ *             less damage per mana than the filler (the kill value counted as damage).
  *   paid      the best n of the ticks left (the channel watch stops it only when every n loses).
  * Melee area spells (2026-11-26, warrior Whirlwind):
  *   At most N targets  AreaSpellFacts::maxTargets (Whirlwind 4, the server picks them at
@@ -118,6 +133,11 @@ namespace Commander
             // enemies are judged where Runners::PosAfter puts them then, those on the caster
             // running at `from` (header "Later"). 0 = where they are now.
             float inSec = 0.0f;
+            // Points per second the enemy costs while alive (the brain's FocusScore::harmRate),
+            // for the kill value (header "Kill value"); null = no kill value.
+            std::function<float(EnemyFacts const&)> harm;
+            // A cone spell (AreaSpellFacts::coneArc): the way the caster faces (radians).
+            float facing = 0.0f;
         };
 
         struct Result
@@ -131,8 +151,10 @@ namespace Commander
             float turnLoss = 0.0f;
             float mana = 0.0f;              // points of the mana (not paid)
             float power = 0.0f;             // points of the rage or energy (not paid)
+            float killValue = 0.0f;         // of `ticks`, in the benefit (header "Kill value")
             float net = 0.0f;
             std::vector<ObjectGuid> targets;
+            std::vector<ObjectGuid> killed;     // targets dead within `ticks`
             std::vector<ObjectGuid> turning;    // enemies that turn to the caster within `ticks`
         };
 

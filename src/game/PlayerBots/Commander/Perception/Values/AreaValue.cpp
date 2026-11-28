@@ -8,6 +8,7 @@
 #include "Commander/Perception/Forecast/ThreatRoom.h"
 #include "Commander/Perception/Forecast/ThreatView.h"
 #include "Commander/Perception/Values/ValueModel.h"
+#include "Commander/Perception/Profiles/SpellTags.h"
 #include "SpellMgr.h"
 #include <algorithm>
 #include <cmath>
@@ -85,6 +86,33 @@ namespace AreaValue
                 end = std::max(hit.at, end - delay);
             }
             return channelSec - end;
+        }
+
+        // Header "Cone": the arc's edges shrunk by this much (it turns, they move).
+        float const CONE_MARGIN_YD = 0.5f;
+
+        // Header "Kill value": its harm rate, 0 = no kill value for it (neither fodder nor
+        // anything lost when it goes away by itself).
+        float KillHarm(Request const& r, EnemyFacts const& e)
+        {
+            if (!r.harm || !((r.noHold && r.noHold(e)) || e.expiryPoints > 0.0f))
+                return 0.0f;
+            return std::max(0.0f, r.harm(e));
+        }
+
+        // Header "Kill value": how long it lives without this spell.
+        float LifeSec(EnemyFacts const& e, ObjectGuid caster, float otherAreaPerSec)
+        {
+            float rate = otherAreaPerSec;
+            for (DealtRate const& d : e.dealtBy)
+                if (d.source != caster)
+                    rate += d.dps;
+            float life = AggroTurnCost::HORIZON_SEC;
+            if (rate > 0.0f)
+                life = std::min(life, float(e.health) / rate);
+            if (e.expiresInSec > 0.0f)
+                life = std::min(life, e.expiresInSec);
+            return life;
         }
     }
 
@@ -174,6 +202,11 @@ namespace AreaValue
                 continue;
             Position3 const pos = posOf(e);
             if (PackResolver::Distance(r.centre, pos) - e.boundingRadius > spell.radius)
+                continue;
+            // Header "Cone": in front of the caster only.
+            if (spell.coneArc > 0.0f &&
+                !SpellTags::InCone(r.from.x, r.from.y, r.from.z, r.facing, spell.coneArc, spell.radius + e.boundingRadius,
+                                   pos.x, pos.y, pos.z, CONE_MARGIN_YD))
                 continue;
             if (r.forbidden && r.forbidden(e))
             {
@@ -273,18 +306,25 @@ namespace AreaValue
             float arriveSec = 0.0f;     // in melee reach of the caster (from the start)
         };
         std::vector<Turning> turning;
+        // Header "Kill value": killValue[n - 1] after n ticks; who dies at which tick.
+        std::vector<float> killValue(count, 0.0f);
+        std::vector<std::pair<ObjectGuid, uint32>> deaths;
         for (Target const& t : targets)
         {
             float const health = float(t.facts->health);
             // Header "Others": their damage comes off its health first.
-            float otherPerTick = 0.0f;
+            float otherPerSec = 0.0f;
             for (OtherDamage const& o : r.others)
                 if (o.enemy == t.facts->guid)
-                    otherPerTick += o.perSec * spell.periodSec;
+                    otherPerSec += o.perSec;
+            float const otherPerTick = otherPerSec * spell.periodSec;
+            float const harm = KillHarm(r, *t.facts);
+            float const life = harm > 0.0f ? LifeSec(*t.facts, self.guid, otherPerSec) : 0.0f;
             // healthAfter[n - 1]: its health after n ticks (theirs, then mine, each tick).
             std::vector<float> healthAfter(count, 0.0f);
             float hp = health;
             float dealt = 0.0f;
+            uint32 deathTick = 0;
             for (uint32 n = 1; n <= count; ++n)
             {
                 hp = std::max(0.0f, hp - otherPerTick);
@@ -293,7 +333,13 @@ namespace AreaValue
                 dealt += d;
                 damage[n - 1] += dealt;
                 healthAfter[n - 1] = hp;
+                if (harm > 0.0f && health > 0.0f)
+                    killValue[n - 1] += harm * life * dealt / health;
+                if (hp <= 0.0f && !deathTick)
+                    deathTick = n;
             }
+            if (deathTick)
+                deaths.emplace_back(t.facts->guid, deathTick);
             if (t.free)
                 continue;
             for (uint32 k = 1; k <= count; ++k)
@@ -333,6 +379,8 @@ namespace AreaValue
             float const share = float(spell.maxTargets) / float(targets.size());
             for (float& d : damage)
                 d *= share;
+            for (float& k : killValue)
+                k *= share;
         }
 
         // Enemies on the caster already hit it from their walk on (a channel only: pushback).
@@ -403,7 +451,8 @@ namespace AreaValue
             turnLoss += keptOnCaster(n);
             float const sec = float(n) * spell.periodSec;
             benefit = Value::LostAction(world, self, damage[n - 1] / fillerPerSec) +
-                      (fillerManaPerSec > 0.0f ? ManaWorth::Points(world, self, fillerManaPerSec * sec) : 0.0f);
+                      (fillerManaPerSec > 0.0f ? ManaWorth::Points(world, self, fillerManaPerSec * sec) : 0.0f) +
+                      killValue[n - 1];
             float const timeCost = Value::LostAction(world, self, sec);
             // The ticks the hits push off the end (a shield that holds keeps them: Ice Barrier,
             // "spells will not be interrupted"): that share of the spell's worth beyond its time.
@@ -422,11 +471,16 @@ namespace AreaValue
             out.benefit = benefit;
             out.cost = cost;
             out.turnLoss = turnLoss;
+            out.killValue = killValue[n - 1];
             out.net = benefit - cost;
             out.turning.clear();
             for (Turning const& x : turning)
                 if (x.tick <= n)
                     out.turning.push_back(x.guid);
+            out.killed.clear();
+            for (auto const& d : deaths)
+                if (d.second <= n)
+                    out.killed.push_back(d.first);
         };
 
         if (r.paid)
@@ -453,9 +507,13 @@ namespace AreaValue
         float b = 0.0f, c = 0.0f, l = 0.0f;
         valueOf(count, b, c, l);
         float const busySec = float(count) * spell.periodSec;
+        // Header "Kill value": its points as the filler damage that would earn them.
+        float const pointsPerSec = Value::ContributionPerSec(world, self);
+        float const worth = damage[count - 1] +
+            (pointsPerSec > 0.0f ? killValue[count - 1] * fillerPerSec / pointsPerSec : 0.0f);
         // Not less damage per mana than the filler (no fight length guess: adds come unannounced).
         if (spell.mana > 0.0f && self.fillerManaPerSec > 0.0f &&
-            damage[count - 1] / spell.mana < fillerPerSec / self.fillerManaPerSec)
+            worth / spell.mana < fillerPerSec / self.fillerManaPerSec)
         {
             out.invalid = "less damage per mana than the filler";
             return out;
@@ -466,7 +524,7 @@ namespace AreaValue
         out.power = 0.0f;
         if (spell.power > 0.0f && self.fillerPowerPerSec > 0.0f && spell.powerType == self.fillerPowerType)
         {
-            if (damage[count - 1] / spell.power < fillerPerSec / self.fillerPowerPerSec)
+            if (worth / spell.power < fillerPerSec / self.fillerPowerPerSec)
             {
                 out.invalid = "less damage per rage or energy than the filler";
                 return out;

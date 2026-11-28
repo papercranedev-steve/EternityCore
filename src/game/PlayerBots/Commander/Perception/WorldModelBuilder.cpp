@@ -1965,6 +1965,8 @@ namespace WorldModelBuilder
                     a.power = DamageSpells::PowerCost(me, spell);
                     a.powerType = uint8(spell->powerType);
                     a.radius = SpellTags::AreaRadius(spell);
+                    if (!k.onTarget)
+                        a.coneArc = std::max(0.0f, SpellTags::ConeArc(spell));
                     a.maxTargets = spell->MaxAffectedTargets;
                     if (k.onTarget)
                         a.range = CombatBotBaseAI::SpellMaxRange(me, spell);    // Arctic Reach: Blizzard 36 yd

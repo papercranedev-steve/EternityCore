@@ -47,6 +47,9 @@
  *   running): before 2026-11-14 it always left them to the area phase; now to the tank unless
  *   that round is safe. A walk to the tank already under way stops once the round is safe (the
  *   plan can come a refresh after the Frost Nova); nothing else is re-judged on the way.
+ * Killed (user 2026-11-29, rivendare-20261129-012342): runners the area phase's next spell
+ *   for the bot kills (AreaCast::killed: Arcane Explosion or Cone of Cold on fodder) are not
+ *   runners here: no Frost Nova, Blink, slow or cast stop for them; that spell is the answer.
  * Tier Urgent. While its own walk is under way: hold it; nobody running at it: stop it.
  * Values: Frost Nova benefit held(now); Blink the runners' hits and harassment while they
  * walk its distance again; cost LostAction(GCD) + ManaWorth(its mana).

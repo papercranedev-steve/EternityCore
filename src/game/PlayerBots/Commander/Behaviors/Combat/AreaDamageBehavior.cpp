@@ -334,6 +334,14 @@ namespace Commander
             // (Whirlwind from Battle Stance: the arbiter's DoCastWithStance swaps first)
             if (!bot->CanCastWithStance(me, spell))
                 return;
+            // A cone: turned the plan's way first (Cone of Cold).
+            if (!a.aim.IsEmpty())
+            {
+                // (to where the aimed enemy is now; the plan is a refresh old)
+                Unit const* aim = me->GetMap()->GetUnit(a.aim);
+                p.action.facing = aim ? me->GetAngle(aim) : a.facing;
+                p.reason = "area phase: the whole cone pays";
+            }
         }
         else
         {
