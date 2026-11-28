@@ -1074,6 +1074,10 @@ namespace Commander
         ObjectGuid facingAt;
         // UNIT_FIELD_BOUNDINGRADIUS: area spells and melee reach start at its edge, not its centre.
         float boundingRadius = 0.0f;
+        // Its profile has a melee chained hit (Cleave, SpellTags::MeleeChainRadius): the hit on
+        // its victim also lands on whoever stands within this of the victim, edge to edge,
+        // behind it or not. The largest of its spells; 0 = none.
+        float meleeChainYd = 0.0f;
         float speed = 0.0f;             // run speed now, yards per second (slows included)
         bool slowed = false;            // a speed decrease is on it
         bool rooted = false;            // UNIT_STATE_ROOT (Frost Nova): stands, still hits what is in reach

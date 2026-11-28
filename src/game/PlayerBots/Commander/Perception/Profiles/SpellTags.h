@@ -65,6 +65,12 @@ namespace Commander
         // Lightning: EffectChainTarget > 1 on a damage effect). They are not area spells
         // (IsAreaOfEffectSpell), so the area checks missed them.
         bool ChainsToNearby(SpellEntry const* spell);
+        // A melee chained hit that jumps from the caster's target (a creature's Cleave: melee
+        // damage class, a chained damage effect on TARGET_UNIT_ENEMY, not
+        // SPELL_ATTR_EX2_CHAIN_FROM_CASTER): how far from the target, edge to edge, the next
+        // targets are taken (Spell::SetTargetMap: the effect radius, else the spell's max
+        // range, 5 yd for melee range). Facing is not checked. 0 = not such a spell.
+        float MeleeChainRadius(SpellEntry const* spell);
 
         // Takes all its target's threat away on the caster's list (SPELL_EFFECT_MODIFY_THREAT_PERCENT
         // -100 on the target), or the script effects that do it (SCRIPTED_THREAT_WIPES): cast on

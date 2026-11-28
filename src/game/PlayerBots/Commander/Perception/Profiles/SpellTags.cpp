@@ -182,6 +182,22 @@ namespace SpellTags
         return false;
     }
 
+    float MeleeChainRadius(SpellEntry const* spell)
+    {
+        if (!spell || spell->DmgClass != SPELL_DAMAGE_CLASS_MELEE || !ChainsToNearby(spell) ||
+            spell->HasAttribute(SPELL_ATTR_EX2_CHAIN_FROM_CASTER))
+            return 0.0f;
+        for (uint32 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+        {
+            if (spell->EffectChainTarget[i] <= 1 || spell->EffectImplicitTargetA[i] != TARGET_UNIT_ENEMY)
+                continue;
+            if (spell->EffectRadiusIndex[i])
+                return Spells::GetSpellRadius(sSpellRadiusStore.LookupEntry(spell->EffectRadiusIndex[i]));
+            return Spells::GetSpellMaxRange(sSpellRangeStore.LookupEntry(spell->rangeIndex));
+        }
+        return 0.0f;
+    }
+
     float MeleeSplashRadius(SpellEntry const* spell)
     {
         switch (spell->Id)

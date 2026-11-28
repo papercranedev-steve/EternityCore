@@ -207,6 +207,57 @@ namespace Commander
             return false;
         }
 
+        // Header "off its face": a backwards step away from `enemy`, still in its melee reach.
+        void ProposeOffFace(TeamBotAI const* bot, WorldModel const& world, PartyMemberFacts const& self,
+                            Unit* enemy, std::vector<Proposal>& out)
+        {
+            EnemyFacts const* facts = world.FindEnemy(enemy->GetObjectGuid());
+            if (!facts || facts->meleeChainYd <= 0.0f || facts->victim != self.guid || enemy->IsMoving())
+                return;
+            Player* me = bot->me;
+            Position3 const here = Here(me);
+            Position3 at;
+            at.x = enemy->GetPositionX();
+            at.y = enemy->GetPositionY();
+            at.z = enemy->GetPositionZ();
+            float const now = SafeRoute::Distance2d(here, at);
+            if (now >= TS::CHAIN_MIN_FROM_CENTRE_YD)
+                return;
+            // Someone else in its melee (a melee bot or player, a healer on the tank) it could cleave.
+            float const reach = me->GetCombatReachToTarget(enemy, false, 0.0f, true);
+            bool const others = std::any_of(world.party.begin(), world.party.end(), [&](PartyMemberFacts const& m)
+            {
+                return m.alive && m.guid != self.guid && SafeRoute::Distance2d(m.pos, at) <= reach + 1.0f;
+            });
+            if (!others)
+                return;
+
+            float const want = std::min(TS::CHAIN_FROM_CENTRE_YD, reach - TS::CHAIN_REACH_MARGIN_YD);
+            if (want <= now)
+                return;
+            // Straight away from its centre (standing on it: away from where it faces).
+            float const away = now > 0.1f ? std::atan2(here.y - at.y, here.x - at.x) : facts->facing + float(M_PI);
+            Position3 to;
+            to.x = at.x + want * std::cos(away);
+            to.y = at.y + want * std::sin(away);
+            to.z = here.z;
+            SafeRoute::IdleCreatures const idle(me);
+            if (!SpotOk(me, idle, here.z, to) || HazardZones::IsInside(HazardZones::Get(world), HAZARD_TANK, to) ||
+                PatrolZone::Comes(world, to, Value::FightRemainingSec(world)))
+                return;
+            Proposal p = Make(ProposalTier::Assigned, BotActionType::Backpedal,
+                              "off its face: its cleave jumps from the tank to whoever stands near");
+            p.action.target = enemy->GetObjectGuid();
+            p.action.x = to.x;
+            p.action.y = to.y;
+            p.action.z = to.z;
+            p.action.holdMs = TS::BACKPEDAL_ORDER_MS;
+            // (the rotation keeps fighting while it steps backwards: no cost; the value only
+            // ranks it against other moves, as the melee stance's in-reach chase)
+            p.SetValue(Value::LostAction(world, self, TS::CHAIN_STEP_WORTH_SEC), 0.0f);
+            out.push_back(p);
+        }
+
         // It walks to this tank by itself (header). Not while it casts: it stands until the cast
         // ends (strat-20261114-133225: an Eye of Naxxramas 10 yd off read its 10 s summon, the
         // tank waited for it to come and nobody hit it).
@@ -410,7 +461,8 @@ namespace Commander
         bool const chasing = bot->GetChaseAngle(enemy, current);
         if (me->CanReachWithMeleeAutoAttack(enemy))
         {
-            ProposeTurn(bot, world, *self, enemy, out);
+            if (!ProposeTurn(bot, world, *self, enemy, out))
+                ProposeOffFace(bot, world, *self, enemy, out);
             return;
         }
 

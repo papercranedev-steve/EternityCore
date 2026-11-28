@@ -63,21 +63,43 @@ namespace Commander
             return p;
         }
 
-        // Where the bot stands chasing `victim` at `angle` (MoveChase distance SPOT_GAP).
-        Position3 SpotAt(Unit const* victim, float angle)
+        // Centre to centre from `victim` when `me` chases it at MoveChase distance `gap`
+        // (WorldObject::GetNearPointAroundPosition: both bounding radii and the gap).
+        float SpotRadius(Player const* me, Unit const* victim, float gap)
+        {
+            return victim->GetObjectBoundingRadius() + gap + me->GetObjectBoundingRadius();
+        }
+
+        // Where the bot stands chasing `victim` at `angle` and `gap`.
+        Position3 SpotAt(Player const* me, Unit const* victim, float angle, float gap)
         {
             float const o = victim->GetOrientation() + angle;
-            float const r = victim->GetCombatReach() + MS::SPOT_GAP;
+            float const r = SpotRadius(me, victim, gap);
             Position3 p = PositionOf(victim);
             p.x += r * std::cos(o);
             p.y += r * std::sin(o);
             return p;
         }
 
-        bool SpotOk(WorldModel const& world, SafeRoute::IdleCreatures const& idle, Unit const* victim, float angle)
+        bool SpotOk(WorldModel const& world, SafeRoute::IdleCreatures const& idle, Player const* me,
+                    Unit const* victim, float angle, float gap)
         {
-            Position3 const p = SpotAt(victim, angle);
+            Position3 const p = SpotAt(me, victim, angle, gap);
             return !idle.Near(p) && !InPatrolPath(world, p);
+        }
+
+        // Header "chained melee hits": the MoveChase distance at `enemy`.
+        float ChaseGap(Player const* me, EnemyFacts const* facts, Unit const* enemy)
+        {
+            if (!facts || facts->meleeChainYd <= 0.0f)
+                return MS::SPOT_GAP;
+            Unit const* victim = enemy->GetVictim();
+            if (!victim || victim == me)
+                return MS::SPOT_GAP;
+            // Centre to centre where it still hits standing (no leeway), less the margin.
+            float const r = me->GetCombatReachToTarget(enemy, false, 0.0f, true) - MS::CHAIN_REACH_MARGIN_YD;
+            float const gap = r - enemy->GetObjectBoundingRadius() - me->GetObjectBoundingRadius();
+            return std::max(MS::SPOT_GAP, gap);
         }
 
         // Header "angle": standing at `s` in front of `victim` (its front half) lets it parry and
@@ -156,6 +178,7 @@ namespace Commander
             if (!inReach)
                 ProposeGapCloser(bot, world, self, enemy, out);
 
+            float const gap = ChaseGap(me, facts, enemy);
             float angle = float(M_PI);
             if (enemy->GetVictim() == me)
                 angle = 0.0f;       // it faces the bot: an angle from its facing would circle it
@@ -166,16 +189,16 @@ namespace Commander
                 float const horizon = std::max(1.0f, std::min(MS::HORIZON_SEC, Value::FightRemainingSec(world)));
                 std::vector<HazardZone> const& zones = HazardZones::Get(world);
                 bool const keep = chasing && IsListedAngle(current);
-                Position3 const from = keep ? SpotAt(enemy, current) : PositionOf(me);
+                Position3 const from = keep ? SpotAt(me, enemy, current, gap) : PositionOf(me);
                 float const speed = std::max(1.0f, me->GetSpeed(MOVE_RUN));
                 float best = 0.0f;
                 float currentLoss = -1.0f;
                 bool found = false;
                 for (float a : ANGLES)
                 {
-                    if (!SpotOk(world, idle, enemy, a))
+                    if (!SpotOk(world, idle, me, enemy, a, gap))
                         continue;
-                    Position3 const s = SpotAt(enemy, a);
+                    Position3 const s = SpotAt(me, enemy, a, gap);
                     // (an area is an exclusion here: stepping out of one is the position module's)
                     if (HazardZones::IsInside(zones, HAZARD_MELEE, s, self.guid))
                         continue;
@@ -192,15 +215,42 @@ namespace Commander
                 }
                 // Its spot is still fine and not worse than the best by more than the margin.
                 if (currentLoss >= 0.0f && currentLoss <= best + SpotCost::Walk(world, self, MS::MOVE_MARGIN_SEC))
-                    return true;
+                    angle = current;
             }
-            if (chasing && std::fabs(current - angle) < 0.01f)
+
+            // Header "chained melee hits": standing nearer than the gap, the chase does not move
+            // it out (a chase stands still while the victim does, closer than 1.4 x the gap:
+            // TargetedMovementGenerator IsFarEnoughToMoveStationaryFollower). Step back to the
+            // spot (backwards, the rotation keeps hitting); the chase is started there.
+            float const radius = SpotRadius(me, enemy, gap);
+            if (inReach && gap > MS::SPOT_GAP && !enemy->IsMoving() &&
+                me->GetDistance2d(enemy->GetPositionX(), enemy->GetPositionY()) < radius - MS::CHAIN_STEP_SLACK_YD)
+            {
+                Position3 const to = SpotAt(me, enemy, angle, gap);
+                float const walk = Distance2d(PositionOf(me), to);
+                Proposal back = Make(ProposalTier::Assigned, BotActionType::Backpedal,
+                                     "off its victim: its cleave jumps to whoever stands near it");
+                back.action.target = enemy->GetObjectGuid();
+                back.action.x = to.x;
+                back.action.y = to.y;
+                back.action.z = to.z;
+                back.action.holdMs = uint32(walk * MS::PATH_FACTOR / std::max(1.0f, me->GetSpeed(MOVE_RUN_BACK)) * 1000.0f) +
+                                     MS::HOLD_EXTRA_MS;
+                back.SetValue(Value::LostAction(world, self, MS::KEEP_SEC), 0.0f);
+                out.push_back(back);
+                return true;
+            }
+
+            float currentGap = MS::SPOT_GAP;
+            if (chasing && bot->GetChaseAngle(enemy, current, &currentGap) &&
+                std::fabs(current - angle) < 0.01f && std::fabs(currentGap - gap) < 0.05f)
                 return true;
 
             Proposal p = Make(ProposalTier::Assigned, BotActionType::Chase,
                               inReach ? "chase the victim at the chosen side" : "walk to the victim");
             p.action.target = enemy->GetObjectGuid();
             p.action.x = angle;
+            p.action.y = gap;
             float const horizon = std::max(1.0f, std::min(MS::HORIZON_SEC, Value::FightRemainingSec(world)));
             p.SetValue(Value::LostAction(world, self, inReach ? MS::KEEP_SEC : horizon), 0.0f);
             out.push_back(p);

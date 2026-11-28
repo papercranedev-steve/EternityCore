@@ -473,31 +473,37 @@ bool TeamBotAI::IsChaseControlled() const
            IsStanceControlled();
 }
 
-bool TeamBotAI::OrderChase(Unit* pVictim, float angle)
+bool TeamBotAI::OrderChase(Unit* pVictim, float angle, float gap)
 {
     if (!pVictim || !pVictim->IsAlive() || me->HasUnitState(UNIT_STATE_ROOT))
         return false;
-    float current;
-    if (GetChaseAngle(pVictim, current) && std::fabs(current - angle) < 0.01f)
+    gap = std::max(DEFAULT_CHASE_GAP, gap);
+    float current, currentGap;
+    if (GetChaseAngle(pVictim, current, &currentGap) && std::fabs(current - angle) < 0.01f &&
+        std::fabs(currentGap - gap) < 0.05f)
         return true;
     if (me->HasDistanceCasterMovement())
         me->SetCasterChaseDistance(0.0f);
-    // (distance 1 as the original chase, so the angle holds)
-    me->GetMotionMaster()->MoveChase(pVictim, 1.0f, angle);
+    // (a distance, 1 or more, so the angle holds)
+    me->GetMotionMaster()->MoveChase(pVictim, gap, angle);
     m_chaseVictim = pVictim->GetObjectGuid();
     m_chaseAngle = angle;
+    m_chaseGap = gap;
     return true;
 }
 
-bool TeamBotAI::GetChaseAngle(Unit const* pVictim, float& angle) const
+bool TeamBotAI::GetChaseAngle(Unit const* pVictim, float& angle, float* gap) const
 {
     if (!pVictim || me->GetMotionMaster()->GetCurrentMovementGeneratorType() != CHASE_MOTION_TYPE ||
         me->GetVictim() != pVictim)
         return false;
-    if (m_chaseVictim == pVictim->GetObjectGuid())
+    bool const ordered = m_chaseVictim == pVictim->GetObjectGuid();
+    if (ordered)
         angle = m_chaseAngle;
     else
         angle = GetRole() == ROLE_MELEE_DPS ? M_PI_F : 0.0f;    // the original chase (BeginChasing)
+    if (gap)
+        *gap = ordered ? m_chaseGap : DEFAULT_CHASE_GAP;
     return true;
 }
 

@@ -60,6 +60,16 @@
  *    KeepWalking while it walks. The others also leave the cone themselves (a player tank
  *    does not turn it): PositioningBehavior and the stances read the cone zones.
  *
+ *  - Off its face (user 2026-11-29; no cone to turn): its enemy hits this tank, stands still,
+ *    has a melee chained hit (EnemyFacts::meleeChainYd: Cleave jumps from the tank to the
+ *    nearest units within 5 yd of it, facing not checked) and someone else stands in its
+ *    melee. The tank nearer than CHAIN_MIN_FROM_CENTRE_YD to its centre: a backwards step
+ *    straight away to CHAIN_FROM_CENTRE_YD (in reach: it does not follow), SpotOk, no tank
+ *    zone, no coming patrol; Backpedal renewed every tick, the rotation keeps fighting. With
+ *    the melee behind it near the edge of its reach (MeleeStanceBehavior) the two stand ~7 yd
+ *    apart (Rivendare: the tank stood 0.5-4.8 yd from his centre, a rogue opposite 1 yd from
+ *    his centre took every cleave).
+ *
  * Not while: the retreat runs, rooted, on a transport, the bot cannot act.
  */
 
@@ -90,6 +100,12 @@ namespace Commander
         static constexpr uint32 TURN_DIRECTIONS = 8;
         static constexpr float TURN_GAP_YD = 1.0f;
         static constexpr float TURN_MARGIN_SEC = 1.0f;
+        // Off its face (header): steps back when nearer than this to its centre, to
+        // CHAIN_FROM_CENTRE_YD (at most CHAIN_REACH_MARGIN_YD inside the standing melee reach).
+        static constexpr float CHAIN_MIN_FROM_CENTRE_YD = 2.0f;
+        static constexpr float CHAIN_FROM_CENTRE_YD = 3.5f;
+        static constexpr float CHAIN_REACH_MARGIN_YD = 1.0f;
+        static constexpr float CHAIN_STEP_WORTH_SEC = 1.0f;
 
         char const* GetId() const override { return "tankstance"; }
         bool AppliesTo(TeamBotAI const* bot) const override;

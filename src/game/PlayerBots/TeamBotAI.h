@@ -391,12 +391,14 @@ public:
     // place and chases only an enemy that does not come (OrderChase, angle 0).
     bool IsChaseControlled() const;
     // Commander melee stance (BotActionType::Chase): chase `pVictim` at `angle` (radians, from
-    // its facing; MoveChase distance 1 as the original chase). False when it cannot (rooted,
-    // dead victim). Restarted only when the victim or the angle changed.
-    bool OrderChase(Unit* pVictim, float angle);
-    // The angle of the chase this bot runs (OrderChase or the original one), or false when it
-    // does not chase `pVictim`.
-    bool GetChaseAngle(Unit const* pVictim, float& angle) const;
+    // its facing) and `gap` (MoveChase distance, yards between the two edges; 1 as the original
+    // chase). False when it cannot (rooted, dead victim). Restarted only when the victim, the
+    // angle or the gap changed.
+    bool OrderChase(Unit* pVictim, float angle, float gap = DEFAULT_CHASE_GAP);
+    static constexpr float DEFAULT_CHASE_GAP = 1.0f;
+    // The angle (and gap) of the chase this bot runs (OrderChase or the original one), or false
+    // when it does not chase `pVictim`.
+    bool GetChaseAngle(Unit const* pVictim, float& angle, float* gap = nullptr) const;
     // What the bot eats and drinks: bots with free supplies the aura spells PB_SPELL_FOOD /
     // PB_SPELL_DRINK (no item), companions the best food / drink in their bags
     // (Shared/FoodAndDrink; out of it they do not rest for it, they bought it in town:
@@ -587,6 +589,7 @@ public:
     // HealerDamageNow: its mana condition failed and the resume line was not reached since.
     mutable bool m_healerDamageManaLow = false;
     float m_chaseAngle = 0.0f;
+    float m_chaseGap = DEFAULT_CHASE_GAP;
     // Commander mid-cast heal check (Commander/Behaviors/Combat/CastWatch.h), every frame in UpdateAI.
     Commander::CastWatchState m_castWatch;
     // Last area channel check (Commander/Behaviors/Combat/AreaDamageBehavior.h WatchChannel).

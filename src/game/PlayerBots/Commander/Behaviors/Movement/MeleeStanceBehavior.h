@@ -18,7 +18,8 @@
  *    (DamageTargets: a current target it cannot walk to counts as none).
  *  - Otherwise chase it (BotActionType::Chase: attack it if it is not the victim yet, MoveChase
  *    at the chosen angle). Angle: the victim hits this bot: 0 (in front, no circling); else
- *    one of ANGLES (behind, the back diagonals, the sides; exact melee spots, not field cells),
+ *    one of ANGLES (behind, the back diagonals, the sides; exact melee spots at the chase
+ *    distance, both bounding radii plus the gap, not field cells),
  *    since 2026-11-14 by points (tank fight spot doc step 5; before: the first that passed):
  *      excluded  an idle creature's reach, an idle patrol's walk before the fight should end
  *                (Perception/Spatial/PatrolZone.h), an area dangerous to melee (HazardZones:
@@ -31,6 +32,17 @@
  *    Proposed only when the bot does not run that chase yet (TeamBotAI::GetChaseAngle) or the
  *    angle changes. Value: out of reach Value::LostAction(HORIZON_SEC), in reach
  *    LostAction(KEEP_SEC) (keeps up with the victim), cost 0; tier Assigned.
+ * Chained melee hits (user 2026-11-29): the server's Cleave of a creature does not look at
+ * facing, it jumps from its victim to the nearest units within 5 yd of it, edges
+ * (EnemyFacts::meleeChainYd). Behind it at MoveChase distance 1 a melee stood ~2 yd from its
+ * centre, ~3 yd from the tank, and took the cleaves (11 Rivendare fights: hit up to 5.5 yd
+ * from the tank's centre, never from 5.8). So when the enemy has such a hit and hits someone
+ * else, the chase distance puts the bot CHAIN_REACH_MARGIN_YD inside its standing melee
+ * reach (Unit::GetCombatReachToTarget, no leeway: 5.08 yd centre to centre at Rivendare, ~4 yd
+ * from his centre); safe from the cleave when the tank stands ~2 yd or more from the other
+ * side (TankStanceBehavior keeps it off the enemy's face). Nearer than that spot by
+ * CHAIN_STEP_SLACK_YD while the enemy stands: a backwards step there (Backpedal; a chase
+ * does not move a bot that stands nearer than its distance).
  * Gap closer (ClassKit::GapCloser, warrior Intercept; review 2026-11-26, before: the rotation's
  * own): out of reach on an open walk (the checks above), the enemy standing still (a moving one
  * comes to the pile or is brought there, the stun would keep it away from the tank), not in an
@@ -82,6 +94,11 @@ namespace Commander
         static constexpr float MOVE_MARGIN_SEC = 1.0f;
         static constexpr float PATH_FACTOR = 1.2f;
         static constexpr uint32 HOLD_EXTRA_MS = 500;
+        // Chained melee hits (header): the spot is this much inside the reach (centre to
+        // centre), so a small step of the victim does not take the bot out of it.
+        static constexpr float CHAIN_REACH_MARGIN_YD = 1.0f;
+        // Steps back when this much nearer than that spot.
+        static constexpr float CHAIN_STEP_SLACK_YD = 1.0f;
 
         char const* GetId() const override { return "meleestance"; }
         bool AppliesTo(TeamBotAI const* bot) const override;

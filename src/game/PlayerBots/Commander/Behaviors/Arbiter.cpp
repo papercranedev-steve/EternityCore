@@ -710,7 +710,9 @@ namespace Commander
                     if (!bot->AttackStart(pTarget))
                         return false;
                 }
-                return bot->OrderChase(pTarget, action.x);
+                // (x = angle, y = gap, 0 = the default one)
+                return bot->OrderChase(pTarget, action.x,
+                                       action.y > 0.0f ? action.y : TeamBotAI::DEFAULT_CHASE_GAP);
             }
             case BotActionType::StopChase:
             {

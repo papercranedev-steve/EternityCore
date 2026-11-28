@@ -907,6 +907,10 @@ namespace WorldModelBuilder
                     if (std::shared_ptr<SpellProfile const> p = sProfileStore.GetSpell(ref.spellId))
                         if (p->harmful)
                             e.controlMechanics |= p->controlMechanics;
+                // Its Cleave-type hits (melee stance: stand off its victim).
+                for (CreatureSpellRef const& ref : profile->spells)
+                    e.meleeChainYd = std::max(e.meleeChainYd,
+                                              SpellTags::MeleeChainRadius(sSpellMgr.GetSpellEntry(ref.spellId)));
             }
             e.silenced = creature->HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SILENCED);
             e.maxMana = creature->GetMaxPower(POWER_MANA);
