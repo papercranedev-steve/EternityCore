@@ -12,8 +12,9 @@
  *              the flight's yards; over an edge (`ledge`) the grid walk from the holder's cell
  *              to the landing plus to the spot (PositionField::WalkYd, an upper bound), none
  *              over the field: LEDGE_SEC;
- *     hazard   SpotCost::Hazard of the zones dangerous to tanks (HAZARD_TANK: on the ground, at
- *              a cast's destination) at the landing, for the time back;
+ *     hazard   SpotCost::Hazard of the zones dangerous to its role (Context::hazardRole; the
+ *              tank's HAZARD_TANK: on the ground, at a cast's destination; a melee member's
+ *              HAZARD_MELEE) at the landing, for the time back;
  *     fall     Value::Points of KnockbackLanding::FallDamageShare x its maximum health, + its
  *              death penalty when that reaches its health;
  *   once (x min(1, count)):
@@ -58,6 +59,7 @@ namespace KnockbackLoss
         Knockbacks::Expected knocks;
         std::vector<ObjectGuid> pull;           // before the fight: the pull's creatures
         std::vector<HazardZone> zones;
+        uint8 hazardRole = HAZARD_TANK;         // the zones that count at the landing
         uint32 budget = EDGE_BUDGET;
         // The idle term's fight, built on first use.
         bool baseBuilt = false;
@@ -74,6 +76,8 @@ namespace KnockbackLoss
     // Before the fight: the pull's creatures.
     Context BeforePull(WorldModel const& world, PartyMemberFacts const& holder,
                        std::vector<ObjectGuid> const& pull, float horizonSec);
+    // A melee member in `enemy`'s reach (Knockbacks::Beside; the zones dangerous to melee).
+    Context Beside(WorldModel const& world, PartyMemberFacts const& member, EnemyFacts const& enemy, float horizonSec);
 
     struct Result
     {

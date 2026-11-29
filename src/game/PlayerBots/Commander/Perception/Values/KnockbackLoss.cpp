@@ -100,6 +100,13 @@ namespace KnockbackLoss
         return c;
     }
 
+    Context Beside(WorldModel const& world, PartyMemberFacts const& member, EnemyFacts const& enemy, float horizonSec)
+    {
+        Context c = Make(world, member, Knockbacks::Beside(world, enemy, member, horizonSec));
+        c.hazardRole = HAZARD_MELEE;
+        return c;
+    }
+
     float AngleFrom(Position3 const& caster, Position3 const& spot)
     {
         return std::atan2(spot.y - caster.y, spot.x - caster.x);
@@ -128,7 +135,7 @@ namespace KnockbackLoss
         }
         float each = Value::LostAction(world, holder, backSec);
         if (!c.zones.empty())
-            each += SpotCost::Hazard(world, holder, HAZARD_TANK, c.zones, l.at, std::max(1.0f, backSec)).points;
+            each += SpotCost::Hazard(world, holder, c.hazardRole, c.zones, l.at, std::max(1.0f, backSec)).points;
         float const fall = KnockbackLanding::FallDamageShare(l.fallYd) * float(holder.maxHealth);
         if (fall > 0.0f)
         {

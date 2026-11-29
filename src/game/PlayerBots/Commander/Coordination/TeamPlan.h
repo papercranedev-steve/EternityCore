@@ -631,13 +631,8 @@ namespace Commander
         // (HealerStanceBehavior moves it when it loses the tank).
         std::vector<PullHider> losHiders;
 
-        // Healing hold of a line of sight pull, written by PullAssigner during Settle once the
-        // arrival wait is over (Coordination/Situation/Pull/PullOpening.h): out of combat healers wait until the
-        // casters came (a heal's threat lands on every enemy at once). Damage dealers wait for
-        // the tank's threat each on its own target (DamageTargets, ThreatRoom).
-        bool holdHealing = false;
         // Settle past the arrival wait: pulled enemies coming for the tank are still on their
-        // way (further than PullAssigner::ARRIVAL_DISTANCE; at most PullOpening::HOLD_MAX_MS of
+        // way (further than PullAssigner::ARRIVAL_DISTANCE; at most PullAssigner::PACK_COMING_MAX_MS of
         // Settle). Settle lasts while true; the area spell waits (AreaPhase). Written by
         // PullAssigner (since 2026-11-13; before, the threat opening held the party for it).
         bool packComing = false;
@@ -697,17 +692,24 @@ namespace Commander
 
         // Members other than the tank that are still out of combat wait while true (PullBehavior
         // holds them; healers and ranged first take their places for the planned fight,
-        // PlannedFightSpot): the tank goes out or brings the pack back, the pack has not arrived
-        // yet, or (healers) the casters of a line of sight pull have not come.
+        // PlannedFightSpot): the tank goes out, brings the pack back or waits for it.
+        // Healers only while the tank goes out (user 2026-11-29, gerstahn-20261129-221053: 12 s
+        // of walk back under 8 enemies, the priest held on the return spot out of the tank's
+        // sight, the tank died). Once the pack is on the way it is the fight: each heal's own
+        // threat check decides (HealPlanBehavior: no heal that takes an enemy off the tank, an
+        // emergency excepted) and the healer's place follows the tank (HealerStanceBehavior).
+        // Until then healers also waited for the casters of a line of sight pull and, in
+        // Settle, healed only someone below 50%.
         bool HoldsWaiting(bool healer) const
         {
             switch (phase)
             {
                 case PullPhase::Approach:
-                case PullPhase::Return:
                     return true;
+                case PullPhase::Return:
+                    return !healer;
                 case PullPhase::Settle:
-                    return awaitArrival || (healer && holdHealing);
+                    return !healer && awaitArrival;
                 default:
                     return false;
             }

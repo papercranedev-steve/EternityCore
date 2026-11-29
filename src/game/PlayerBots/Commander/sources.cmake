@@ -595,8 +595,6 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Coordination/Situation/Patrol/PatrolPlanner.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Los/LosBreak.h
   ${COMMANDER_DIR}/Coordination/Situation/Los/LosBreak.cpp
-  ${COMMANDER_DIR}/Coordination/Situation/Pull/PullOpening.h
-  ${COMMANDER_DIR}/Coordination/Situation/Pull/PullOpening.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Los/LosHealerSpot.h
   ${COMMANDER_DIR}/Coordination/Situation/Los/LosHealerSpot.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Los/CasterLureAssigner.h

@@ -11,6 +11,7 @@
  *   at a random member of the threat list (TARGET_T_HOSTILE_RANDOM, _NEAREST): 1 / the alive
  *   members;
  *   at the others (second aggro, not the top, the last, the farthest): not counted.
+ * A member in the melee beside the victim (Beside): the area and random ones only.
  * How many in `horizonSec`: not cast yet (EnemyFacts::LastCastStartMs; before the pull never)
  * the first in the middle of its initial delay, then one per middle of its repeat delay; cast
  * already, one per middle of its repeat delay from the last; no repeat delay: once a fight.
@@ -46,6 +47,11 @@ namespace Knockbacks
 
     // The creatures of a planned pull (WorldModel::packs by guid), none of them cast yet.
     Expected OfPull(WorldModel const& world, std::vector<ObjectGuid> const& creatures, float horizonSec);
+
+    // `enemy`'s on a member in its melee reach (user 2026-11-29: the melee pick behind or a side
+    // by it). Its victim: as OnHolder; anyone else: only the area ones (every time) and the
+    // random ones (1 / the alive members), not those cast on the victim.
+    Expected Beside(WorldModel const& world, EnemyFacts const& enemy, PartyMemberFacts const& member, float horizonSec);
 }
 }
 

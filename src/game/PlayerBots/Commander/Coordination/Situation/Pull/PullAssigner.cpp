@@ -9,7 +9,6 @@
 #include "Commander/Coordination/Situation/Los/LosHealerSpot.h"
 #include "Commander/Coordination/Situation/Patrol/PatrolAssigner.h"
 #include "Commander/Coordination/Situation/Pull/PullMethod.h"
-#include "Commander/Coordination/Situation/Pull/PullOpening.h"
 #include "Commander/Coordination/Situation/Pull/PullControl.h"
 #include "Commander/Coordination/Situation/Pull/PullPlace.h"
 #include "Commander/CommanderMgr.h"
@@ -190,13 +189,6 @@ namespace Commander
         {
             pull.phase = phase;
             pull.phaseSinceMs = now;
-            // Healers keep waiting until the first Settle refresh past the arrival wait
-            // decides (PullOpening::Update).
-            if (phase == PullPhase::Settle)
-            {
-                PullOpening::Release(pull);
-                pull.holdHealing = true;
-            }
         };
         // `pull.expected` is kept: ClearPlanner reads it after an interrupted pull.
         auto finish = [&](PullOutcome outcome, std::string const& text)
@@ -456,13 +448,11 @@ namespace Commander
                                 LOS_BREAK_TIMEOUT_MS / 1000));
                     }
                 }
-                // Healing once the casters of the break came (PullOpening.h). Settle also lasts
-                // while pulled enemies are still on their way to the tank (PullPlan::packComing;
-                // until 2026-11-13 the threat opening held the party for them).
-                PullOpening::Update(world, pull, now);
-                pull.packComing = elapsed <= PullOpening::HOLD_MAX_MS && world.HasPartyEnemy() &&
+                // Settle also lasts while pulled enemies are still on their way to the tank
+                // (PullPlan::packComing; until 2026-11-13 the threat opening held the party for them).
+                pull.packComing = elapsed <= PACK_COMING_MAX_MS && world.HasPartyEnemy() &&
                                   !PackArrived(world, pull, tank->pos);
-                if (pull.losBreak == PullLosBreak::Active || pull.holdHealing || pull.packComing)
+                if (pull.losBreak == PullLosBreak::Active || pull.packComing)
                     return;
                 if (elapsed >= SETTLE_MS || !world.HasPartyEnemy())
                 {

@@ -15,7 +15,8 @@ namespace Knockbacks
     namespace
     {
         // Header "who takes it": the holder's share of the casts.
-        float HolderShare(CreatureSpellRef const& ref, SpellTags::Knockback const& k, uint32 alive)
+        // `victim`: the member is its victim (else in its melee beside the victim: Beside).
+        float HolderShare(CreatureSpellRef const& ref, SpellTags::Knockback const& k, uint32 alive, bool victim)
         {
             if (k.area)
                 return 1.0f;
@@ -24,7 +25,7 @@ namespace Knockbacks
                 case 0xFF:
                 case TARGET_T_PROVIDED_TARGET:
                 case TARGET_T_HOSTILE:
-                    return 1.0f;
+                    return victim ? 1.0f : 0.0f;
                 case TARGET_T_HOSTILE_RANDOM:
                 case TARGET_T_HOSTILE_NEAREST:
                     return 1.0f / float(std::max(1u, alive));
@@ -60,7 +61,8 @@ namespace Knockbacks
         }
 
         // One creature's knockbacks on the holder; `e` null before the pull.
-        float Add(uint32 entry, EnemyFacts const* e, float horizonSec, uint32 nowMs, uint32 alive, Expected& out)
+        float Add(uint32 entry, EnemyFacts const* e, float horizonSec, uint32 nowMs, uint32 alive, Expected& out,
+                  bool victim = true)
         {
             if (!(Tags::RolesOf(entry) & TAG_KNOCKBACK))
                 return 0.0f;
@@ -75,7 +77,7 @@ namespace Knockbacks
                 SpellTags::Knockback k;
                 if (!SpellTags::KnockbackOf(sSpellMgr.GetSpellEntry(ref.spellId), k))
                     continue;
-                float const share = HolderShare(ref, k, alive);
+                float const share = HolderShare(ref, k, alive, victim);
                 if (share <= 0.0f)
                     continue;
                 float sinceFirst = 0.0f, sinceLast = -1.0f;
@@ -118,6 +120,16 @@ namespace Knockbacks
                 out.from = e.pos;
             }
         }
+        return out;
+    }
+
+    Expected Beside(WorldModel const& world, EnemyFacts const& enemy, PartyMemberFacts const& member, float horizonSec)
+    {
+        Expected out;
+        if (!enemy.acting || enemy.crowdControlled || !enemy.health)
+            return out;
+        Add(enemy.entry, &enemy, horizonSec, world.refreshedAtMs, AliveMembers(world), out, enemy.victim == member.guid);
+        out.from = enemy.pos;
         return out;
     }
 

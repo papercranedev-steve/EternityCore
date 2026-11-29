@@ -386,11 +386,15 @@ namespace Commander
         // brain planned (PullPlan::PlannedFightSpot), then wait there (PullBehavior's hold).
         bool const inCombat = me->IsInCombat();
         Position3 planned;
-        bool const prepare = !inCombat && plan.PlannedFightSpot(planned);
+        // The tank brings the pack back: the walk back is the fight, the place follows the tank
+        // in sight and heal range like in the fight (user 2026-11-29, gerstahn-20261129-221053:
+        // the priest stood on the return spot, the tank 31 yd off behind a corner for 5 s).
+        bool const bringingBack = plan.pull.phase == PullPhase::Return && world.HasPartyEnemy();
+        bool const prepare = !inCombat && !bringingBack && plan.PlannedFightSpot(planned);
         if (!prepare)
         {
-            // In combat the pull owns movement while the tank goes out and brings the pack back.
-            if (plan.pull.phase == PullPhase::Approach || plan.pull.phase == PullPhase::Return)
+            // In combat the pull owns movement while the tank goes out.
+            if (plan.pull.phase == PullPhase::Approach)
                 return;
             if (!world.InFight(inCombat))
                 return;

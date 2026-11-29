@@ -1002,8 +1002,8 @@ namespace Commander
             return;
         }
 
-        // Still out of combat and held by the pull's opening (PullOpening.h: healing starts last,
-        // its threat lands on every enemy at once): emergencies only.
+        // Still out of combat while the tank goes out (PullPlan::HoldsWaiting): emergencies only.
+        // Once the pack is on the way the heals' own threat check below decides (user 2026-11-29).
         bool const heldByPull = !me->IsInCombat() && plan.pull.HoldsWaiting(true);
         SpellEntry const* freeSelfHeal = bot->Kit().FreeSelfHeal();
 

@@ -11,7 +11,9 @@
 #include "Commander/Coordination/Situation/Patrol/RouteGuard.h"         // StaySec: pure
 #include "Commander/Perception/Spatial/PatrolZone.h"
 #include "Commander/Perception/Spatial/HazardZones.h"
+#include "Commander/Perception/Values/KnockbackLoss.h"
 #include "Commander/Perception/Values/SpotCost.h"
+#include "Commander/Trace/Trace.h"
 #include "TeamBotAI.h"
 #include "Map.h"
 #include "Timer.h"
@@ -194,6 +196,10 @@ namespace Commander
                 float best = 0.0f;
                 float currentLoss = -1.0f;
                 bool found = false;
+                // (header "angle": where its knockbacks throw this bot from each spot)
+                KnockbackLoss::Context knock = facts ? KnockbackLoss::Beside(world, self, *facts, horizon)
+                                                     : KnockbackLoss::Context();
+                Position3 const centre = PositionOf(enemy);
                 for (float a : ANGLES)
                 {
                     if (!SpotOk(world, idle, me, enemy, a, gap))
@@ -203,6 +209,7 @@ namespace Commander
                     if (HazardZones::IsInside(zones, HAZARD_MELEE, s, self.guid))
                         continue;
                     float const loss = SpotLoss(world, self, enemy, s, horizon) +
+                                       (knock.On() ? KnockbackLoss::At(knock, s, KnockbackLoss::AngleFrom(centre, s)).points : 0.0f) +
                                        SpotCost::Walk(world, self, Distance2d(from, s) / speed);
                     if (keep && std::fabs(a - current) < 0.01f)
                         currentLoss = loss;

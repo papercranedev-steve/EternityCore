@@ -27,8 +27,8 @@
  *                      active line of sight pull (casters walked in, turned to someone else,
  *                      or the timeout), after a ranged pull fought in place for the pack to
  *                      reach the tank, while the pulled enemies are still on their way to the
- *                      tank (PullPlan::packComing), and for the healers' hold (PullOpening.h:
- *                      until the casters came). Settle lasts at least SETTLE_MS.
+ *                      tank (PullPlan::packComing, at most PACK_COMING_MAX_MS of Settle).
+ *                      Settle lasts at least SETTLE_MS.
  *
  * Files (split by step, todo item 14):
  *   PullPlanner.cpp      Plan, CheckReady, RecheckBeforeApproach, FindRangedPullSpell
@@ -38,7 +38,7 @@
  *   PullLosSearch.h/.cpp SearchLosBreak (line of sight pull, corner) and when the break ends
  *   PullAssigner.cpp     PullAssigner (the phases)
  *   PullCommon.h/.cpp    helpers shared by the files above
- *   PullControl, PullOpening  opening control, who may start after the pull
+ *   PullControl          opening control
  */
 
 #ifndef MANGOS_COMMANDER_PULL_PLANNER_H
@@ -350,7 +350,9 @@ namespace Commander
         static constexpr uint32 RETURN_TIMEOUT_MAX_MS = 30 * 1000;
         static constexpr float RETURN_BACK_SPEED = 4.5f;   // yd/s, base run-back speed
         static constexpr float RETURN_TIME_FACTOR = 1.5f;  // path detours, pauses for casts
-        static constexpr uint32 SETTLE_MS = 2500;      // shortest Settle (holds: PullOpening.h)
+        static constexpr uint32 SETTLE_MS = 2500;      // shortest Settle
+        // Settle waits at most this long for pulled enemies still on their way (PullPlan::packComing).
+        static constexpr uint32 PACK_COMING_MAX_MS = 15 * 1000;
         static constexpr float RETURN_ARRIVED = 4.0f;
         // Return also ends when the tank got no RETURN_PROGRESS_YD further for RETURN_STUCK_MS
         // while free to walk (not controlled, not casting): the walk finds no way on (a door

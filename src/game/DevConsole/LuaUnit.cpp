@@ -911,15 +911,12 @@ namespace DevConsole
                 SetField(L, "openedAt", plan.pull.rangedShot.openedAtMs);
             if (!plan.pull.extra.empty())
                 SetField(L, "extra", uint32(plan.pull.extra.size()));
-            // Settle: the tank waits for the pack, who still holds (PullOpening.h), and the line
+            // Settle: the tank waits for the pack, the pack still on its way, and the line
             // of sight pull {state, x, y, z, hiders = [{g, x, y, z}]}.
             if (plan.pull.awaitArrival)
                 SetFieldB(L, "awaitArrival", true);
             if (plan.pull.phase == Commander::PullPhase::Settle)
-            {
                 SetFieldB(L, "packComing", plan.pull.packComing);
-                SetFieldB(L, "holdHealing", plan.pull.holdHealing);
-            }
             if (plan.pull.losBreak != Commander::PullLosBreak::None)
             {
                 using B = Commander::PullLosBreak;

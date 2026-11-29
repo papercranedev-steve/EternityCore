@@ -356,7 +356,7 @@ namespace Commander
         return bot->GetRole() != ROLE_INVALID;
     }
 
-    void PullBehavior::Propose(TeamBotAI const* bot, WorldModel const& world,
+    void PullBehavior::Propose(TeamBotAI const* bot, WorldModel const& /*world*/,
                                TeamPlan const& plan, std::vector<Proposal>& out) const
     {
         PullPlan const& pull = plan.pull;
@@ -487,20 +487,13 @@ namespace Commander
 
         // Everyone else waits for the tank. Higher-scored proposals (interrupts, threat) still win.
         // Only out of combat: a bot already in a fight (the player attacked first, a patrol joined)
-        // must not stand idle. In Settle, past the arrival wait, healers wait until the casters
-        // of a line of sight pull came (PullOpening.h); damage dealers wait for the tank's
-        // threat each on its own target (DamageTargets, ThreatRoom).
+        // must not stand idle. Healers only while the tank goes out (PullPlan::HoldsWaiting);
+        // past the hold damage dealers wait for the tank's threat each on its own target
+        // (DamageTargets, ThreatRoom).
         if (me->IsInCombat() || !pull.HoldsWaiting(healer))
             return;
         // Resting is waiting too (RestBehavior decides when it gets up): a hold would stand it up.
         if (bot->IsResting())
-            return;
-        // Someone about to die: heal now (the rotation's heal step runs without the hold).
-        if (healer && pull.phase == PullPhase::Settle && !pull.awaitArrival &&
-            std::any_of(world.party.begin(), world.party.end(), [](PartyMemberFacts const& m)
-            {
-                return m.alive && !m.isPet && m.healthPct < PullBehavior::HOLD_HEAL_BELOW_PCT;
-            }))
             return;
         out.push_back(Make(ProposalTier::Assigned, 1.0f, BotActionType::Hold));
     }

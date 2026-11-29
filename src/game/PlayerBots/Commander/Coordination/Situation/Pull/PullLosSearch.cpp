@@ -8,7 +8,6 @@
 #include "Commander/Coordination/Situation/Los/LosBreak.h"
 #include "Commander/Coordination/Situation/Los/LosHealerSpot.h"
 #include "Commander/Coordination/Situation/Pull/PullMethod.h"
-#include "Commander/Coordination/Situation/Pull/PullOpening.h"
 #include "Commander/Coordination/Situation/Pull/PullControl.h"
 #include "Commander/Coordination/Situation/Pull/PullPlace.h"
 #include "Commander/CommanderMgr.h"

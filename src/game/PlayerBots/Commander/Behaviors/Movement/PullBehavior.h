@@ -42,11 +42,11 @@
  *                     threat module's casts (Thunder Clap, Demoralizing Shout, taunts) beat it
  *                     for one tick; the last order's movement hold (BACKPEDAL_ORDER_MS) keeps
  *                     the tank on the point meanwhile.
- *  Others   Approach / Return and the wait for the pack: stay where they are while out of
- *           combat. Settle after that: healers while PullPlan::holdHealing (a line of sight
- *           pull, Coordination/Situation/Pull/PullOpening.h; damage dealers wait for the tank's threat
- *           each on its own target, DamageTargets / ThreatRoom); a healer still heals when a
- *           member is below HOLD_HEAL_BELOW_PCT (the hold stands down, the rotation heals).
+ *  Others   While out of combat and PullPlan::HoldsWaiting: damage dealers stay where they are
+ *           in Approach / Return and the wait for the pack (after that each waits for the
+ *           tank's threat on its own target, DamageTargets / ThreatRoom); healers only in
+ *           Approach (user 2026-11-29: once the pack is on the way their heals' threat check
+ *           and their stance decide, HealPlanBehavior / HealerStanceBehavior).
  *           A healer with a hiding point of a line of sight pull (PullPlan::losHiders) walks
  *           there while the break is Active, in combat or not. Ranged damage dealers do not
  *           follow the line of sight move.
@@ -88,8 +88,6 @@ namespace Commander
         // On the point (within POINT_ARRIVED_YD): the order only keeps the tank there.
         static constexpr float POINT_ARRIVED_YD = 1.5f;
         static constexpr float STAY_SCORE = 0.5f;
-        // Held healer bots still heal a member below this (the rotation's heal step runs).
-        static constexpr float HOLD_HEAL_BELOW_PCT = 50.0f;
 
         char const* GetId() const override { return "pull"; }
         bool AppliesTo(TeamBotAI const* bot) const override;

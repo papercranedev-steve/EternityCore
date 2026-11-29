@@ -24,7 +24,11 @@
  *      excluded  an idle creature's reach, an idle patrol's walk before the fight should end
  *                (Perception/Spatial/PatrolZone.h), an area dangerous to melee (HazardZones:
  *                an exclusion, stepping out of one is the position module's);
- *      loss      in front of the victim (its front half: parry and block):
+ *      loss      (user 2026-11-29) where the victim's knockbacks throw this bot from the spot,
+ *                away from it (Values/KnockbackLoss::Beside over the horizon: its area and
+ *                random ones; a wall or a corner behind the spot ~0, open room or a ledge
+ *                costs the way back; tank fight spot doc 18);
+ *                in front of the victim (its front half: parry and block):
  *                FRONT_LOSS_SHARE x LostAction(horizon); + SpotCost::Walk of the straight walk
  *                there from the spot of the angle it chases at (or from the bot, not chasing yet);
  *      the angle it chases at is kept while it is allowed and loses at most MOVE_MARGIN_SEC of
