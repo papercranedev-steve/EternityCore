@@ -65,7 +65,7 @@ namespace Commander
         // Can also target a member mind controlled by a creature (Dispel Magic; the friendly-only
         // ones fail on such a target: TeamBotAI::SelectDispelTarget).
         bool hostileOk = false;
-        uint32 manaCost = 0;         // purges (PurgeAssigner): mana per cast, 0 for other powers
+        uint32 manaCost = 0;         // mana per cast (DispelAssigner, PurgeAssigner), 0 for other powers
     };
 
     // A crowd control spell a bot has learned (ClassKit::Controls): what it can take out of the

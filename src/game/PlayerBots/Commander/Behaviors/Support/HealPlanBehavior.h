@@ -67,11 +67,19 @@
  * cooldown (HealPlan.h "urgent", user 2026-11-29), else Assigned like a lift. Below ThreatBehavior::HEAL_IGNORE_THREAT_PCT
  * aggro is not checked.
  *
+ * Value of a heal order (user 2026-11-29, party heal doc "Mana in the score"): benefit = the
+ * health it restores (Value::Points), + the death penalty when the target would not last until
+ * the next chance; cost = the overheal + its mana (ManaWorth::Points, as the shield and every
+ * other mana spender; a free boost: none). Until 2026-11-29 heals were charged no mana and the
+ * shield its mana, so the shield nearly never won. The mana is Proposal::manaCost: it ranks the
+ * order against the shield and the other actions of the tick, but the arbiter does not drop a
+ * heal for it (HealPlan's mana weight already decided the heal is due).
+ *
  * Power Word: Shield (2026-11-03, taken over from the rotation with the heals; valued since
  * 2026-11-28, party heal doc "Pushback"): on the member that casts (ShieldValue::TypicalCastSec:
  * the healer itself, a caster) where it pays most: benefit = ShieldValue::Of (the hits it takes
  * within its horizon + Value::LostAction of the casting time their pushback would cost), cost =
- * its mana (ManaWorth; heals are not charged their cast time either). A heal order next to the
+ * its mana (ManaWorth, as the heals; heals are not charged their cast time either). A heal order next to the
  * heal of the tick, the arbiter takes the better; not while the pull holds. Not on Weakened Soul
  * or an active shield. (Until 2026-11-28: only on itself below 50% health before a cast heal,
  * valued by the absorb alone.) The rotation's own shield casts stand down.

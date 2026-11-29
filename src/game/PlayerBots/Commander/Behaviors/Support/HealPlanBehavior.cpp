@@ -122,6 +122,17 @@ namespace Commander
             return e;
         }
 
+        // A heal order's value (header "Value"): benefit against the overheal and the mana it
+        // spends (ManaWorth, as the shield and every other mana spender; user 2026-11-29). The
+        // mana ranks it, it does not drop it (Proposal::manaCost). `mana` 0: free (a free boost).
+        void SetHealValue(Proposal& p, WorldModel const& world, PartyMemberFacts const* self,
+                          float benefit, float overheal, float mana)
+        {
+            float const manaPoints = self && mana > 0.0f ? ManaWorth::Points(world, *self, mana) : 0.0f;
+            p.SetValue(benefit, Value::Points(world, overheal) + manaPoints);
+            p.manaCost = manaPoints;
+        }
+
         // Swiftmend on the target (HotPlan::Decide said how). A heal order like the heals.
         void ProposeEat(TeamBotAI const* bot, WorldModel const& world, Candidate const& c,
                         HotPlan::EatUse use, float tickSec, std::vector<Proposal>& out)
@@ -141,15 +152,17 @@ namespace Commander
             float benefit = Value::Points(world, effective);
             if (emergency && c.assessment.timeToDie < HealPlan::GCD_SEC + tickSec * 2.0f)
                 benefit += c.deathPenalty;
-            // Cost: the overheal and the ticks the HoT still had.
-            p.SetValue(benefit, Value::Points(world, c.eat.heal - effective + c.eat.lost));
+            // Cost: the overheal, the ticks the HoT still had, the mana.
+            SetHealValue(p, world, world.FindMember(bot->me->GetObjectGuid()), benefit,
+                         c.eat.heal - effective + c.eat.lost, HealSpells::ManaCost(bot->me, p.action.spell));
             out.push_back(p);
         }
 
         // The healer's HoT on a member being hit (HotPlan::PickHot). False = none fits. A pet
         // that holds no enemy for the party gets none while mana is scarce (HealPlan::ManaWeight
         // at PET_HOT_MAX_MANA_WEIGHT or more): its health matters least.
-        bool ProposeHot(WorldModel const& world, Candidate const& c, float manaWeight, std::vector<Proposal>& out)
+        bool ProposeHot(TeamBotAI const* bot, WorldModel const& world, Candidate const& c, float manaWeight,
+                        std::vector<Proposal>& out)
         {
             if (c.hots.empty() || c.target.intake <= 0.0f)
                 return false;
@@ -168,7 +181,8 @@ namespace Commander
             p.action.type = BotActionType::Cast;
             p.action.target = c.guid;
             p.action.spell = c.hotSpells[index];
-            p.SetValue(Value::Points(world, effective), Value::Points(world, o.total - effective));
+            SetHealValue(p, world, world.FindMember(bot->me->GetObjectGuid()), Value::Points(world, effective),
+                         o.total - effective, HealSpells::ManaCost(bot->me, p.action.spell));
             out.push_back(p);
             return true;
         }
@@ -357,10 +371,9 @@ namespace Commander
             p.action.target = me->GetObjectGuid();
             p.action.spell = best;
             p.action.prepSpell = boostSpell;
-            float benefit = Value::Points(world, bestR.effective) + bestPenalty;
-            if (boost.free)
-                benefit += ManaWorth::Points(world, *self, bestMana);
-            p.SetValue(benefit, Value::Points(world, bestR.heal - bestR.effective));
+            // A free boost: no mana (it used to be its mana added to the benefit, the same net).
+            SetHealValue(p, world, self, Value::Points(world, bestR.effective) + bestPenalty,
+                         bestR.heal - bestR.effective, boost.free ? 0.0f : bestMana);
             out.push_back(p);
             return true;
         }
@@ -442,10 +455,8 @@ namespace Commander
                     p.action.target = me->GetObjectGuid();
                     p.action.spell = pick->spell;
                     p.action.prepSpell = boostSpell;
-                    float benefit = Value::Points(world, pickR.effective);
-                    if (boost.free)
-                        benefit += ManaWorth::Points(world, *self, pick->cast.mana);
-                    p.SetValue(benefit, Value::Points(world, pickR.heal - pickR.effective));
+                    SetHealValue(p, world, self, Value::Points(world, pickR.effective), pickR.heal - pickR.effective,
+                                 boost.free ? 0.0f : pick->cast.mana);
                     out.push_back(p);
                     return true;
                 }
@@ -505,7 +516,8 @@ namespace Commander
             p.action.type = BotActionType::Cast;
             p.action.target = me->GetObjectGuid();
             p.action.spell = bestSpell;
-            p.SetValue(Value::Points(world, best.effective), Value::Points(world, best.heal - best.effective));
+            SetHealValue(p, world, world.FindMember(me->GetObjectGuid()), Value::Points(world, best.effective),
+                         best.heal - best.effective, bestRank->cast.mana);
             out.push_back(p);
             return true;
         }
@@ -586,6 +598,7 @@ namespace Commander
             p.action.target = best->guid;
             p.action.spell = shield;
             p.SetValue(bestValue.benefit, cost);
+            p.manaCost = cost;      // all mana; only one that pays is proposed (bestNet > 0)
             out.push_back(p);
             return true;
         }
@@ -979,7 +992,7 @@ namespace Commander
                 ProposeEat(bot, world, c, eatUse, healer.tickSec, out);
                 return;
             }
-            if (!emergency && ProposeHot(world, c, healer.manaWeight, out))
+            if (!emergency && ProposeHot(bot, world, c, healer.manaWeight, out))
                 return;
             // Emergencies prefer heals that do not pull, but take one that does (HealPlan::Pick).
             if (checkAggro && c.unit->GetHealthPercent() >= ThreatBehavior::HEAL_IGNORE_THREAT_PCT)
@@ -1023,8 +1036,8 @@ namespace Commander
             p.action.spell = c.spells[index];
             p.action.prepSpell = boostSpell;
             // Benefit: the health it restores, plus the death it prevents when the target would
-            // not last until the next chance to heal it, plus the mana a free boost saves.
-            // Cost: the overheal. A chained heal's jumps count on both sides (Option::otherHeal).
+            // not last until the next chance to heal it. Cost: the overheal and the mana (none
+            // with a free boost). A chained heal's jumps count on both sides (Option::otherHeal).
             heal += o.otherHeal;
             effective += o.otherEffective;
             float benefit = Value::Points(world, effective);
@@ -1033,9 +1046,7 @@ namespace Commander
                 nextChanceSec = std::max(nextChanceSec, healer.NextChanceSec(castSec));
             if (emergency && c.assessment.timeToDie < nextChanceSec)
                 benefit += c.deathPenalty;
-            if (boostSpell && boost.free)
-                benefit += ManaWorth::Points(world, *myFacts, o.mana);
-            p.SetValue(benefit, Value::Points(world, heal - effective));
+            SetHealValue(p, world, myFacts, benefit, heal - effective, boostSpell && boost.free ? 0.0f : o.mana);
             out.push_back(p);
             return;
         }
@@ -1062,7 +1073,7 @@ namespace Commander
                 ProposeEat(bot, world, *pc, eatUse, healer.tickSec, out);
                 return;
             }
-            if (ProposeHot(world, *pc, healer.manaWeight, out))
+            if (ProposeHot(bot, world, *pc, healer.manaWeight, out))
                 return;
         }
     }

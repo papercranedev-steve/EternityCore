@@ -231,6 +231,10 @@ namespace Commander
         // channel or walk (Behaviors/CurrentAction.h). 0 = ends nothing.
         float interruptCost = 0.0f;
         char const* interrupts = "";  // what it ends (static text), "" = nothing
+        // Part of `cost` that is the mana it spends (ManaWorth::Points). A heal order counts it
+        // in its score, but the arbiter does not drop one for it: HealPlan's mana weight already
+        // decided that the heal is due (user 2026-11-29, party heal doc "Mana in the score").
+        float manaCost = 0.0f;
 
         void SetValue(float b, float c)
         {

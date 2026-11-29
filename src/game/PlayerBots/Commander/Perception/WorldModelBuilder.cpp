@@ -1161,6 +1161,8 @@ namespace WorldModelBuilder
                 a.blessing = Spells::GetSpellSpecific(spell->Id) == SPELL_BLESSING;
                 a.cooldownSec = spell->GetRecoveryTime() / 1000.0f;
                 a.maxRange = sSpellRangeStore.LookupEntry(spell->rangeIndex) ? CombatBotBaseAI::SpellMaxRange(me, spell) : 30.0f;
+                if (Powers(spell->powerType) == POWER_MANA)
+                    a.manaCost = uint32(Spell::CalculatePowerCost(spell, me));
                 a.ready = !f.controlled && !f.silenced && me->IsSpellReady(spell) &&
                           me->GetPower(Powers(spell->powerType)) >= Spell::CalculatePowerCost(spell, me) &&
                           spell->GetErrorAtShapeshiftedCast(me->GetShapeshiftForm()) == SPELL_CAST_OK &&

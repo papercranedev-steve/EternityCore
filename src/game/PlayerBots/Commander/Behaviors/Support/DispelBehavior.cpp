@@ -2,9 +2,11 @@
 #include "Commander/Classes/ClassKit.h"
 #include "Commander/Coordination/TeamPlan.h"
 #include "Commander/Perception/WorldModel.h"
+#include "Commander/Perception/Values/ManaWorth.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "TeamBotAI.h"
 #include "Map.h"
+#include "Spell.h"
 #include "SpellMgr.h"
 #include "SpellEntry.h"
 
@@ -42,7 +44,11 @@ namespace Commander
             p.action.type = BotActionType::Cast;
             p.action.target = d.target;
             p.action.spell = spell;
-            p.SetValue(d.points, Value::LostAction(world, *myFacts, Value::GCD_SEC));
+            // A global cooldown and its mana (as the heal orders it competes with; user 2026-11-29).
+            float cost = Value::LostAction(world, *myFacts, Value::GCD_SEC);
+            if (Powers(spell->powerType) == POWER_MANA)
+                cost += ManaWorth::Points(world, *myFacts, float(Spell::CalculatePowerCost(spell, me)));
+            p.SetValue(d.points, cost);
             out.push_back(p);
         }
     }

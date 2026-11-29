@@ -3,6 +3,7 @@
 #include "Commander/Perception/WorldModel.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
 #include "Commander/Perception/Values/DispelValue.h"
+#include "Commander/Perception/Values/ManaWorth.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include <algorithm>
 
@@ -10,14 +11,17 @@ namespace Commander
 {
     namespace
     {
-        // Beyond the global cooldown: the removal's own cooldown (Blessing of Freedom 20 s), and
-        // a blessing replacing the caster's other blessing on the member for the rest of the
-        // fight (it comes back after: PaladinRotation blesses out of combat).
+        // Beyond the global cooldown: its mana (ManaWorth, as the heals; user 2026-11-29), the
+        // removal's own cooldown (Blessing of Freedom 20 s), and a blessing replacing the
+        // caster's other blessing on the member for the rest of the fight (it comes back after:
+        // PaladinRotation blesses out of combat).
         float ExtraCost(WorldModel const& world, PartyMemberFacts const& caster,
                         PartyMemberFacts const& member, DispelAbility const& a)
         {
             float const fightSec = Value::FightRemainingSec(world);
             float cost = Value::CooldownPoints(a.cooldownSec, fightSec);
+            if (a.manaCost)
+                cost += ManaWorth::Points(world, caster, float(a.manaCost));
             if (a.blessing)
                 for (BlessingOnFacts const& on : member.blessingsOn)
                     if (on.caster == caster.guid)

@@ -349,7 +349,9 @@ namespace Commander
                 r.reason = std::string(constraint) + " (" + p.reason + ")";
                 continue;
             }
-            if (p.valued && p.benefit <= p.cost)
+            // A heal order's mana ranks it but does not drop it (Proposal::manaCost).
+            float const dropCost = p.kind == ProposalKind::HealOrder ? p.cost - p.manaCost : p.cost;
+            if (p.valued && p.benefit <= dropCost)
             {
                 record.candidates.push_back(MakeRecord(Describe(bot, p), p));
                 record.candidates.back().result = CandidateRecord::Result::Dropped;
