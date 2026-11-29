@@ -52,7 +52,8 @@
 -- kept for ".scenario reset" unless reset gets its own.
 -- "class:role:affinity" (0-100, e.g. "rogue:meleedps:60") makes that bot a temporary soul
 -- companion of the leader with this affinity (setcompanion / setaffinity: in memory only, gone
--- when it is removed). Without it the bot is a plain party bot as before.
+-- when it is removed). Without it the bot gets DEFAULT_AFFINITY (60: trading, bags, choosing
+-- rewards all open, so gear can be handed over in a test; user, 2026-11-29).
 
 scenario = scenario or {}
 
@@ -80,6 +81,9 @@ local CLASS_ROLES = {
     warlock = { rangedps = true },
     druid   = { tank = true, healer = true, meleedps = true, rangedps = true },
 }
+
+-- affinity of a lineup entry without its own (scenarios and boss tests)
+local DEFAULT_AFFINITY = 60
 
 local HORDE_RACES = { [2] = true, [5] = true, [6] = true, [8] = true }
 local FACTION_CLASS = { paladin = "alliance", shaman = "horde" }
@@ -351,8 +355,8 @@ function scenario.find(id)
     end
 end
 
--- "class:role[:affinity] ..." (spaces or commas; role may be left out = auto, affinity = not a
--- companion) -> lineup, or nil, error. Empty text -> nil, nil (use the default).
+-- "class:role[:affinity] ..." (spaces or commas; role may be left out = auto, affinity =
+-- DEFAULT_AFFINITY) -> lineup, or nil, error. Empty text -> nil, nil (use the default).
 local function parseLineup(leader, text)
     local lineup = {}
     local faction = HORDE_RACES[leader:race()] and "horde" or "alliance"
@@ -671,12 +675,10 @@ local function finish(leader, s)
         end
         stockUp(b, items)
         -- a soul companion with this affinity (gates, traits, own loot, buys its own supplies)
-        if want and want.affinity then
-            if b:setcompanion(true, leader) then
-                b:setaffinity(want.affinity)
-            else
-                warnings[#warnings + 1] = b:name() .. " 没能设成同伴"
-            end
+        if b:setcompanion(true, leader) then
+            b:setaffinity((want and want.affinity) or DEFAULT_AFFINITY)
+        else
+            warnings[#warnings + 1] = b:name() .. " 没能设成同伴"
         end
         b:revive()
         b:refill()
