@@ -467,9 +467,13 @@ namespace Commander
         // A boss room whose door shuts when he starts (PullPlan::sealed): everyone walks in right
         // behind the tank, or the door shuts with them outside (rivendare-20261128-190203: only
         // the tank was in). Same refresh as the tank, from the door (ClearPlanner gathers them).
-        if (pull.sealed.active && pull.phase == PullPhase::Approach && !me->IsInCombat())
+        // With the boss module's places (PullPlan::layout) the ranged and healers walk to theirs.
+        if (pull.sealed.active && !me->IsInCombat() &&
+            (pull.phase == PullPhase::Approach || (pull.layout.active && pull.phase == PullPhase::Return)))
         {
-            Position3 const in = pull.sealed.PointPast(SealedRoom::ENTER_YD);
+            bool const ranged = bot->GetRole() == ROLE_RANGE_DPS || healer;
+            Position3 const in = pull.layout.active && ranged ? pull.layout.rangedAt
+                                                              : pull.sealed.PointPast(SealedRoom::ENTER_YD);
             float const left = PackResolver::Distance(PositionOf(me), in);
             if (left > PullBehavior::POINT_ARRIVED_YD)
             {

@@ -43,6 +43,9 @@ namespace Commander
             Position3 here;
             // Enemies that can act and are not hitting the healer.
             std::vector<EnemyFacts const*> enemies;
+            // In the fight: the boss module's place for the ranged and healers
+            // (BossLayout::rangedAt); null = none.
+            Position3 const* place = nullptr;
         };
 
         struct Spot
@@ -146,6 +149,12 @@ namespace Commander
             float loss = StandLoss::HealerStay(world, *ctx.self, w, ctx.enemies, p);
             if (!ctx.prepare)
                 loss += StandLoss::ChainLoss(world, *ctx.self, p, w.horizon);
+            // The walk to the boss module's place (BossLayout::RANGED_FREE_YD around it costs nothing).
+            if (ctx.place)
+            {
+                float const yd = std::max(0.0f, Distance2d(p, *ctx.place) - BossLayout::RANGED_FREE_YD);
+                loss += SpotCost::Walk(world, *ctx.self, yd * HS::PATH_FACTOR / std::max(1.0f, w.speed));
+            }
             return loss;
         }
 
@@ -468,6 +477,8 @@ namespace Commander
                 return;
             ctx.anchor = anchor->pos;
             ctx.anchorGuid = anchor->guid;
+            if (BossLayout const* layout = plan.FightLayout())
+                ctx.place = &layout->rangedAt;
             // A circle covering the tank's spot counts only closer than the tank (the fight is
             // there and nothing came; stockade-20261115-012103): a spot taken by that rule is
             // not left again next tick.

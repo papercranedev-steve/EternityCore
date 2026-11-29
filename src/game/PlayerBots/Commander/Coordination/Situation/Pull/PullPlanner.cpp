@@ -568,6 +568,11 @@ namespace Commander
         // outside would start him with the party there, the door shut between (he was held at
         // it and fought through it, rivendare-20261128-191005). Walk in, fight in the room.
         SealedRoom sealed;
+        // The boss module's places for him (BossLayout): brought to tankAt, in a sealed room too.
+        BossLayout layout;
+        for (BossPrep const& prep : commander.GetPlan().bossPreps)
+            if (prep.layout.active && Contains(candidates, prep.boss))
+                layout = prep.layout;
         if (BossPrep const* prep = FindSealedPrep(commander.GetPlan().bossPreps, candidates))
         {
             sealed = prep->seal;
@@ -679,13 +684,15 @@ namespace Commander
         FightPlace::Choice const place = FightPlace::Choose(placeIn);
         // An ambushed patrol is fought where it meets the tank (the spot is near the party).
         // (a sealed room: fought inside, the door is shut behind the party)
-        bool const returnToSpot = !best.ambush && !sealed.active && place.place == FightPlace::Kind::BringBack;
-        bool const corner = !best.ambush && !sealed.active && place.place == FightPlace::Kind::Corner;
+        // (the boss module's place: brought there, sealed room or not)
+        bool const returnToSpot = !best.ambush &&
+            (layout.active || (!sealed.active && place.place == FightPlace::Kind::BringBack));
+        bool const corner = !best.ambush && !layout.active && !sealed.active && place.place == FightPlace::Kind::Corner;
 
         // Bringing them back: open from range when the tank can (and that brings no more).
         ShotSpot::Spot returnSpot;
         ShotSpot::Failure returnSpotWhy = ShotSpot::Failure::None;
-        if (returnToSpot && rangedSpell && !best.ranged && !best.face && !best.noSpot &&
+        if (returnToSpot && !layout.active && rangedSpell && !best.ranged && !best.face && !best.noSpot &&
             FindShotSpot(map, best.pullTarget, tank, rangedSpell, rangedRange, std::vector<Position3>(), returnSpot,
                          returnSpotWhy))
         {
@@ -713,7 +720,9 @@ namespace Commander
         ReturnSpot back;
         back.at = spot;
         back.risk = spotRisk.total;
-        if (returnToSpot)
+        if (layout.active)
+            back.at = layout.tankAt;
+        else if (returnToSpot)
             back = ChooseReturnSpot(world, tank, best.ranged || best.face ? best.spot.at : PositionOf(best.pullTarget),
                                     spot, best.expected, edge, packRisk.total);
 
@@ -765,8 +774,10 @@ namespace Commander
             pull.faceSpot = best.spot.at;
         }
         pull.corner = corner;
-        pull.placeWhy = sealed.active ? "the door shuts when the fight starts: everyone goes in with the tank" : place.why;
+        pull.placeWhy = layout.active ? "the boss module's place for him" :
+                        sealed.active ? "the door shuts when the fight starts: everyone goes in with the tank" : place.why;
         pull.sealed = sealed;
+        pull.layout = layout;
         for (PartyMemberFacts const& m : world.party)
         {
             if (m.isPet)
@@ -819,6 +830,9 @@ namespace Commander
         {
             // (fought where it meets the tank: said above)
         }
+        else if (layout.active)
+            report.push_back(Format("Tank takes him %.0f yd to the boss module's place, walking backwards.",
+                PackResolver::Distance(pull.packAt, pull.spot)));
         else if (pull.returnToSpot && back.safe)
             report.push_back(Format("Tank brings them back %.0f yd from the pack, walking backwards, to the first spot "
                 "safe enough on the way to you (%s; there %.1f, you are %.0f yd farther).",

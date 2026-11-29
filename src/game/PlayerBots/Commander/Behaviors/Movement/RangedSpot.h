@@ -12,7 +12,7 @@
  *    when the bot gets there).
  *  - loss per cell: SpotCost::Walk + Exposure::LossAt (Query::turnable) + SightMargin::LossAt
  *    (Query::points) + the walk to the healer under a lasting aura (Query::guard,
- *    StandLoss::GUARD_YD); cells estimated in sight of `at` first (PositionField::SeesEstimate),
+ *    StandLoss::GUARD_YD) + the walk to the boss module's place (Query::anchor); cells estimated in sight of `at` first (PositionField::SeesEstimate),
  *    each part by loss, equally good cells shared out (FieldSpots::PreferFree).
  *  - one pass in that order: this bot's own idle scan, paths that failed a moment ago skipped
  *    (SightCache::PathFailed), cells the bot stood on and did not see `at` from
@@ -39,6 +39,8 @@
 #include "Commander/Perception/Spatial/SafeRoute.h"
 #include "Commander/Perception/WorldModel.h"
 #include "Commander/Perception/Values/StandLoss.h"
+#include <algorithm>
+#include <cmath>
 #include <functional>
 #include <vector>
 
@@ -59,7 +61,8 @@ namespace Commander
             float exposure = 0.0f;  // points: Exposure::LossAt there
             float sight = 0.0f;     // points: SightMargin::LossAt there
             float guard = 0.0f;     // points: the walk to the healer (Query::guard, StandLoss::GUARD_YD)
-            float loss = 0.0f;      // points: SpotCost::Walk + exposure + sight + guard, lower first
+            float anchor = 0.0f;    // points: the walk to the anchor (Query::anchor)
+            float loss = 0.0f;      // points: SpotCost::Walk + exposure + sight + guard + anchor, lower first
             bool viewed = false;    // PositionField::SeesEstimate from `at`
             bool taken = false;     // FieldSpots::Spot::taken
             bool reached = true;    // FieldSpots::Spot::reached
@@ -75,6 +78,10 @@ namespace Commander
             std::vector<EnemyFacts const*> const* turnable = nullptr;   // exposure; null = none
             std::vector<Position3> const* points = nullptr;             // sight margin; null = none
             PartyMemberFacts const* guard = nullptr;    // the healer to stand with (StandLoss::GuardedHealer); null = none
+            // A place to stand near (the boss module's BossLayout::rangedAt): the walk beyond
+            // anchorFreeYd of it is a loss. null = none.
+            Position3 const* anchor = nullptr;
+            float anchorFreeYd = 0.0f;
             bool unsafe = false;        // the bot stands in an idle creature's reach: the walk starts inside it
             bool mayTighten = false;    // the hard line when nothing on the preferred one
             bool hereValid = false;     // header: a cell must save more than `margin` on `lossHere`
@@ -91,6 +98,16 @@ namespace Commander
             uint32 checked = 0;         // cells sight checked
             SpotRejects why;
         };
+
+        // Yards from `p` to within q.anchorFreeYd of q.anchor (0 without one).
+        inline float AnchorWalkYd(Query const& q, Position3 const& p)
+        {
+            if (!q.anchor)
+                return 0.0f;
+            float const dx = p.x - q.anchor->x;
+            float const dy = p.y - q.anchor->y;
+            return std::max(0.0f, std::sqrt(dx * dx + dy * dy) - q.anchorFreeYd);
+        }
 
         // `idle`: this bot's own idle scan (SafeRoute::IdleCreatures(me)); `budget`: sight checks
         // left this tick (used up here). False = no cell (out.why says why).

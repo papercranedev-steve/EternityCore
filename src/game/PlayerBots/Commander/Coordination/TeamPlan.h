@@ -139,6 +139,24 @@ namespace Commander
         }
     };
 
+    // Where a boss module wants his fight (Rivendare script doc 3.3): the tank takes the boss to
+    // `tankAt` and keeps him there (PullPlanner brings him there, FightSpotAssigner moves the
+    // fight back there and nowhere else); ranged and healers stand near `rangedAt` (a walk cost
+    // beyond RANGED_FREE_YD in their stances, after their range and aura rules). Before the pull
+    // BossPrep::layout, during it PullPlan::layout, in the fight TeamPlan::layout
+    // (IEncounter::Layout); read through TeamPlan::FightLayout.
+    struct BossLayout
+    {
+        bool active = false;
+        ObjectGuid boss;
+        Position3 tankAt;
+        Position3 rangedAt;
+        static constexpr float RANGED_FREE_YD = 6.0f;
+        // The tank this near tankAt holds the boss there (the fight is not moved; a move ends
+        // within FightSpotAssigner::ARRIVED_DISTANCE, 4 yd).
+        static constexpr float TANK_AT_YD = 6.0f;
+    };
+
     // What a boss's pull needs first (IEncounter::BeforePull, boss doc G9). TeamPlan::bossPreps.
     //  - Creatures dead first: Golem Lord Argelmach calls every golem within 80 yd when he is
     //    pulled.
@@ -154,6 +172,7 @@ namespace Commander
         // clearFirst.size()); empty = none.
         char const* voiceKey = "";
         SealedRoom seal;                        // active: the room shuts at the pull
+        BossLayout layout;                      // active: where his fight is fought
         static constexpr float WARN_YD = 40.0f;
         static constexpr uint32 WARN_AGAIN_MS = 2 * 60 * 1000;
         // Sealed room: "the door shuts, we go in together" when the leader comes this near the door.
@@ -433,6 +452,10 @@ namespace Commander
         // fought in the room; the others walk in behind the tank (PullBehavior), and nobody
         // takes a place for the fight before (PullFightSpot: the place would be through the door).
         SealedRoom sealed;
+        // The boss module's places for this boss (BossPrep::layout, PullPlanner::Plan): the
+        // tank brings him to tankAt (returnToSpot, spot = tankAt), the ranged and healers walk
+        // in to rangedAt behind the tank (PullBehavior).
+        BossLayout layout;
         // A clear's pull of a patrol before the pack it would join (PullPlanner::FindPatrolFirst):
         // failing it does not stop or skip anything, the pack is planned again.
         bool patrolFirst = false;
@@ -2153,6 +2176,9 @@ namespace Commander
         // The sealed-room boss the player walked in to and SealedPull started (once until he is
         // out again, Situation/Pull/SealedPull.h). Empty = none.
         ObjectGuid sealedPullFor;
+        // The active boss module's places for the fight (IEncounter::Layout, every refresh;
+        // inactive = none). Read through FightLayout.
+        BossLayout layout;
         PullQuestion pullQuestion;
         ReadyWaiver readyWaiver;    // the player's yes to a NotReady question
         HuntPlan hunt;
@@ -2303,6 +2329,17 @@ namespace Commander
             if (before && fightSpot.planned && !fightSpot.plannedSpots.empty())
                 out = fightSpot.plannedSpots.front();
             return true;
+        }
+
+        // The boss module's places for the fight under way or the pull being made (BossLayout),
+        // or null.
+        BossLayout const* FightLayout() const
+        {
+            if (layout.active)
+                return &layout;
+            if (pull.phase != PullPhase::None && pull.layout.active)
+                return &pull.layout;
+            return nullptr;
         }
 
         // The lure `bot` hides for now (Active: the patrol guard's or a caster's), or null. Its

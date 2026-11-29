@@ -66,8 +66,12 @@ namespace Commander
         m_world.waves = WaveEventFacts();
         UpdateEncounter(bot);
         UpdateBossPreps();
+        m_plan.layout = BossLayout();
         if (m_activeEncounter)
+        {
             m_activeEncounter->DescribeWaves(m_world.waves);
+            m_activeEncounter->Layout(m_world, m_plan.layout);
+        }
         m_waveSpend.Annotate(m_world, nowMs);
         WaveRest::Rule const waveRest = WaveRest::Of(m_world);
         m_plan.noRest = (m_activeEncounter && m_activeEncounter->ForbidsRest()) || waveRest == WaveRest::Rule::StandUp;

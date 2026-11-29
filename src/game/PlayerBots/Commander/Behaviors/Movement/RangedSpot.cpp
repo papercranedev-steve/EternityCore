@@ -77,7 +77,9 @@ namespace RangedSpot
                 s.sight = SightMargin::LossAt(world, self, field, points, c.pos);
                 if (q.guard)
                     s.guard = SpotCost::Walk(world, self, StandLoss::GuardWalkYd(*q.guard, c.pos) * PATH_FACTOR / speed);
-                s.loss = SpotCost::Walk(world, self, s.walkSec) + s.exposure + s.sight + s.guard;
+                if (q.anchor)
+                    s.anchor = SpotCost::Walk(world, self, AnchorWalkYd(q, c.pos) * PATH_FACTOR / speed);
+                s.loss = SpotCost::Walk(world, self, s.walkSec) + s.exposure + s.sight + s.guard + s.anchor;
                 s.viewed = field.SeesEstimate(q.at, c.pos);
                 s.taken = c.taken;
                 s.reached = c.reached;

@@ -115,6 +115,12 @@ namespace Commander
         // while it is not done (ClearPlanner), the party tells the player when he comes near it.
         virtual void BeforePull(WorldModel const& /*world*/, std::vector<BossPrep>& /*out*/) const {}
 
+        // The active module, every refresh after AddFacts, before the assigners: where the boss
+        // is fought (BossLayout: the tank's place for him, the ranged's and healers'). Leave `out`
+        // inactive for none. Before the pull the same places go in BossPrep::layout
+        // (BeforePull); PullPlanner copies them into the pull (PullPlan::layout).
+        virtual void Layout(WorldModel const& /*world*/, BossLayout& /*out*/) const {}
+
         // Fight over or module switched off: forget everything about this attempt.
         virtual void OnReset() = 0;
 

@@ -220,7 +220,18 @@ namespace Commander
         float const speed = std::max(1.0f, me->GetSpeed(MOVE_RUN));
         float const guardHere = guard ? SpotCost::Walk(world, *self, StandLoss::GuardWalkYd(*guard, here) *
                                                                       RangedSpot::PATH_FACTOR / speed) : 0.0f;
-        float const lossHere = exposureHere + sightHere + guardHere;
+        // Near the boss module's place for the ranged (BossLayout::rangedAt), in the fight like
+        // the exposure.
+        BossLayout const* const layout = useExposure ? plan.FightLayout() : nullptr;
+        RangedSpot::Query anchorQuery;
+        if (layout)
+        {
+            anchorQuery.anchor = &layout->rangedAt;
+            anchorQuery.anchorFreeYd = BossLayout::RANGED_FREE_YD;
+        }
+        float const anchorHere = layout ? SpotCost::Walk(world, *self, RangedSpot::AnchorWalkYd(anchorQuery, here) *
+                                                                         RangedSpot::PATH_FACTOR / speed) : 0.0f;
+        float const lossHere = exposureHere + sightHere + guardHere + anchorHere;
         // The spot here is still good (header "When"): a cell must save more than the margin.
         bool const hereValid = !unsafe && (inReach || placed);
         float const margin = SpotCost::Walk(world, *self, MOVE_MARGIN_SEC);
@@ -247,6 +258,8 @@ namespace Commander
         q.turnable = &turnable;
         q.points = &points;
         q.guard = guard;
+        q.anchor = anchorQuery.anchor;
+        q.anchorFreeYd = anchorQuery.anchorFreeYd;
         q.unsafe = unsafe;
         // The hard line (SafeRoute::TIGHT_MARGIN): in the fight, the victim out of range or sight
         // and no cell on the preferred line (stockade-20261114-203133: the mage stood in the

@@ -237,6 +237,27 @@ namespace Commander
         if (HeldMostlyRooted(world, tank->guid))
             return;
 
+        // The boss module's place for him (BossLayout): the fight goes back there, nowhere else.
+        if (BossLayout const* layout = plan.FightLayout())
+        {
+            if (plan.pull.PlacesTank() || PackResolver::Distance(tank->pos, layout->tankAt) <= BossLayout::TANK_AT_YD)
+                return;
+            m.moving = true;
+            m.tank = tank->guid;
+            m.patrol.Clear();
+            m.from = tank->pos;
+            m.spots = { layout->tankAt };
+            m.benefit = 0.0f;
+            m.cost = 0.0f;
+            m.why = "the boss module's place";
+            m.sinceMs = world.refreshedAtMs;
+            m.chosen = -1;
+            m.lastNote.clear();
+            plan.notes.push_back(Format("The boss module's place: moving the fight back about %.0f yd.",
+                PackResolver::Distance(tank->pos, layout->tankAt)));
+            return;
+        }
+
         // The pull's plan (PlanAhead): the move starts once the pull no longer places the tank.
         if (m.planned)
         {
