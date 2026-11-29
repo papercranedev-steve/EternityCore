@@ -193,6 +193,35 @@ namespace BotShared
             return available;
         }
 
+        std::vector<Unlearned> UnlearnedUpToLevel(Player const* player)
+        {
+            std::vector<Unlearned> unlearned;
+            if (!player)
+                return unlearned;
+            std::set<uint32> seen;
+            for (TrainerSpell const& lesson : LessonsOf(player->GetClass()))
+            {
+                uint32 const level = LevelOf(lesson);
+                if (level > player->GetLevel())
+                    continue;
+                uint32 const spellId = TaughtSpell(player, lesson);
+                if (!spellId || player->HasSpell(spellId) || !seen.insert(spellId).second)
+                    continue;
+                if (lesson.reqSkill && !player->HasSkill(uint16(lesson.reqSkill)))
+                    continue;
+                // a trainer rank of a talent: only for who took the talent
+                uint32 const first = sSpellMgr.GetFirstSpellInChain(spellId);
+                if (GetTalentSpellPos(first) && !player->HasSpell(first))
+                    continue;
+                unlearned.push_back({ spellId, lesson.spellCost, level });
+            }
+            std::sort(unlearned.begin(), unlearned.end(), [](Unlearned const& a, Unlearned const& b)
+            {
+                return a.level != b.level ? a.level < b.level : a.spellId < b.spellId;
+            });
+            return unlearned;
+        }
+
         Result LearnInOrder(Player* player, std::function<uint32(uint32 spellId)> const& rank, uint32 skipFrom)
         {
             Result result;

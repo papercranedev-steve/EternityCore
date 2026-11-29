@@ -53,6 +53,18 @@ namespace BotShared
         // Cheapest first.
         std::vector<Lesson> Available(Player const* player);
 
+        // A lesson of his level he has not learned (the companion spellbook shows them).
+        struct Unlearned
+        {
+            uint32 spellId = 0;     // the spell it teaches
+            uint32 cost = 0;        // copper
+            uint32 level = 0;       // the level the trainer asks for
+        };
+        // Every class trainer spell up to his level he lacks: what the trainer offers now and
+        // the higher ranks waiting for a rank he skipped. Ranks of a talent he has not taken are
+        // left out (not his to learn). Lowest level first.
+        std::vector<Unlearned> UnlearnedUpToLevel(Player const* player);
+
         // Learns, paying, in the caller's order: `rank` of the taught spell, lower first (the
         // cheaper of equal ranks first). While the money does not cover every lesson available,
         // lessons ranked `skipFrom` or higher are left (user 2026-11-20: no junk when money is

@@ -4,7 +4,7 @@
  * object, offline ones from the database; stats exist only while online (they are computed
  * at login).
  *
- *   .partybot companion <guid> char|rep|skill     companions you recruited, your account's characters
+ *   .partybot companion <guid> char|rep|skill|spell     companions you recruited, your account's characters
  *   (his quests: CompanionQuestLog.cpp)
  *
  * Replies (system messages, ';' separated):
@@ -19,6 +19,7 @@
  *                 defense  def defB (skill, its bonus) dodge parry block bval
  *   rep    PBCMV;<guid>;F;<faction>;<parent faction>;<reputation incl. base>;<at war 0/1>
  *   skill  PBCMV;<guid>;K;<skill>;<category>;<value>;<max>;<bonus>;<name (server DBC)>
+ *   spell  PBCMV;<guid>;T;... and S;...: his spellbook (CompanionSpellbook.h)
  *   PBCMV;<guid>;END;<page>
  *   PBERR;;notcompanion;<guid>   PBERR;;usage
  */
@@ -34,6 +35,7 @@
 #include "WorldSession.h"
 #include "Database/DatabaseEnv.h"
 #include "Companions/CompanionMgr.h"
+#include "Companions/CompanionSpellbook.h"
 #include <algorithm>
 #include <sstream>
 #include <string>
@@ -295,7 +297,7 @@ bool ChatHandler::HandlePartyBotCompanionCommand(char* args)
     char* pageArg = nullptr;
     if (!player || !ExtractUInt32(&args, guid) || !(pageArg = ExtractLiteralArg(&args)))
     {
-        SendSysMessage("PBERR;;usage;.partybot companion <guid> char|rep|skill");
+        SendSysMessage("PBERR;;usage;.partybot companion <guid> char|rep|skill|spell");
         SetSentErrorMessage(true);
         return false;
     }
@@ -339,9 +341,11 @@ bool ChatHandler::HandlePartyBotCompanionCommand(char* args)
         else
             SkillsOffline(guid, locale, lines);
     }
+    else if (page == "spell")
+        CompanionSpellbook::Lines(bot, guid, locale, lines);
     else
     {
-        SendSysMessage("PBERR;;usage;.partybot companion <guid> char|rep|skill");
+        SendSysMessage("PBERR;;usage;.partybot companion <guid> char|rep|skill|spell");
         SetSentErrorMessage(true);
         return false;
     }
