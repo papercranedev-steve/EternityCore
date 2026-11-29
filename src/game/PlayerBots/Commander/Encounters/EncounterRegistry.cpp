@@ -17,6 +17,7 @@
 #include "Commander/Encounters/RazorfenBelnistrasz.h"
 #include "Commander/Encounters/RazorfenGong.h"
 #include "Commander/Encounters/ScholomanceGandling.h"
+#include "Commander/Encounters/ShadowfangArugal.h"
 #include "Commander/Encounters/StratholmeWilley.h"
 #include "Commander/Encounters/WailingCavernsNaralex.h"
 #include "Commander/Encounters/StratholmeAnastari.h"
@@ -61,6 +62,7 @@ namespace Commander
             { RazorfenBelnistrasz::MAP_ID,      &Make<RazorfenBelnistrasz> },
             { RazorfenGong::MAP_ID,             &Make<RazorfenGong> },
             { ScholomanceGandling::MAP_ID,      &Make<ScholomanceGandling> },
+            { ShadowfangArugal::MAP_ID,         &Make<ShadowfangArugal> },
             { StratholmeWilley::MAP_ID,         &Make<StratholmeWilley> },
             { WailingCavernsNaralex::MAP_ID,    &Make<WailingCavernsNaralex> },
             { StratholmeAnastari::MAP_ID,       &Make<StratholmeAnastari> },

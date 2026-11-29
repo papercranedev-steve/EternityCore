@@ -314,6 +314,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Encounters/WailingCavernsNaralex.cpp
   ${COMMANDER_DIR}/Encounters/ScholomanceGandling.h
   ${COMMANDER_DIR}/Encounters/ScholomanceGandling.cpp
+  ${COMMANDER_DIR}/Encounters/ShadowfangArugal.h
+  ${COMMANDER_DIR}/Encounters/ShadowfangArugal.cpp
   ${COMMANDER_DIR}/Encounters/StratholmeAnastari.h
   ${COMMANDER_DIR}/Encounters/StratholmeAnastari.cpp
   ${COMMANDER_DIR}/Encounters/StratholmeRivendare.h
