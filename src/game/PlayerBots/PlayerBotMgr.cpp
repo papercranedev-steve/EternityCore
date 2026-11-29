@@ -34,6 +34,7 @@
 #include "Shared/Gaze.h"
 #include "Shared/Handover.h"
 #include "Shared/GivenItems.h"
+#include "Shared/ItemUse.h"
 #include "RoleCapability.h"
 #include "Commander/CommanderMgr.h"
 #include "Commander/Coordination/TeamPlan.h"
@@ -2559,7 +2560,8 @@ bool ChatHandler::HandlePartyBotMoveSlotCommand(char* args)
     return true;
 }
 
-// .partybot useslot <name> <bag 0-4> <slot>   bot uses the item on itself (potion, food, scroll...)
+// .partybot useslot <name> <bag 0-4> <slot>   bot uses the item on itself (potion, food, scroll...),
+// or takes the quest an item begins
 bool ChatHandler::HandlePartyBotUseSlotCommand(char* args)
 {
     std::string name;
@@ -2589,6 +2591,31 @@ bool ChatHandler::HandlePartyBotUseSlotCommand(char* args)
 
     ItemPrototype const* pProto = pItem->GetProto();
     uint32 itemId = pItem->GetEntry();
+
+    // an item that begins a quest (a dropped letter, each bot loots its own; user 2026-11-29): he
+    // takes the quest, as the player does using his own copy. Told as the leader's accept is
+    // (PBQUEST;accept / skip;<reason>, the addon's Quest.lua).
+    if (Quest const* pQuest = pProto->StartQuest ? sObjectMgr.GetQuestTemplate(pProto->StartQuest) : nullptr)
+    {
+        if (!pBot->IsAlive())
+        {
+            PSendSysMessage("PBERR;%s;dead", name.c_str());
+            SetSentErrorMessage(true);
+            return false;
+        }
+        std::string const title = pQuest->GetTitle();
+        if (char const* whyNot = BotShared::ItemUse::TakeItemQuest(pBot, pItem))
+        {
+            PSendSysMessage("PBQUEST;%s;skip;%u;%s;%s", name.c_str(), pQuest->GetQuestId(), whyNot, title.c_str());
+            SetSentErrorMessage(true);
+            return false;
+        }
+        // pItem may be destroyed now
+        pBot->SaveInventoryAndGoldToDB();
+        SendPartyBotInventory(pBot);
+        PSendSysMessage("PBQUEST;%s;accept;%u;%s", name.c_str(), pQuest->GetQuestId(), title.c_str());
+        return true;
+    }
 
     // first on-use spell; items that only work while equipped (trinkets) are not handled here
     uint8 spellSlot = MAX_ITEM_PROTO_SPELLS;

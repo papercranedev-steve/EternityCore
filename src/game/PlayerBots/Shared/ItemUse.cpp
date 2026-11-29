@@ -1,6 +1,8 @@
 #include "Shared/ItemUse.h"
+#include "Shared/QuestRules.h"
 #include "Player.h"
 #include "Bag.h"
+#include "ObjectMgr.h"
 #include "Spell.h"
 #include "SpellMgr.h"
 #include "WorldSession.h"
@@ -103,6 +105,20 @@ namespace BotShared
             bool const preparing = casting(CURRENT_GENERIC_SPELL) && pGeneric->getState() == SPELL_STATE_PREPARING;
             return preparing || casting(CURRENT_CHANNELED_SPELL) || player->GetItemCount(itemId) < countBefore ||
                    !player->IsSpellReady(pSpellEntry, pProto);
+        }
+
+        char const* TakeItemQuest(Player* player, Item* item)
+        {
+            Quest const* quest = item ? sObjectMgr.GetQuestTemplate(item->GetProto()->StartQuest) : nullptr;
+            if (!quest)
+                return "noquest";
+            // (the rules HandleQuestgiverAcceptQuestOpcode checks: CanTakeQuest, CanAddQuest)
+            if (char const* whyNot = QuestRules::WhyNot(player, quest))
+                return whyNot;
+            player->AddQuest(quest, item);     // item may be destroyed now
+            if (player->CanCompleteQuest(quest->GetQuestId()))
+                player->CompleteQuest(quest->GetQuestId());
+            return nullptr;
         }
     }
 }

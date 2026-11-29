@@ -12,6 +12,7 @@
 
 #include "Common.h"
 
+class Item;
 class Player;
 class SpellCastTargets;
 class SpellEntry;
@@ -31,6 +32,12 @@ namespace BotShared
         // True when it went through: the item was consumed, its cooldown started, or its spell is
         // being cast or channeled.
         bool UseFromBags(Player* player, uint32 itemId, SpellCastTargets const& targets);
+
+        // `item` begins a quest (a dropped letter): he takes it from the item as a client accepts
+        // the item's quest window (Player::AddQuest with the item: it is used up unless the quest
+        // needs it). Null: taken. Else why not: "noquest" (the item begins none), or
+        // QuestRules::WhyNot's word ("have", "done", "level", "logfull", ...).
+        char const* TakeItemQuest(Player* player, Item* item);
     }
 }
 
