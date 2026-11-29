@@ -18,6 +18,12 @@
  * enemies (AreaValue "Others") and the tank's wait with their threat too. A second spell on
  * the same pile only goes when it still pays.
  *
+ * One caster's spells (user 2026-11-29, rivendare-20261129-151545: Blizzard for 1400 mana, net
+ * 36, beat Arcane Explosion, net 30, on two full skeletons; a second Arcane Explosion 1.5 s
+ * later kills them for less): its best paying candidate is the one with the most score per
+ * second it keeps the caster busy (AreaValue::Result::busySec + the walk there, walk cost /
+ * ContributionPerSec). Between casters the order stays by score.
+ *
  * 1. Each bot channelling an area spell (PartyMemberFacts::areaChannel): its spell is its channel
  *    (step Channel), valued by AreaValue on the ticks left (paid). endCost = its net now -
  *    its net with every tank busy (what sending the tank away costs, Stragglers pays it).

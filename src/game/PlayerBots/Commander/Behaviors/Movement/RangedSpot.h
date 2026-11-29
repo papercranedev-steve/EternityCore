@@ -11,7 +11,8 @@
  *    Query::keep: the caller's own rule per cell (the kite module: far enough from the chaser
  *    when the bot gets there).
  *  - loss per cell: SpotCost::Walk + Exposure::LossAt (Query::turnable) + SightMargin::LossAt
- *    (Query::points); cells estimated in sight of `at` first (PositionField::SeesEstimate),
+ *    (Query::points) + the walk to the healer under a lasting aura (Query::guard,
+ *    StandLoss::GUARD_YD); cells estimated in sight of `at` first (PositionField::SeesEstimate),
  *    each part by loss, equally good cells shared out (FieldSpots::PreferFree).
  *  - one pass in that order: this bot's own idle scan, paths that failed a moment ago skipped
  *    (SightCache::PathFailed), cells the bot stood on and did not see `at` from
@@ -57,7 +58,8 @@ namespace Commander
             float walkSec = 0.0f;
             float exposure = 0.0f;  // points: Exposure::LossAt there
             float sight = 0.0f;     // points: SightMargin::LossAt there
-            float loss = 0.0f;      // points: SpotCost::Walk + exposure + sight, lower first
+            float guard = 0.0f;     // points: the walk to the healer (Query::guard, StandLoss::GUARD_YD)
+            float loss = 0.0f;      // points: SpotCost::Walk + exposure + sight + guard, lower first
             bool viewed = false;    // PositionField::SeesEstimate from `at`
             bool taken = false;     // FieldSpots::Spot::taken
             bool reached = true;    // FieldSpots::Spot::reached
@@ -72,6 +74,7 @@ namespace Commander
             float staySec = 0.0f;       // no patrol before then (RouteGuard::StaySec)
             std::vector<EnemyFacts const*> const* turnable = nullptr;   // exposure; null = none
             std::vector<Position3> const* points = nullptr;             // sight margin; null = none
+            PartyMemberFacts const* guard = nullptr;    // the healer to stand with (StandLoss::GuardedHealer); null = none
             bool unsafe = false;        // the bot stands in an idle creature's reach: the walk starts inside it
             bool mayTighten = false;    // the hard line when nothing on the preferred one
             bool hereValid = false;     // header: a cell must save more than `margin` on `lossHere`

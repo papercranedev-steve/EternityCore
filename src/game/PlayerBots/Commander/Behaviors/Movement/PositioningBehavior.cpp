@@ -48,6 +48,7 @@ namespace Commander
         {
             Position3 pos;
             float dist = 0.0f;          // walk, yards (FieldSpots::Spot::WalkEstimate)
+            float guardYd = 0.0f;       // ranged, lasting aura: walk from here to the healer (StandLoss::GUARD_YD)
             bool keepsReach = false;    // melee: victim still in melee reach from here
             bool taken = false;         // FieldSpots::Spot::taken
         };
@@ -200,6 +201,10 @@ namespace Commander
             q.minYd = zone.Cone() ? 0.0f : zone.radius + extra;
             q.maxYd = zone.radius + PB::RING_EXTRA + PB::SEARCH_BAND_YD;
             q.patrolBeforeSec = Value::FightRemainingSec(world);
+            // Ranged out of a lasting aura: with the healer (StandLoss::GuardedHealer), its walk
+            // there added to the walk out (both yards).
+            PartyMemberFacts const* const guard = ctx.roleBit == HAZARD_RANGED && StandLoss::IsLastingAura(zone, ctx.roleBit)
+                ? StandLoss::GuardedHealer(world, *ctx.self) : nullptr;
             std::vector<Spot> spots;
             for (FieldSpots::Spot const& c : FieldSpots::Collect(world, *ctx.self, q))
             {
@@ -208,19 +213,21 @@ namespace Commander
                 Spot s;
                 s.pos = c.pos;
                 s.dist = c.WalkEstimate(PB::PATH_FACTOR);
+                s.guardYd = guard ? StandLoss::GuardWalkYd(*guard, s.pos) * PB::PATH_FACTOR : 0.0f;
                 s.keepsReach = KeepsReach(ctx, s.pos);
                 s.taken = c.taken;
                 spots.push_back(s);
             }
-            // Melee: points that keep the victim in reach first. Then nearest.
+            // Melee: points that keep the victim in reach first. Then nearest (with the walk to
+            // the healer).
             std::sort(spots.begin(), spots.end(), [](Spot const& a, Spot const& b)
             {
                 if (a.keepsReach != b.keepsReach)
                     return a.keepsReach;
-                return a.dist < b.dist;
+                return a.dist + a.guardYd < b.dist + b.guardYd;
             });
             // Never across the keeps-reach line (the key jumps by far more than FieldSpots::TIE).
-            FieldSpots::PreferFree(spots, [](Spot const& s) { return s.dist + (s.keepsReach ? 0.0f : 10000.0f); },
+            FieldSpots::PreferFree(spots, [](Spot const& s) { return s.dist + s.guardYd + (s.keepsReach ? 0.0f : 10000.0f); },
                                    [](Spot const& s) { return s.taken; });
             for (Spot& s : spots)
             {

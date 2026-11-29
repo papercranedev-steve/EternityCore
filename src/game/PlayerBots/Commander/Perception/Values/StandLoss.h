@@ -71,6 +71,21 @@ namespace StandLoss
     float CastRange(WorldModel const& world, PartyMemberFacts const& ranged);
     float RangedMaxYd(WorldModel const& world, PartyMemberFacts const& ranged);
 
+    // Ranged with the healer (user 2026-11-29, rivendare-20261129-151545: out of Unholy Aura the
+    // mage stood 36 yd from the priest, the skeletons that ran at the priest cost it a 4 s walk
+    // before its area spell). While a lasting aura dangerous to ranged is up, a ranged member
+    // pays for every cell the walk from there to within GUARD_YD of the healer (adds the aura
+    // keeps off the pile go for whoever heals, or stand where the ranged and healers stand):
+    // SpotCost::Walk(GuardWalkYd x RANGED_PATH_FACTOR / speed). GUARD_YD: an Arcane Explosion
+    // or Frost Nova (10 yd) around the healer reaches what hits it. No aura, no healer: 0.
+    float const GUARD_YD = 8.0f;
+    // The healer `ranged` stands with: the living member nearest to it that heals the team
+    // (PartyMemberFacts::HealsTeam), not itself; null while no lasting aura dangerous to
+    // ranged is up, or none.
+    PartyMemberFacts const* GuardedHealer(WorldModel const& world, PartyMemberFacts const& ranged);
+    // Yards from `p` to within GUARD_YD of `healer` (0 inside).
+    float GuardWalkYd(PartyMemberFacts const& healer, Position3 const& p);
+
     // A chained melee hit (EnemyFacts::meleeChainYd, Cleave) lands on whoever stands within its
     // reach of the victim, edge to edge; centre to centre this much more (both bounding radii
     // and a margin: hit up to 5.5 yd from the tank's centre, never from 5.8, 11 Rivendare fights).

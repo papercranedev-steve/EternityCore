@@ -110,6 +110,7 @@ namespace Commander
             AreaValue::Request request;
             AreaValue::Result value;
             float score = 0.0f;
+            float rate = 0.0f;              // score per busy second: one caster's spells (BestOf)
             float netHere = 0.0f;
             bool move = false;
             float moveBenefit = 0.0f;
@@ -472,10 +473,10 @@ namespace Commander
                 data += Trace::Format(",\"net\":%.2f,\"benefit\":%.2f,\"cost\":%.2f,\"turnLoss\":%.2f,\"mana\":%.2f,\"power\":%.2f,"
                                       "\"kill\":%.2f,\"killed\":%u,"
                                       "\"targets\":%u,\"turning\":%u,\"shieldGain\":%.2f,\"move\":%s,\"moveCost\":%.2f,"
-                                      "\"netHere\":%.2f,\"score\":%.2f",
+                                      "\"netHere\":%.2f,\"score\":%.2f,\"busySec\":%.1f,\"rate\":%.2f",
                     v.net, v.benefit, v.cost, v.turnLoss, v.mana, v.power, v.killValue, uint32(v.killed.size()),
                     uint32(v.targets.size()), uint32(v.turning.size()),
-                    c->shieldGain, c->move ? "true" : "false", c->moveCost, c->netHere, c->score);
+                    c->shieldGain, c->move ? "true" : "false", c->moveCost, c->netHere, c->score, v.busySec, c->rate);
             }
             Trace::Emit("areacand", label, data + "}");
         }
@@ -640,9 +641,15 @@ namespace Commander
                     if (prevCast && prevCast->spellId == spell.spellId && prevCast->centre == c.centre &&
                         prevCast->aim == c.aim)
                         c.score += AreaPhaseAssigner::STICKY_POINTS;
+                    // Its spells compared per second it is busy, the walk there included (header
+                    // "One caster's spells"): a 1.5 s Arcane Explosion and then another beat one
+                    // Blizzard for the same skeletons.
+                    float const contribution = Value::ContributionPerSec(world, m);
+                    float const walkSec = c.move && contribution > 0.0f ? c.moveCost / contribution : 0.0f;
+                    c.rate = c.score / std::max(Value::GCD_SEC, c.value.busySec + walkSec);
                     bool const pays = c.value.net + c.shieldGain > 0.0f;
                     TraceCandidate(m, spell, e, pays ? "pays" : "does not pay", &c);
-                    if (pays && (!found || c.score > best.score))
+                    if (pays && (!found || c.rate > best.rate))
                     {
                         best = c;
                         found = true;

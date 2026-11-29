@@ -88,6 +88,9 @@
  *             would have paid for, LostAction(extra / fillerPowerPerSec) (Result::power).
  *             White swings go on through an instant melee spell: its time cost is the GCD
  *             the filler loses, as for a caster.
+ * Busy time (Result::busySec, user 2026-11-29): how long the caster is on the judged ticks, at
+ * least a GCD; a channel that kills every target ends at the last death (the channel watch
+ * stops it there). The area phase compares one caster's spells by net per busy second.
  * Pure: WorldModel facts.
  */
 
@@ -153,6 +156,7 @@ namespace Commander
             float mana = 0.0f;              // points of the mana (not paid)
             float power = 0.0f;             // points of the rage or energy (not paid)
             float killValue = 0.0f;         // of `ticks`, in the benefit (header "Kill value")
+            float busySec = 0.0f;           // the caster's time on it (header "Busy time")
             float net = 0.0f;
             std::vector<ObjectGuid> targets;
             std::vector<ObjectGuid> killed;     // targets dead within `ticks`

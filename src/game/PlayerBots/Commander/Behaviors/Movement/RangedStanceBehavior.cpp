@@ -214,7 +214,13 @@ namespace Commander
         std::vector<Position3> const points =
             useExposure ? SightMargin::Points(world, at, atGuid, self->guid) : std::vector<Position3>();
         float const sightHere = inReach ? SightMargin::LossAt(world, *self, *world.field, points, here) : 0.0f;
-        float const lossHere = exposureHere + sightHere;
+        // With the healer while a lasting aura is up (StandLoss::GuardedHealer), in the fight
+        // like the exposure.
+        PartyMemberFacts const* const guard = useExposure ? StandLoss::GuardedHealer(world, *self) : nullptr;
+        float const speed = std::max(1.0f, me->GetSpeed(MOVE_RUN));
+        float const guardHere = guard ? SpotCost::Walk(world, *self, StandLoss::GuardWalkYd(*guard, here) *
+                                                                      RangedSpot::PATH_FACTOR / speed) : 0.0f;
+        float const lossHere = exposureHere + sightHere + guardHere;
         // The spot here is still good (header "When"): a cell must save more than the margin.
         bool const hereValid = !unsafe && (inReach || placed);
         float const margin = SpotCost::Walk(world, *self, MOVE_MARGIN_SEC);
@@ -240,6 +246,7 @@ namespace Commander
         q.staySec = RouteGuard::StaySec(world, plan);
         q.turnable = &turnable;
         q.points = &points;
+        q.guard = guard;
         q.unsafe = unsafe;
         // The hard line (SafeRoute::TIGHT_MARGIN): in the fight, the victim out of range or sight
         // and no cell on the preferred line (stockade-20261114-203133: the mage stood in the
@@ -285,11 +292,12 @@ namespace Commander
                 p.reason = backup ? "victim out of reach, no walk of the area phase" :
                            inDeadZone ? "inside the minimum range of its attack" :
                            !inReach ? (found.tight ? "victim out of range or sight (spot on the hard line)" : "victim out of range or sight") :
+                           guardHere - s.guard > std::max(sightHere - s.sight, exposureHere - s.exposure) ? "stand with the healer" :
                            sightHere - s.sight > exposureHere - s.exposure ? "sees the victim only narrowly" : "too close to the enemies";
                 // Out of reach: it cannot do its job for the rest of the fight (SpotCost::OutOfReach).
-                // Plus the exposure and sight margin the walk saves.
+                // Plus the exposure, sight margin and walk to the healer it saves.
                 float benefit = inReach ? 0.0f : SpotCost::OutOfReach(world, *self);
-                benefit += std::max(0.0f, lossHere - s.exposure - s.sight);
+                benefit += std::max(0.0f, lossHere - s.exposure - s.sight - s.guard);
                 p.SetValue(benefit, SpotCost::Walk(world, *self, walkSec));
             }
             out.push_back(p);

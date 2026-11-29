@@ -88,6 +88,9 @@
  * before 2026-11-14 eye to eye at 2 yd).
  * Cost = SpotCost::Walk(bot, walk seconds), walk = the grid walk at the bot's run speed.
  * holdMs = walk seconds x 1000 + HOLD_EXTRA_MS.
+ * With the healer (user 2026-11-29): while a lasting aura is up, every cell and the spot here
+ * also cost the walk to within StandLoss::GUARD_YD of the nearest healer (GuardedHealer), in
+ * the fight and not for the area phase's caster; reason "stand with the healer".
  * Hazard zones stay an exclusion here (PositioningBehavior owns leaving them); they become a
  * SpotCost::Hazard term once that module moves to the same scoring.
  */

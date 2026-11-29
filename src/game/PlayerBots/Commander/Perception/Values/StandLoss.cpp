@@ -114,6 +114,31 @@ namespace StandLoss
         return std::max(RANGED_MAX_YD, CastRange(world, ranged) - WIDE_CELL_SLACK_YD);
     }
 
+    PartyMemberFacts const* GuardedHealer(WorldModel const& world, PartyMemberFacts const& ranged)
+    {
+        if (ranged.HealsTeam() || !LastingAura(HazardZones::Get(world), HAZARD_RANGED))
+            return nullptr;
+        PartyMemberFacts const* best = nullptr;
+        float bestYd = 0.0f;
+        for (PartyMemberFacts const& m : world.party)
+        {
+            if (m.isPet || !m.alive || m.guid == ranged.guid || !m.HealsTeam())
+                continue;
+            float const yd = SafeRoute::Distance2d(ranged.pos, m.pos);
+            if (!best || yd < bestYd)
+            {
+                best = &m;
+                bestYd = yd;
+            }
+        }
+        return best;
+    }
+
+    float GuardWalkYd(PartyMemberFacts const& healer, Position3 const& p)
+    {
+        return std::max(0.0f, SafeRoute::Distance2d(healer.pos, p) - GUARD_YD);
+    }
+
     bool AnyInjured(WorldModel const& world)
     {
         for (PartyMemberFacts const& m : world.party)

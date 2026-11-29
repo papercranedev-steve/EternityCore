@@ -481,9 +481,16 @@ namespace AreaValue
                 if (x.tick <= n)
                     out.turning.push_back(x.guid);
             out.killed.clear();
+            uint32 lastDeath = 0;
             for (auto const& d : deaths)
                 if (d.second <= n)
+                {
                     out.killed.push_back(d.first);
+                    lastDeath = std::max(lastDeath, d.second);
+                }
+            // Header "Busy time": a channel that kills all of them ends at the last death.
+            uint32 const busyTicks = out.killed.size() == targets.size() && lastDeath ? lastDeath : n;
+            out.busySec = std::max(Value::GCD_SEC, float(busyTicks) * spell.periodSec);
         };
 
         if (r.paid)
