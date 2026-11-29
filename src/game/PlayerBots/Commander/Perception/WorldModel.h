@@ -1429,6 +1429,7 @@ namespace Commander
         float worthDps = 0.0f;
         float dealtDps = 0.0f;          // measured drop of enemy health per second
         bool dealtMeasured = false;     // false = not enough samples yet, dealtDps is an estimate
+        float fightSec = 0.0f;          // seconds since this fight's first sample (0 = no fight)
         // This fight so far (CombatRates): enemy health lost per second per damage dealer that
         // could act, over the time something could be hit (not every enemy held by a control
         // that breaks on damage); 0 until that time reaches CombatRates::MIN_REMEMBERED_FIGHT_MS.

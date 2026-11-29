@@ -26,7 +26,9 @@ namespace RestValue
              float pullReadyShare)
     {
         Worth w;
-        if (!member.alive || member.inCombat)
+        // In combat only a drink already on is worth something: the game starts none there,
+        // the one on goes on (RestBehavior keeps it while nothing hits the bot).
+        if (!member.alive || (member.inCombat && !member.drinking))
             return w;
         // (one of us attacking something not fighting yet starts a fight too: WorldModel::targeted)
         bool const fighting = world.HasPartyEnemy() || !world.targeted.empty();
@@ -40,7 +42,7 @@ namespace RestValue
             float const rate = member.drinking ? member.manaRegen : member.drinkManaPerSec + member.manaRegen;
             w.sec = std::max(w.sec, w.mana / std::max(1.0f, rate));
         }
-        if (!fighting && member.foodHealthPerSec > 0.0f &&
+        if (!fighting && !member.inCombat && member.foodHealthPerSec > 0.0f &&
             float(member.health) < float(member.maxHealth) * (member.eating ? FULL_SHARE : START_SHARE))
         {
             w.eat = true;

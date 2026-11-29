@@ -120,9 +120,12 @@ namespace Value
 
     float DealtDps(WorldModel const& world)
     {
-        if (world.rates.dealtMeasured && world.rates.dealtDps > 0.0f)
+        if (!world.rates.dealtMeasured || world.rates.dealtDps <= 0.0f)
+            return EstimatedDps(world);
+        float const trust = std::min(1.0f, world.rates.fightSec / DEALT_TRUST_SEC);
+        if (trust >= 1.0f)
             return world.rates.dealtDps;
-        return EstimatedDps(world);
+        return trust * world.rates.dealtDps + (1.0f - trust) * EstimatedDps(world);
     }
 
     char const* DealtDpsSource(WorldModel const& world)

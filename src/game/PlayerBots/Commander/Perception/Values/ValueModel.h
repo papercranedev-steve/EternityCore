@@ -88,7 +88,11 @@ namespace Commander
         // Damage the party deals per second: measured in this fight, else the last fight's
         // (RateFacts::lastFightDps, scaled by the number of damage dealers), else the sum of
         // the damage dealers' own estimates (PartyMemberFacts::soloDps; FALLBACK_DPS_PER_LEVEL
-        // x level where unknown).
+        // x level where unknown). In the first DEALT_TRUST_SEC of a fight the measurement is
+        // blended with that estimate by the fight's age: its first 2 s window holds the walk-in
+        // and the opener (agathelos-20261129-234522: 26/s measured at 2 s against ~220/s, the
+        // fight "lasted" 300 s and the healer drank a mana potion at 52% mana).
+        static constexpr float DEALT_TRUST_SEC = 6.0f;
         float DealtDps(WorldModel const& world);
         // Where DealtDps comes from now: "measured", "last fight" or "gear estimate".
         char const* DealtDpsSource(WorldModel const& world);

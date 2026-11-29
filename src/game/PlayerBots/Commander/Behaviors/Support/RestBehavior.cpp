@@ -87,8 +87,22 @@ namespace Commander
         // The leader walked away: it catches up first (Movement/RestCatchUp.h).
         if (bot->HoldsOffRest())
             return;
-        if (me->IsInCombat() || me->GetVictim() || me->IsNonMeleeSpellCasted(false, false, true))
+        if (me->GetVictim() || me->IsNonMeleeSpellCasted(false, false, true))
             return;
+        // In combat only a drink or food already on goes on (the game starts none), and not
+        // while an enemy hits it. A boss puts the whole party in combat at its pull: the healer
+        // stood up from her drink at the tank's first hit for a Renew on 95% health
+        // (agathelos-20261129-234522). Seated, the rest competes with the heals by value; an
+        // urgent heal still wins (higher tier).
+        if (me->IsInCombat())
+        {
+            if (!bot->IsResting())
+                return;
+            ObjectGuid const guid = me->GetObjectGuid();
+            if (std::any_of(world.enemies.begin(), world.enemies.end(), [guid](EnemyFacts const& e)
+                    { return e.acting && !e.crowdControlled && e.victim == guid; }))
+                return;
+        }
         // Walking to its place (stance modules, the pull's hiding point): arrive first.
         if (bot->IsMovementHeld() && me->IsMoving())
             return;

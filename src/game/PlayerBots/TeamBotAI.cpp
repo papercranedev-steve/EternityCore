@@ -1218,8 +1218,12 @@ bool TeamBotAI::NeedsRest() const
 bool TeamBotAI::StartResting()
 {
     using BotShared::FoodAndDrink::Kind;
-    if (me->IsInCombat() || m_isBuffing || me->GetVictim())
+    if (m_isBuffing || me->GetVictim())
         return false;
+    // In combat the game starts no food or drink, but one already on goes on (a boss puts the
+    // whole party in combat at its pull: RestBehavior keeps a seated healer drinking).
+    if (me->IsInCombat())
+        return IsResting();
     bool const needToEat = me->GetHealth() < me->GetMaxHealth() && FoodHealthPerSec() > 0.0f;
     bool const needToDrink = DrinkManaPerSec() > 0.0f && me->GetPower(POWER_MANA) < me->GetMaxPower(POWER_MANA);
     if (!needToEat && !needToDrink)

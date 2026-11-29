@@ -133,6 +133,7 @@ namespace Commander
             }
         }
         m_fightLastMs = nowMs;
+        r.fightSec = WorldTimer::getMSTimeDiff(m_fightStartMs, nowMs) / 1000.0f;
         if (m_hittableMs >= MIN_REMEMBERED_FIGHT_MS && m_dealerSec > 0.0f)
             r.fightDpsPerDealer = m_fightLost / m_dealerSec;
 
