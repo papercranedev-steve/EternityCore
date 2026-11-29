@@ -619,7 +619,7 @@ public:
     Commander::RestCatchUpState m_restCatchUp;
     // Out of combat: the members' gaps a heal waits on (Commander/Behaviors/Support/RestTopUp.h).
     Commander::RestTopUpState m_restTopUp;
-    // OutOfCombatWorkMs.
+    // Out of combat: when its work last cast (OutOfCombatWorkMs).
     uint32 m_outOfCombatWorkMs = 0;
     // What its last fights cost in mana (Commander/Perception/Values/FightManaSpend.h), every
     // tick in UpdateBody. Not saved: a new session starts from the place's default.
