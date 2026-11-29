@@ -1028,7 +1028,8 @@ namespace Commander
                 loss += unknownEnemyLoss;
                 continue;
             }
-            if (ThreatView::Headroom(*e, self) - d.added >= 0.0f)
+            // (meant to come to this healer: EnemyFacts::heading)
+            if (e->heading == self || ThreatView::Headroom(*e, self) - d.added >= 0.0f)
                 continue;
             float const ttd = Value::EnemyTimeToDie(world, *e);
             loss += PullLoss(world, *e, *myFacts, std::min(TANK_RECLAIM_SEC, ttd));

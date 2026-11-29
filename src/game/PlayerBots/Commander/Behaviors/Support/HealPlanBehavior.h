@@ -85,6 +85,15 @@
  * or an active shield. (Until 2026-11-28: only on itself below 50% health before a cast heal,
  * valued by the absorb alone.) The rotation's own shield casts stand down.
  *
+ * Pull heal (Rivendare script doc 3.1, user 2026-11-29): a member the boss module stamped
+ * MEMBER_PULL_HEAL (the tank Rivendare's skeletons hit): a heal on it turns them to the healer,
+ * where the ranged's area spells wait for them. Every direct heal with effective healing on it
+ * (HealPlan::EffectiveAtLanding; no HoT, its threat only comes with the ticks) and the shield on
+ * it (its flat spell_threat; a non-caster too) gain DoctrineMember::pullPoints per enemy on it
+ * that the cast turns (ThreatView::PredictCastThreat, WouldPullAggro), below the heal line too.
+ * One more heal order next to the others. Turning an enemy whose EnemyFacts::heading is the
+ * healer is no aggro loss (ThreatBehavior::HealPullLossOf).
+ *
  * Pushback (same doc): the hits on the healer (CastPushback::Hits) lengthen its cast heals: each
  * option's cast time is the time it takes to land with them (the landing, the emergency's "in
  * time", the heal per second, the party heal's landing). A shield for someone about to die is the team

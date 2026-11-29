@@ -1189,6 +1189,11 @@ namespace Commander
         // area spells' kill value (AreaValue.h "Kill value") read it.
         float expiresInSec = 0.0f;
         float expiryPoints = 0.0f;
+        // The member it is about to turn to (a boss module's plan, IEncounter::AddFacts:
+        // Rivendare's skeletons run to the healer that heals the tank they hit). Empty = its
+        // victim. Runners::PosAfter runs it there; a heal that turns it to that member is no
+        // aggro loss for it (ThreatBehavior::HealPullLossOf).
+        ObjectGuid heading;
         FleeFacts flee;
 
         // Every spell (interruptible or not) seen cast by it since it joined our lists, with the

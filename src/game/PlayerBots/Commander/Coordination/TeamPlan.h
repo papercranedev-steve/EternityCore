@@ -1406,6 +1406,11 @@ namespace Commander
         // TargetAssigner sends may attack it (TeamPlan::SentToFree, TeamBotAI::IsValidHostileTarget).
         MEMBER_HIT_TO_FREE  = 1 << 0,
         MEMBER_DAMAGE_LIMIT = 1 << 1,   // DoctrineMember::limit applies
+        // A heal on it brings the enemies hitting it to the healer, which is wanted (Rivendare's
+        // skeletons on the tank to the ranged's area spells): every heal with effective healing
+        // and the shield on it (spell_threat) gain DoctrineMember::pullPoints per enemy they turn
+        // (HealPlanBehavior "Pull heal"), below the heal line too.
+        MEMBER_PULL_HEAL    = 1 << 2,
     };
 
     struct DoctrineMember
@@ -1413,6 +1418,7 @@ namespace Commander
         ObjectGuid guid;
         uint32 stamps = 0;
         DamageLimit limit;
+        float pullPoints = 0.0f;    // MEMBER_PULL_HEAL: per enemy a heal turns to the healer
         std::string why;
     };
 
@@ -1646,6 +1652,12 @@ namespace Commander
         {
             DoctrineMember const* m = FindMember(member);
             return m && (m->stamps & stamp) != 0;
+        }
+        // MEMBER_PULL_HEAL's points per enemy turned, 0 = not stamped.
+        float PullHealPoints(ObjectGuid member) const
+        {
+            DoctrineMember const* m = FindMember(member);
+            return m && (m->stamps & MEMBER_PULL_HEAL) ? m->pullPoints : 0.0f;
         }
         // The damage limit on `unit` (an enemy or a member), or null.
         DamageLimit const* LimitOn(ObjectGuid unit) const

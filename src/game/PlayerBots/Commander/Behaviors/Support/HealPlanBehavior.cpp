@@ -10,6 +10,7 @@
 #include "Commander/Perception/Forecast/IncomingTimeline.h"
 #include "Commander/Perception/Forecast/PartyHealForecast.h"
 #include "Commander/Perception/Forecast/CastPushback.h"
+#include "Commander/Perception/Forecast/ThreatView.h"
 #include "Commander/Perception/Values/ShieldValue.h"
 #include "Commander/Perception/WorldModel.h"
 #include "Commander/Coordination/TeamPlan.h"
@@ -544,12 +545,97 @@ namespace Commander
             return a.healthPct < b.healthPct;
         }
 
+        // Header "Pull heal": what casting `spell` on `target` gains by turning the enemies
+        // hitting it to the healer (MEMBER_PULL_HEAL's points x how many it turns). 0 without
+        // the stamp.
+        float PullGain(TeamBotAI const* bot, WorldModel const& world, TeamPlan const& plan, Unit* target,
+                       SpellEntry const* spell)
+        {
+            float const per = plan.doctrine.PullHealPoints(target->GetObjectGuid());
+            if (per <= 0.0f || !spell)
+                return 0.0f;
+            Player* me = bot->me;
+            std::vector<ThreatView::EnemyThreatDelta> deltas;
+            ThreatView::PredictCastThreat(me, target, spell, deltas);
+            // (the heal's part and the flat part come as two deltas per enemy)
+            std::vector<ThreatView::EnemyThreatDelta> summed;
+            for (ThreatView::EnemyThreatDelta const& d : deltas)
+            {
+                auto it = std::find_if(summed.begin(), summed.end(),
+                                       [&d](ThreatView::EnemyThreatDelta const& s) { return s.enemy == d.enemy; });
+                if (it == summed.end())
+                    summed.push_back(d);
+                else
+                    it->added += d.added;
+            }
+            uint32 turned = 0;
+            for (ThreatView::EnemyThreatDelta const& d : summed)
+            {
+                EnemyFacts const* e = world.FindEnemy(d.enemy);
+                if (e && d.added > 0.0f && e->victim == target->GetObjectGuid() &&
+                    ThreatView::WouldPullAggro(*e, me->GetObjectGuid(), d.added))
+                    ++turned;
+            }
+            return per * float(turned);
+        }
+
+        // Header "Pull heal": the best direct heal on each stamped member, its turned enemies on
+        // top of the health it restores; a heal order next to the others.
+        void ProposePullHeal(TeamBotAI const* bot, WorldModel const& world, TeamPlan const& plan,
+                             PartyMemberFacts const& self, std::vector<Candidate> const& all, std::vector<Proposal>& out)
+        {
+            for (Candidate const& c : all)
+            {
+                if (plan.doctrine.PullHealPoints(c.guid) <= 0.0f)
+                    continue;
+                int best = -1;
+                float bestNet = 0.0f;
+                float bestBenefit = 0.0f;
+                float bestEffective = 0.0f;
+                for (size_t i = 0; i < c.options.size(); ++i)
+                {
+                    HealPlan::Option const& o = c.options[i];
+                    if (o.hotSec > 0.0f || o.heal <= 0.0f || o.emergencyOnly)
+                        continue;
+                    float const effective = HealPlan::EffectiveAtLanding(c.target, o);
+                    if (effective <= 0.0f)
+                        continue;
+                    float const pull = PullGain(bot, world, plan, c.unit, c.spells[i]);
+                    if (pull <= 0.0f)
+                        continue;
+                    float const benefit = Value::Points(world, effective) + pull;
+                    float const net = benefit - Value::Points(world, o.heal - effective) -
+                                      ManaWorth::Points(world, self, o.mana);
+                    if (best < 0 || net > bestNet)
+                    {
+                        best = int(i);
+                        bestNet = net;
+                        bestBenefit = benefit;
+                        bestEffective = effective;
+                    }
+                }
+                if (best < 0)
+                    continue;
+                Proposal p;
+                p.kind = ProposalKind::HealOrder;
+                p.tier = ProposalTier::Assigned;
+                p.source = "heal";
+                p.reason = "pull heal: brings the enemies on it to me";
+                p.action.type = BotActionType::Cast;
+                p.action.target = c.guid;
+                p.action.spell = c.spells[best];
+                SetHealValue(p, world, &self, bestBenefit, c.options[best].heal - bestEffective, c.options[best].mana);
+                out.push_back(p);
+            }
+        }
+
         // Power Word: Shield on a member that casts (header "Shield"): the healer itself or a
         // caster being hit, valued by ShieldValue (the hits it takes + the casting time their
-        // pushback would cost); cost: its mana. The best one, a heal order next to the heals
-        // (the arbiter takes the better). False = none pays.
-        bool ProposeShield(TeamBotAI const* bot, WorldModel const& world, PartyMemberFacts const& self,
-                           std::vector<Proposal>& out)
+        // pushback would cost), and on a member stamped MEMBER_PULL_HEAL (header "Pull heal")
+        // what it turns; cost: its mana. The best one, a heal order next to the heals (the
+        // arbiter takes the better). False = none pays.
+        bool ProposeShield(TeamBotAI const* bot, WorldModel const& world, TeamPlan const& plan,
+                           PartyMemberFacts const& self, std::vector<Proposal>& out)
         {
             SpellEntry const* shield = bot->Kit().AllyShield();
             if (!shield)
@@ -567,9 +653,11 @@ namespace Commander
             PartyMemberFacts const* best = nullptr;
             float bestNet = 0.0f;
             ShieldValue::Result bestValue;
+            bool bestPulls = false;
             for (PartyMemberFacts const& m : world.party)
             {
-                if (m.isPet || !m.alive || m.charmed || ShieldValue::TypicalCastSec(m) <= 0.0f)
+                bool const caster = ShieldValue::TypicalCastSec(m) > 0.0f;
+                if (m.isPet || !m.alive || m.charmed || (!caster && plan.doctrine.PullHealPoints(m.guid) <= 0.0f))
                     continue;
                 Unit* unit = me->GetMap()->GetUnit(m.guid);
                 // Weakened Soul gives shield immunity; one shield at a time. In sight (as the
@@ -578,13 +666,16 @@ namespace Commander
                 if (!unit || unit->IsImmuneToMechanic(MECHANIC_SHIELD) || unit->HasAura(shield->Id) ||
                     (unit != me && !me->IsWithinLOSInMap(unit)) || !bot->CanTryToCastSpell(unit, shield))
                     continue;
-                ShieldValue::Result const v = ShieldValue::Of(world, m, absorb);
+                ShieldValue::Result v = caster ? ShieldValue::Of(world, m, absorb) : ShieldValue::Result();
+                float const pull = PullGain(bot, world, plan, unit, shield);
+                v.benefit += pull;
                 float const net = v.benefit - cost;
                 if (net > bestNet)
                 {
                     best = &m;
                     bestNet = net;
                     bestValue = v;
+                    bestPulls = pull > 0.0f;
                 }
             }
             if (!best)
@@ -594,7 +685,8 @@ namespace Commander
             p.kind = ProposalKind::HealOrder;
             p.tier = ProposalTier::Assigned;
             p.source = "heal";
-            p.reason = best->guid == self.guid ? "hits push my casts back: shield myself"
+            p.reason = bestPulls ? "pull heal: shield it, brings the enemies on it to me" :
+                       best->guid == self.guid ? "hits push my casts back: shield myself"
                                                : "hits push a caster back: shield it";
             p.action.type = BotActionType::Cast;
             p.action.target = best->guid;
@@ -978,7 +1070,11 @@ namespace Commander
         // A shield on a member whose casts the hits push back (the healer itself first of all):
         // next to the heal below, the arbiter takes the better order.
         if (!heldByPull)
-            ProposeShield(bot, world, *myFacts, out);
+        {
+            ProposeShield(bot, world, plan, *myFacts, out);
+            // A heal that brings the enemies on a stamped member here (header "Pull heal").
+            ProposePullHeal(bot, world, plan, *myFacts, all, out);
+        }
         // A party heal before the single-target heals, also when no single gap reached its
         // deficit yet (several small gaps together).
         if (!heldByPull && ProposePartyHeal(bot, world, healer, all, checkAggro, landSec, out))
