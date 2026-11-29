@@ -71,6 +71,17 @@ namespace StandLoss
     float CastRange(WorldModel const& world, PartyMemberFacts const& ranged);
     float RangedMaxYd(WorldModel const& world, PartyMemberFacts const& ranged);
 
+    // A chained melee hit (EnemyFacts::meleeChainYd, Cleave) lands on whoever stands within its
+    // reach of the victim, edge to edge; centre to centre this much more (both bounding radii
+    // and a margin: hit up to 5.5 yd from the tank's centre, never from 5.8, 11 Rivendare fights).
+    float const CHAIN_REACH_PAD_YD = 1.0f;
+    // Points `member` loses standing at `p` for `horizonSec` to the chained melee hits of the
+    // acting enemies whose victim is another member within meleeChainYd + CHAIN_REACH_PAD_YD
+    // of `p` (2D): hits = horizon / meleeChainEverySec, SpellProfiles::Estimate before armor,
+    // every hit counted (the server takes the nearest first, up to its target count); plus
+    // Value::DeathPenalty when they reach its health. 0 = out of every such reach.
+    float ChainLoss(WorldModel const& world, PartyMemberFacts const& member, Position3 const& p, float horizonSec);
+
     struct HealerWeights
     {
         float speed = 7.0f;

@@ -35,6 +35,11 @@ namespace HealCapacity
 
     // Highest hps of the rates, 0 = none.
     float MaxHps(std::vector<HealRate> const& rates);
+
+    // A bot's healing per second while it walks (PartyMemberFacts::movingHealHps): the best of
+    // its heals with no cast time (direct, triggered, periodic): a direct one per max(GCD, its
+    // cooldown), a HoT's ticks over its duration (one target). Crits not counted. Map thread.
+    float MovingHps(TeamBotAI const* bot);
 }
 }
 

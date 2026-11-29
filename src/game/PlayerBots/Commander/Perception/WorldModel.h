@@ -764,6 +764,10 @@ namespace Commander
         // The stance modules stand that far only out of a lasting aura (StandLoss::HealRange).
         float attackRangeYd = 0.0f;
         float healRangeYd = 0.0f;
+        // Healer bots: healing per second it still does while it walks, with its best heal that
+        // needs no standing still (HealCapacity::MovingHps: an instant direct heal per global
+        // cooldown or cooldown, a HoT over its duration). 0 = none.
+        float movingHealHps = 0.0f;
         // Damage per second this member deals on its own, estimated from its gear and spells
         // (WorldModelBuilder: weapon damage fields x Value::MELEE_ABILITY_FACTOR, a bot's
         // ClassKit::Filler x Value::CASTER_UPTIME, the larger). Value::DealtDps uses it before
@@ -1083,6 +1087,10 @@ namespace Commander
         // its victim also lands on whoever stands within this of the victim, edge to edge,
         // behind it or not. The largest of its spells; 0 = none.
         float meleeChainYd = 0.0f;
+        // That spell, and about how often it comes (its repeat delay, else
+        // CastValues::CAST_INTERVAL_SEC). StandLoss::ChainLoss.
+        uint32 meleeChainSpellId = 0;
+        float meleeChainEverySec = 0.0f;
         float speed = 0.0f;             // run speed now, yards per second (slows included)
         bool slowed = false;            // a speed decrease is on it
         bool rooted = false;            // UNIT_STATE_ROOT (Frost Nova): stands, still hits what is in reach

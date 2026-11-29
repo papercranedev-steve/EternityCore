@@ -8,6 +8,7 @@
 #include "Commander/Perception/Spatial/PatrolTracker.h"
 #include "Commander/Perception/Profiles/CreatureProfile.h"
 #include "Commander/Perception/Forecast/HealCapacity.h"
+#include "Commander/Perception/Values/CastValue.h"
 #include "Commander/Perception/Profiles/PetTaunt.h"
 #include "Commander/Perception/Profiles/PetAbilities.h"
 #include "Commander/Perception/Profiles/PaladinBuffs.h"
@@ -909,8 +910,15 @@ namespace WorldModelBuilder
                             e.controlMechanics |= p->controlMechanics;
                 // Its Cleave-type hits (melee stance: stand off its victim).
                 for (CreatureSpellRef const& ref : profile->spells)
-                    e.meleeChainYd = std::max(e.meleeChainYd,
-                                              SpellTags::MeleeChainRadius(sSpellMgr.GetSpellEntry(ref.spellId)));
+                {
+                    float const chain = SpellTags::MeleeChainRadius(sSpellMgr.GetSpellEntry(ref.spellId));
+                    if (chain <= e.meleeChainYd)
+                        continue;
+                    e.meleeChainYd = chain;
+                    e.meleeChainSpellId = ref.spellId;
+                    e.meleeChainEverySec = ref.repeatMaxMs ? (ref.repeatMinMs + ref.repeatMaxMs) / 2000.0f
+                                                           : CastValues::CAST_INTERVAL_SEC;
+                }
             }
             e.silenced = creature->HasFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SILENCED);
             e.maxMana = creature->GetMaxPower(POWER_MANA);
@@ -2378,6 +2386,7 @@ namespace WorldModelBuilder
                         for (HealRate const& r : f.healRates)
                             if (r.rangeYd > 0.0f && (f.healRangeYd <= 0.0f || r.rangeYd < f.healRangeYd))
                                 f.healRangeYd = r.rangeYd;
+                        f.movingHealHps = HealCapacity::MovingHps(ai);
                     }
                     else if (member->IsAlive() && f.cap.heal >= RoleCapabilities::MIN_SIDE_HEAL)
                         f.spareHealRates = HealCapacity::Rates(ai);

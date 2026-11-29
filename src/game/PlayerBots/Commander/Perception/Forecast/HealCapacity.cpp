@@ -81,5 +81,29 @@ namespace HealCapacity
             best = std::max(best, r.hps);
         return best;
     }
+
+    float MovingHps(TeamBotAI const* bot)
+    {
+        Player* me = bot->me;
+        float best = 0.0f;
+        auto const consider = [&](SpellEntry const* spell)
+        {
+            if (!spell || spell->IsChanneledSpell() || spell->GetCastTime(me) > 0 || HealSpells::ManaCost(me, spell) <= 0.0f)
+                return;
+            HealSpells::Amount const a = HealSpells::Estimate(me, me, spell);
+            float const cooldownSec = std::max(spell->RecoveryTime, spell->CategoryRecoveryTime) / 1000.0f;
+            if (a.direct > 0.0f)
+                best = std::max(best, (a.direct + a.periodic) / std::max(HealSpells::GCD_SEC, cooldownSec));
+            else if (a.periodic > 0.0f && a.periodicSec > 0.0f)
+                best = std::max(best, a.periodic / std::max(a.periodicSec, cooldownSec));
+        };
+        for (SpellEntry const* spell : bot->m_spellListDirectHeal)
+            consider(spell);
+        for (SpellEntry const* spell : bot->m_spellListIndirectHeal)
+            consider(spell);
+        for (SpellEntry const* spell : bot->m_spellListPeriodicHeal)
+            consider(spell);
+        return best;
+    }
 }
 }

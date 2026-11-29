@@ -107,6 +107,17 @@
  * the enemies' melee if any (StopOnWalk); none: the anchor itself (a closed place: right
  * next to the tank). Until 2026-11-29 the walk to the anchor came before the hard line's cells.
  *
+ * Chained hits (user 2026-11-29: a step out of melee may beat an emergency heal only when
+ * standing there hurts, and the healer keeps healing with its instants while it walks): every
+ * spot's StayLoss counts the chained melee hits that reach it (StandLoss::ChainLoss: Cleave
+ * landing on whoever stands near the tank). Standing in one's reach, the step is Urgent and
+ * valued: StayLoss here - there against the walk less its instant heals (WalkWithInstants:
+ * PartyMemberFacts::movingHealHps; the arbiter casts an instant heal order with the walk), so
+ * a cast-time emergency heal goes first only when it is worth more; the walk's keep-walking
+ * hold the same way (the hits here against the rest of the walk). Not worth it: the plain
+ * Urgent step below (beats routine heals only). An enemy in melee without such a hit: only
+ * that plain step.
+ *
  * Value (points): benefit - cost.
  *  benefit = SpotCost::OutOfReach(healer) when the anchor is out of reach (the healer cannot do
  *            its job for the fight left; before 2026-11-15 an 8 s horizon, a longer walk never

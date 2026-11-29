@@ -5,6 +5,9 @@
 #include "Commander/Perception/Values/Exposure.h"
 #include "Commander/Perception/Values/SpotCost.h"
 #include "Commander/Perception/Values/ValueModel.h"
+#include "Commander/Perception/Profiles/SpellProfile.h"
+#include "Commander/Perception/Spatial/SafeRoute.h"
+#include "SpellMgr.h"
 #include <algorithm>
 
 namespace Commander
@@ -42,6 +45,31 @@ namespace StandLoss
     {
         float const limit = roleBit == HAZARD_HEALER ? HEALER_MAX_YD : RANGED_MAX_YD;
         return z.kind == HazardKind::Pulse && !z.onGround && !z.Cone() && z.DangerousTo(roleBit) && z.radius >= limit;
+    }
+
+    float ChainLoss(WorldModel const& world, PartyMemberFacts const& member, Position3 const& p, float horizonSec)
+    {
+        float damage = 0.0f;
+        for (EnemyFacts const& e : world.enemies)
+        {
+            if (!e.acting || e.crowdControlled || e.meleeChainYd <= 0.0f || !e.meleeChainSpellId ||
+                e.victim == member.guid)
+                continue;
+            PartyMemberFacts const* victim = world.FindMember(e.victim);
+            if (!victim || SafeRoute::Distance2d(p, victim->pos) > e.meleeChainYd + CHAIN_REACH_PAD_YD)
+                continue;
+            SpellEntry const* spell = sSpellMgr.GetSpellEntry(e.meleeChainSpellId);
+            if (!spell)
+                continue;
+            float const hit = SpellProfiles::Estimate(spell, e.level, e.meleeHit).TotalDamage();
+            damage += hit * horizonSec / std::max(1.0f, e.meleeChainEverySec);
+        }
+        if (damage <= 0.0f)
+            return 0.0f;
+        float points = Value::Points(world, damage);
+        if (damage >= float(member.health))
+            points += Value::DeathPenalty(member);
+        return points;
     }
 
     bool Blocked(std::vector<HazardZone> const& zones, uint8 roleBit, Position3 const& p)

@@ -139,10 +139,21 @@ namespace Commander
             return StandLoss::HealerWeightsOf(world, *ctx.self, ctx.anchorGuid, ctx.me->GetSpeed(MOVE_RUN), anyInjured);
         }
 
-        // Points of standing at `p` (the walk there not included).
+        // Points of standing at `p` (the walk there not included). With the chained melee hits
+        // that reach it there (StandLoss::ChainLoss, 2026-11-29).
         float StayLoss(Context const& ctx, WorldModel const& world, Weights const& w, Position3 const& p)
         {
-            return StandLoss::HealerStay(world, *ctx.self, w, ctx.enemies, p);
+            float loss = StandLoss::HealerStay(world, *ctx.self, w, ctx.enemies, p);
+            if (!ctx.prepare)
+                loss += StandLoss::ChainLoss(world, *ctx.self, p, w.horizon);
+            return loss;
+        }
+
+        // A walk of `walkSec`, less what its heals that need no standing still do meanwhile
+        // (PartyMemberFacts::movingHealHps; the arbiter casts them with the walk).
+        float WalkWithInstants(WorldModel const& world, PartyMemberFacts const& self, float walkSec)
+        {
+            return std::max(0.0f, SpotCost::Walk(world, self, walkSec) - Value::Points(world, self.movingHealHps * walkSec));
         }
 
         // Points of the areas dangerous to healers that cover `p` over the stay's horizon
@@ -257,6 +268,29 @@ namespace Commander
             p.action.z = to.z;
             p.action.holdMs = uint32(walkSec * 1000.0f) + HS::HOLD_EXTRA_MS;
             p.score = -walkSec;
+        }
+
+        // In the reach of a chained melee hit (header "Chained hits", user 2026-11-29): the step out
+        // is Urgent and valued, so it can beat an emergency heal order: what standing here loses
+        // more than there (`staySaved`, the chained hits included) against the walk less its
+        // instant heals. False when it does not pay (the plain Urgent step then).
+        bool MakeChainProposal(Context const& ctx, WorldModel const& world, Position3 const& to, float staySaved, Proposal& p)
+        {
+            float const speed = std::max(1.0f, ctx.me->GetSpeed(MOVE_RUN));
+            float const walkSec = Distance2d(ctx.here, to) * HS::PATH_FACTOR / speed;
+            float const cost = WalkWithInstants(world, *ctx.self, walkSec);
+            if (staySaved <= cost)
+                return false;
+            p.tier = ProposalTier::Urgent;
+            p.source = "stance";
+            p.reason = "in a chained melee hit's reach (cleave)";
+            p.action.type = BotActionType::MoveTo;
+            p.action.x = to.x;
+            p.action.y = to.y;
+            p.action.z = to.z;
+            p.action.holdMs = uint32(walkSec * 1000.0f) + HS::HOLD_EXTRA_MS;
+            p.SetValue(staySaved, cost);
+            return true;
         }
 
         // `staySaved`: StayLoss here - there (the order's term), 0 for the walk to the anchor.
@@ -383,6 +417,27 @@ namespace Commander
             hold.reason = unsafe ? "walking out of an idle creature's reach, keep walking"
                                  : inMelee ? "walking out of the enemies' melee, keep walking"
                                            : "walking to a healing spot, keep walking";
+            // Still in a chained melee hit's reach (header "Chained hits"): valued as the step,
+            // its hits over the horizon against the rest of the walk less its instant heals, so
+            // a cast-time emergency heal does not stop it unless the heal is worth more.
+            if (!unsafe)
+                if (PartyMemberFacts const* self = world.FindMember(me->GetObjectGuid()))
+                {
+                    float const horizon = std::max(1.0f, std::min(StandLoss::HORIZON_SEC, Value::FightRemainingSec(world)));
+                    float const chain = StandLoss::ChainLoss(world, *self, here, horizon);
+                    if (chain > 0.0f)
+                    {
+                        float const speed = std::max(1.0f, me->GetSpeed(MOVE_RUN));
+                        float const leftSec = Distance2d(here, self->standAt) * PATH_FACTOR / speed;
+                        float const cost = WalkWithInstants(world, *self, leftSec);
+                        if (chain > cost)
+                        {
+                            hold.tier = ProposalTier::Urgent;
+                            hold.reason = "walking out of a chained melee hit's reach, keep walking";
+                            hold.SetValue(chain, cost);
+                        }
+                    }
+                }
             hold.action.type = BotActionType::KeepWalking;
             out.push_back(hold);
             return;
@@ -472,11 +527,14 @@ namespace Commander
         bool const danger = !ctx.prepare && MinGap(ctx, ctx.here) < DANGER_ENEMY_GAP;
         char const* const reason = ctx.prepare ? "take a place for the planned fight" :
                                    anchorOk ? "a better healing spot (enemies, members in reach)" : "tank out of reach";
+        bool const inChain = !ctx.prepare && StandLoss::ChainLoss(world, *ctx.self, ctx.here, weights.horizon) > 0.0f;
         auto const propose = [&](Position3 const& to, float staySaved)
         {
             Proposal p;
             if (unsafe)
                 MakeUnsafeProposal(ctx, to, "an idle creature would attack here", p);
+            else if (inChain && MakeChainProposal(ctx, world, to, staySaved, p))
+                ;
             else if (danger)
                 MakeUnsafeProposal(ctx, to, "standing in the enemies' melee", p);
             else
