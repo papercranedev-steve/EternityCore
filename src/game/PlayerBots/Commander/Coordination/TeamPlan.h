@@ -2150,6 +2150,9 @@ namespace Commander
         // Bosses near the party that want creatures dead before their pull (BossPrep), out of
         // combat only (PartyCommander::UpdateBossPreps; empty while fighting).
         std::vector<BossPrep> bossPreps;
+        // The sealed-room boss the player walked in to and SealedPull started (once until he is
+        // out again, Situation/Pull/SealedPull.h). Empty = none.
+        ObjectGuid sealedPullFor;
         PullQuestion pullQuestion;
         ReadyWaiver readyWaiver;    // the player's yes to a NotReady question
         HuntPlan hunt;

@@ -5,6 +5,7 @@
 #include "Commander/Coordination/Situation/ClearPlanner.h"
 #include "Commander/Coordination/Situation/WaveRest.h"
 #include "Commander/Coordination/Situation/Pull/AutoClear.h"
+#include "Commander/Coordination/Situation/Pull/SealedPull.h"
 #include "Commander/Coordination/Situation/Guide.h"
 #include "Commander/Coordination/Situation/PushPlanner.h"
 #include "Commander/Coordination/Situation/GatherPlanner.h"
@@ -83,6 +84,7 @@ namespace Commander
         ApplyRoles(bot);
         RetreatPlanner::Step(bot, *this);       // a retreat the player's run asked for, door steps
         ReleaseMovementAfterRetreat(bot);
+        SealedPull::Step(bot, *this);           // the player walked into a sealed boss room: pull him
         ClearPlanner::Step(bot, *this, nowMs);  // no-op unless `.partybot ai clear` is running
         AutoClear::Step(bot, *this, nowMs);     // the player's active pull stance starts clears
         PushPlanner::Step(bot, *this, nowMs);   // no-op unless `.partybot ai push` is running (after the clear: reads its end)

@@ -43,6 +43,13 @@ namespace Commander
         room.boss.y = HOME_Y;
         room.boss.z = HOME_Z;
         room.pullYd = AuraRadius();
+        // The gate is in the south wall, which runs west to east; the door-to-boss way is 6
+        // degrees off it, and the room reaches past the gate's line beside it
+        // (rivendare-20261129-164407: the mage 0.5 yd south of it, in the room, counted as
+        // shut out).
+        room.inX = 0.0f;
+        room.inY = 1.0f;
+        room.depthYd = GATE_DEPTH_YD;
         return room;
     }
 
@@ -147,7 +154,7 @@ namespace Commander
         SealedRoom const room = Room();
         for (PartyMemberFacts const& m : world.party)
         {
-            if (!m.alive || m.isPet || room.Inside(m.pos) || room.DoorDistance(m.pos) > LOCKED_OUT_YD)
+            if (!m.alive || m.isPet || !room.SurelyOutside(m.pos) || room.DoorDistance(m.pos) > LOCKED_OUT_YD)
                 continue;
             m_lockedOutSaid = true;
             Say(EncounterHelpers::Line("voice.boss.sealed.locked_out", VoiceTier::Essential,

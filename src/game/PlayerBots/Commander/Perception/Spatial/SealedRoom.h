@@ -7,10 +7,14 @@
  * The door and where the fight starts come from the boss module (BossPrep::seal): a door shut by
  * a script is not in the map data, and the pull distance may be the boss's aura, not his aggro
  * range (Rivendare's Unholy Aura hits everyone within 30 yd every 2 s; the door is 28 yd from
- * him, so one step through it starts the fight).
+ * him; out of combat the aura does not start him: rivendare-20261129-164407, two bots stood
+ * 22 yd from him for 5 s).
  *
- * Geometry only: the room is the boss's side of a line through the door, square to the way
- * from the door to the boss. Rough for a door in a corner; good for a gate in a wall.
+ * Geometry only: the room is the boss's side of a line through the door, square to the wall's
+ * normal (`inX`, `inY`, given by the module) or else to the way from the door to the boss.
+ * The doorway is `depthYd` deep on each side of that line: inside it nobody can tell (the room
+ * may reach past the line beside the door), so there are sure answers (SurelyInside,
+ * SurelyOutside) next to the plain one.
  */
 
 #ifndef MANGOS_COMMANDER_SEALED_ROOM_H
@@ -28,6 +32,11 @@ namespace Commander
         Position3 door;         // middle of the doorway
         Position3 boss;         // where the boss stands
         float pullYd = 0.0f;    // within this of the boss the fight starts
+        // Into the room, square to the wall (2D, unit length); 0, 0 = the door-to-boss way.
+        float inX = 0.0f;
+        float inY = 0.0f;
+        // Half the doorway's depth: within this of the door line a point may be on either side.
+        float depthYd = 0.0f;
 
         // Everyone stands within this of the door, outside and out of pullYd, before the boss
         // is asked about and pulled: from there all cross within the first 2 s.
@@ -42,6 +51,9 @@ namespace Commander
         // Close followers stay within this of the doorway's middle, across it (a guess on the
         // safe side, not the door's measured width: a place by the wall would walk round it).
         static constexpr float HALF_WIDTH_YD = 3.0f;
+        // The leader this far past the doorway (depthYd) went in: he wants the boss
+        // (SealedPull.h), and the gate shutting then leaves him inside.
+        static constexpr float ENTERED_YD = 2.0f;
 
         // How far `p` is past the door towards the boss; > 0 inside the room.
         float PastDoor(Position3 const& p) const
@@ -52,6 +64,12 @@ namespace Commander
             return (p.x - door.x) * ax + (p.y - door.y) * ay;
         }
         bool Inside(Position3 const& p) const { return PastDoor(p) > 0.0f; }
+        // Past the doorway: inside whatever the room's shape beside the door.
+        bool SurelyInside(Position3 const& p) const { return PastDoor(p) > depthYd; }
+        // Before the doorway: outside whatever the room's shape beside the door.
+        bool SurelyOutside(Position3 const& p) const { return PastDoor(p) < -depthYd; }
+        // The leader went in (ENTERED_YD past the doorway).
+        bool Entered(Position3 const& p) const { return PastDoor(p) > depthYd + ENTERED_YD; }
 
         // How far `p` is off the line from the door to the boss, sideways (signed: left > 0).
         float Across(Position3 const& p) const
@@ -114,6 +132,13 @@ namespace Commander
     private:
         bool Axis(float& ax, float& ay) const
         {
+            float const in = std::sqrt(inX * inX + inY * inY);
+            if (in > 0.1f)
+            {
+                ax = inX / in;
+                ay = inY / in;
+                return true;
+            }
             float const dx = boss.x - door.x;
             float const dy = boss.y - door.y;
             float const len = std::sqrt(dx * dx + dy * dy);

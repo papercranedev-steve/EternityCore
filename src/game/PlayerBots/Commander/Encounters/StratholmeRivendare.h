@@ -50,6 +50,8 @@ namespace Commander
         static constexpr float HOME_X = 4035.83f;
         static constexpr float HOME_Y = -3336.31f;
         static constexpr float HOME_Z = 115.144f;
+        // Half the gate's depth (SealedRoom::depthYd): a guess on the safe side.
+        static constexpr float GATE_DEPTH_YD = 1.5f;
         static constexpr uint32 SPELL_UNHOLY_AURA_PULSE = 17466;
         static constexpr float AURA_FALLBACK_YD = 30.0f;
         static constexpr float GATE_SEARCH_YD = 120.0f;
