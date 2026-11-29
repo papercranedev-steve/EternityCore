@@ -1179,8 +1179,11 @@ namespace Commander
 
         // A pack brought back: its spot again, from where the tank opens now towards where the
         // leader stands now (strat-20261125-233532: the spot was the leader's 17 s before, the
-        // leader had walked 16 yd on while the party got ready).
-        if (pull.returnToSpot && !pull.ambush && leader)
+        // leader had walked 16 yd on while the party got ready). Not to the boss module's place
+        // (PullPlan::layout): that spot is fixed, the leader's spot does not move it
+        // (rivendare-20261129-204355: replaced by a spot behind the shut gate, the tank stood
+        // 15 s at the gate until the return timed out).
+        if (pull.returnToSpot && !pull.ambush && !pull.layout.active && leader)
         {
             Position3 const openAt = pull.rangedPullSpell ? pull.rangedSpot : pull.facePull ? pull.faceSpot : PositionOf(target);
             ReturnSpot const back = ChooseReturnSpot(world, tank, openAt, PositionOf(leader), expected,
