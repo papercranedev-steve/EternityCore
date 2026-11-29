@@ -2058,6 +2058,11 @@ bool TeamBotAI::HasManaForFormExit(SpellEntry const* pSpellEntry) const
 
 bool TeamBotAI::CanTryToCastHeal(Unit const* pTarget, SpellEntry const* pSpellEntry) const
 {
+    // The free self heal (Desperate Prayer) has its own rules (HealPlanBehavior::ProposeFreeSelfHeal,
+    // team rescue): costing no mana it would always win ChooseHeal, out of combat too, and on
+    // another member it lands on the caster (TARGET_UNIT_CASTER).
+    if (pSpellEntry == Kit().FreeSelfHeal())
+        return false;
     return CanCastWithStance(pTarget, pSpellEntry);
 }
 
