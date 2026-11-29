@@ -81,7 +81,10 @@
  * 2026-11-15, stockade-20261115-143912: the grid walk reached only the next rooms, none saw the
  * tank's cell, the mages stood 70 s): SafeRoute::PathIsSafe decides, and a path blocked by an
  * idle creature gives the join gamble its blocker. Nothing found, or no field: the bot
- * stays (no chase into a pack).
+ * stays (no chase into a pack). In the fight with a control duty (TeamPlan::FindControlFor,
+ * a spell cast on the enemy): only cells within the control's range of that enemy (less
+ * CONTROL_RANGE_MARGIN_YD) first, any cell when none passes (CrowdControlBehavior walks it
+ * back in range; 2026-11-29, kromcrush-20261129-213515).
  * The spot here costs its exposure + its sight margin (in reach only); the move's reason
  * "sees the victim only narrowly" when the margin saved more than the exposure.
  * Line of sight as the spell checks it (SightCache::Live: collision height to target + 1 yd;
@@ -126,6 +129,8 @@ namespace Commander
         // shifts a little in the fight, a spot right on the line would be left again.
         static constexpr float DEAD_ZONE_MARGIN = 3.0f;
         static constexpr uint32 HOLD_EXTRA_MS = 500;
+        // A spot kept this far inside its control duty's range (header "Where").
+        static constexpr float CONTROL_RANGE_MARGIN_YD = 3.0f;
 
         char const* GetId() const override { return "rangedstance"; }
         bool AppliesTo(TeamBotAI const* bot) const override;

@@ -5,7 +5,10 @@
  * Per refresh, while the party fights (WorldModel::HasPartyEnemy), from the leader's facts:
  *   a step    the leader moved at least MIN_STEP_YD since the last refresh, is not casting,
  *             and the step does not go back towards the fight (cos >= MIN_AWAY_COS against
- *             the run's way out).
+ *             the run's way out). While he is controlled (PartyMemberFacts::controlled:
+ *             feared, confused, charmed) no run: the steps are not his, and a run under way
+ *             ends (kromcrush-20261129-213515: Kromcrush's Intimidating Shout ran him 22 yd,
+ *             taken as "you ran", the wipe verdict hid the rogue for 90 s).
  *   the run   starts with such a step: from where the leader stood, the way out = from the
  *             fight's centre then to him (the main tank when it is not the leader, else the
  *             enemies not on him, else all enemies; standing on it: the step's direction).

@@ -22,7 +22,8 @@
  * Phase:
  *   Planned    a pull is planned and nobody fights yet;
  *   Gathering  the pull runs (Approach, Return, Settle: the pack still coming, PullPlan::packComing);
- *   Cleanup    at most CLEANUP_FREE enemies not under a control;
+ *   Cleanup    at most CLEANUP_FREE enemies not under a control (a short stun damage does not
+ *              break, SHORT_STUN_MS, is no control here: the party hits through it);
  *   Clash      otherwise.
  * Tactic for the pile: Area when a damage dealer bot can cast an area spell (Tags::LedgerOf
  * areaDealers) and at least AREA_MIN enemies of the pile are not controlled; else Pick.
@@ -88,6 +89,9 @@ namespace Commander
         static constexpr uint32 AREA_MIN = 3;
         static constexpr uint32 AREA_KEEP = 2;
         static constexpr uint32 CLEANUP_FREE = 1;
+        // A control that damage does not break, no fear, this short or less: the enemy is still
+        // fought (it counts as free: phase, the others a doctrine hold waits for).
+        static constexpr uint32 SHORT_STUN_MS = 6000;
 
         char const* GetId() const override { return "doctrine"; }
         AssignStage GetStage() const override { return AssignStage::Situation; }

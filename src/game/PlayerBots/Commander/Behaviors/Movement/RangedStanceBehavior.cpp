@@ -15,6 +15,8 @@
 #include "Commander/Trace/Trace.h"
 #include "TeamBotAI.h"
 #include "Map.h"
+#include "SpellEntry.h"
+#include "SpellMgr.h"
 #include <algorithm>
 #include <cmath>
 
@@ -274,8 +276,32 @@ namespace Commander
         q.hereValid = hereValid;
         q.lossHere = lossHere;
         q.margin = margin;
+        // Its control duty's target stays in the control's range (header "Where"): a spot out of
+        // it sent the mage 39 yd from the sheep it had to renew (kromcrush-20261129-213515).
+        // No such cell: any cell (the control module walks it back in range).
+        Position3 controlAt;
+        float controlYd = 0.0f;
+        if (!prepare)
+            if (ControlDuty const* duty = plan.FindControlFor(self->guid))
+                if (SpellEntry const* spell = sSpellMgr.GetSpellEntry(duty->spellId))
+                    if (spell->rangeIndex != SPELL_RANGE_IDX_SELF_ONLY)
+                        if (Unit* held = me->GetMap()->GetUnit(duty->enemy))
+                            if (held->IsAlive())
+                            {
+                                controlAt = PositionOf(held);
+                                controlYd = std::max(1.0f, CombatBotBaseAI::SpellMaxRange(me, spell) -
+                                                           CONTROL_RANGE_MARGIN_YD) + held->GetCombatReach();
+                            }
+        if (controlYd > 0.0f)
+            q.keep = [controlAt, controlYd](RangedSpot::Spot const& s) { return Distance2d(s.pos, controlAt) <= controlYd; };
         RangedSpot::Result found;
-        if (RangedSpot::Find(me, world, *self, idle, q, budget, found))
+        bool spotFound = RangedSpot::Find(me, world, *self, idle, q, budget, found);
+        if (!spotFound && controlYd > 0.0f)
+        {
+            q.keep = nullptr;
+            spotFound = RangedSpot::Find(me, world, *self, idle, q, budget, found);
+        }
+        if (spotFound)
         {
             RangedSpot::Spot const& s = found.spot;
             float const walkSec = s.walkSec;

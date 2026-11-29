@@ -3,7 +3,8 @@
  * 2026-11-15, "protect the embers": when nobody can run for the door, keep someone who rises
  * and resurrects the others once the enemies have gone home).
  *
- * Called (TeamPlan::wipe.active, kept until the fight is over) when, while the party fights:
+ * Called (TeamPlan::wipe.active, kept until the fight is over or it is not lost any more) when,
+ * while the party fights:
  *   - the contingency has no bearable option (TeamPlan::crisis: the tank or the healers gone,
  *     its best option not FightLoad::Bearable, or none) for LOSE_CONFIRM_MS; or
  *   - a stand-in already took over (TeamPlan::emergencyRoles) and the fight as it is now
@@ -22,6 +23,15 @@
  *             (WipeBehavior holds them; no target, no heal). A hider stays one while its drop
  *             is still ready or it is off every threat list; back on one (the stealth broke)
  *             with the drop spent, it fights on.
+ * Not lost any more (2026-11-29, kromcrush-20261129-213515: the call for a run kept the rogue
+ * hidden 90 s while the player fought on): for LOSE_CONFIRM_MS none of the reasons above holds
+ * (for the player's run: he is alive, on the map, not running and within BACK_IN_FIGHT_YD of
+ * the fight): the call ends with a note, the hiders fight on (their drop may be spent). The
+ * same decline of a retreat (RetreatPlan::declinedAtMs) does not call it again, a new one does.
+ * Aftermath: the fight ends while called and every living member is a hider, with a player in
+ * the team: the call stays (WipePlan::aftermath), the hiders stay hidden (Takeover::Stealth,
+ * WipeBehavior) until someone else stands again; a new fight ends it. Before, the rogue left
+ * his stealth at once next to the summoned Reaver and died alone (kromcrush-20261129-213738).
  * The leader gets one note per change: what is lost, who rises, "don't release".
  * Pure.
  */
@@ -37,6 +47,9 @@ namespace Commander
     {
     public:
         static constexpr uint32 LOSE_CONFIRM_MS = 3000;
+        // A call for the player's run ends once he stands this close to the fight again
+        // (LeaderRunFacts::fromFightYd), not running, alive.
+        static constexpr float BACK_IN_FIGHT_YD = 25.0f;
 
         char const* GetId() const override { return "wipe"; }
         void Assign(WorldModel const& world, TeamPlan& plan) const override;

@@ -23,10 +23,16 @@ namespace Commander
     {
         using TD = TacticalDoctrine;
 
-        // Not under a control (a fleeing enemy or one stunned while it flees is still hit).
+        // Not under a control (a fleeing enemy or one stunned while it flees is still hit), or
+        // under a short one that damage does not break and that is no fear (Revenge Stun,
+        // Kidney Shot, Hammer of Justice): the party hits it through it, it is still fought.
+        // Before, the tank's 3 s Revenge Stun on the other enemy counted it out, the phase went
+        // to cleanup and the doctrine hold's sheep was given up (kromcrush-20261129-213515).
         bool IsFree(EnemyFacts const& e)
         {
-            return !e.control.spellId || e.HitWhileControlled();
+            if (!e.control.spellId || e.HitWhileControlled())
+                return true;
+            return !e.control.breaksOnDamage && !e.control.fear && e.control.remainingMs <= TD::SHORT_STUN_MS;
         }
 
         // A bot holds it with a control the doctrine commits to.

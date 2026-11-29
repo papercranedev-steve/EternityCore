@@ -2,9 +2,15 @@
 #include "Commander/Classes/ClassKit.h"
 #include "Commander/Coordination/TeamPlan.h"
 #include "Commander/Coordination/Situation/Pull/PullControl.h"
+#include "Commander/Behaviors/Movement/RangedSpot.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
+#include "Commander/Perception/Spatial/PositionField.h"
+#include "Commander/Perception/Spatial/SafeRoute.h"
+#include "Commander/Perception/Values/Exposure.h"
+#include "Commander/Perception/Values/SpotCost.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "Commander/Perception/WorldModel.h"
+#include "Commander/Trace/Trace.h"
 #include "TeamBotAI.h"
 #include "Map.h"
 #include "Spell.h"
@@ -24,6 +30,15 @@ namespace Commander
 
     namespace
     {
+        Position3 PositionOf(WorldObject const* obj)
+        {
+            Position3 p;
+            p.x = obj->GetPositionX();
+            p.y = obj->GetPositionY();
+            p.z = obj->GetPositionZ();
+            return p;
+        }
+
         // This bot walks to Sap the opening target before the tank pulls (PullControl.h).
         bool IsSapper(TeamBotAI const* bot, TeamPlan const& plan)
         {
@@ -97,6 +112,65 @@ namespace Commander
             return;
         }
         out.push_back(Opening("opening sap: wait at the spot", BotActionType::Hold));
+    }
+
+    void CrowdControlBehavior::ProposeApproach(TeamBotAI const* bot, WorldModel const& world, PartyMemberFacts const& self,
+                                               ControlDuty const& duty, Unit const* target, float range,
+                                               std::vector<Proposal>& out) const
+    {
+        Player* me = bot->me;
+        ProposalTier const tier = duty.task ? ProposalTier::Urgent : ProposalTier::Assigned;
+        // A walk under way (this module's or another's): keep walking, a new search every tick
+        // would turn it around.
+        if (bot->IsMovementHeld() && me->IsMoving())
+        {
+            Proposal p;
+            p.tier = tier;
+            p.source = "cc";
+            p.reason = "control out of range or sight: keep walking";
+            p.action.type = BotActionType::KeepWalking;
+            p.SetValue(duty.points, 0.0f);
+            out.push_back(p);
+            return;
+        }
+        if (!world.field || !world.field->sight)
+            return;     // built while the party fights (PositionFieldBuilder)
+
+        Position3 const here = PositionOf(me);
+        Position3 const at = PositionOf(target);
+        SafeRoute::IdleCreatures const idle(me);
+        std::vector<EnemyFacts const*> const turnable = Exposure::Turnable(world, self.guid);
+        RangedSpot::Query q;
+        q.at = at;
+        q.minYd = 0.0f;
+        q.maxYd = std::max(1.0f, range - APPROACH_RANGE_MARGIN_YD) + target->GetCombatReach();
+        q.turnable = &turnable;
+        q.unsafe = idle.ArrivingAt(at).Near(here);
+        q.mayTighten = true;
+        uint32 budget = APPROACH_SIGHT_CHECKS;
+        RangedSpot::Result found;
+        if (!RangedSpot::Find(me, world, self, idle, q, budget, found))
+        {
+            if (Trace::On())
+                Trace::Emit("cc", Trace::Format("%s: control out of range or sight, no spot to cast it from", me->GetName()),
+                    Trace::Format("{\"bot\":\"%s\",\"enemy\":\"%s\",\"cells\":%u,\"checked\":%u,%s}",
+                        Trace::Guid(me->GetObjectGuid()).c_str(), Trace::Guid(duty.enemy).c_str(),
+                        uint32(found.cells), found.checked, found.why.Json().c_str()));
+            return;
+        }
+        RangedSpot::Spot const& s = found.spot;
+        Proposal p;
+        p.tier = tier;
+        p.source = "cc";
+        p.reason = duty.task ? "doctrine hold: walk into range of the control" : "assigned: walk into range of the control";
+        p.action.type = BotActionType::MoveTo;
+        p.action.x = s.pos.x;
+        p.action.y = s.pos.y;
+        p.action.z = s.pos.z;
+        p.action.holdMs = uint32(s.walkSec * 1000.0f) + APPROACH_HOLD_EXTRA_MS;
+        // Worth the duty (the brain priced the walk in its reach), less the walk.
+        p.SetValue(duty.points, SpotCost::Walk(world, self, s.walkSec));
+        out.push_back(p);
     }
 
     bool CrowdControlBehavior::ProposePatrolHold(TeamBotAI const* bot, WorldModel const& world, TeamPlan const& plan,
@@ -235,8 +309,16 @@ namespace Commander
                 landing->m_targets.getUnitTargetGuid() == duty->enemy)
                 return;
             target = me->GetMap()->GetUnit(duty->enemy);
-            if (!target || !target->IsAlive() || (!duty->area && target->HasAura(spell->Id)) ||
-                !me->IsWithinLOSInMap(target) || !bot->CanTryToCastSpell(target, spell))
+            if (!target || !target->IsAlive() || (!duty->area && target->HasAura(spell->Id)))
+                return;
+            // Out of range or sight: walk to where it can cast (header "Approach").
+            float const range = CombatBotBaseAI::SpellMaxRange(me, spell);
+            if (!me->IsWithinLOSInMap(target) || !me->IsWithinCombatDistInMap(target, range))
+            {
+                ProposeApproach(bot, world, *self, *duty, target, range, out);
+                return;
+            }
+            if (!bot->CanTryToCastSpell(target, spell))
                 return;
         }
         else if (!bot->CanTryToCastSpell(me, spell))

@@ -31,6 +31,15 @@
  * Before goAtMs nothing (the bot does what it does). Once the patrol is in the fight the
  * doctrine's hold is a duty above.
  *
+ * Approach: the duty's target out of the spell's range (CombatBotBaseAI::SpellMaxRange, less
+ * APPROACH_RANGE_MARGIN_YD) or sight: walk to a spot from where it can cast (RangedSpot::Find
+ * around the target: no idle pack, out of the enemies' melee by exposure, in sight), same tier
+ * as the cast (Urgent for a doctrine hold), value = the duty's points, cost = the walk; a walk
+ * under way is kept (KeepWalking). The decision stays here, not in the brain (the duty's value
+ * already counts the reach) nor in the hands (where to stand has more than one answer).
+ * Before 2026-11-29 nothing was proposed: the mage stood 39 yd from the sheep it had to renew
+ * for 11 s, casting Frostbolts (kromcrush-20261129-213515).
+ *
  * Known limit: CanTryToCastSpell refuses a spell whose aura the target still has, so a sheep
  * is cast again only once the old one ended (not RECAST_LEAD_SEC before).
  */
@@ -40,14 +49,20 @@
 
 #include "Commander/Behaviors/IBehavior.h"
 
+class Unit;
+
 namespace Commander
 {
     struct PartyMemberFacts;
+    struct ControlDuty;
 
     class CrowdControlBehavior : public IBehavior
     {
     public:
         static constexpr float OPENING_WALK_YD_PER_SEC = 6.0f;
+        static constexpr float APPROACH_RANGE_MARGIN_YD = 3.0f;    // the spot this far inside the range
+        static constexpr uint32 APPROACH_SIGHT_CHECKS = 8;          // new sight checks per search
+        static constexpr uint32 APPROACH_HOLD_EXTRA_MS = 1000;
 
         char const* GetId() const override { return "cc"; }
         bool AppliesTo(TeamBotAI const* bot) const override;
@@ -61,6 +76,10 @@ namespace Commander
         // The Sap controller before the pull (PullControlPlan::beforeOpener).
         void ProposeSap(TeamBotAI const* bot, TeamPlan const& plan, PartyMemberFacts const& self,
                         std::vector<Proposal>& out) const;
+        // Header "Approach": the duty's target out of `range` or sight.
+        void ProposeApproach(TeamBotAI const* bot, WorldModel const& world, PartyMemberFacts const& self,
+                             ControlDuty const& duty, Unit const* target, float range,
+                             std::vector<Proposal>& out) const;
         // The controller of the pull's patrol hold before the patrol is in the fight
         // (TeamPlan::patrolHold, PatrolHold.h). True = it proposed.
         bool ProposePatrolHold(TeamBotAI const* bot, WorldModel const& world, TeamPlan const& plan,

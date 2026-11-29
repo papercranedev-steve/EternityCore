@@ -8,6 +8,8 @@
  *           stealthed after Vanish): Override Hold, nothing else (no target, no heal, no
  *           movement) until the fight is over. A feigning bot does not reach the arbiter anyway
  *           (PartyBotAI::UpdateAI: it cannot react); it gets up by itself once no enemy is near.
+ *           After the fight (WipePlan::aftermath, only hiders stand): still Hold while hidden,
+ *           not hidden: its Stealth again when it can (Urgent), else nothing.
  */
 
 #ifndef MANGOS_COMMANDER_WIPE_BEHAVIOR_H

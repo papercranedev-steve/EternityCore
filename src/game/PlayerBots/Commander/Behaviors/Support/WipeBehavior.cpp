@@ -1,5 +1,6 @@
 #include "Commander/Behaviors/Support/WipeBehavior.h"
 #include "Commander/Coordination/TeamPlan.h"
+#include "Commander/Classes/ClassKit.h"
 #include "TeamBotAI.h"
 #include "ObjectMgr.h"
 #include "SpellMgr.h"
@@ -59,6 +60,20 @@ namespace Commander
                 p.score = 1.0f;
                 p.reason = "the fight is lost: hidden until it is over";
                 p.action.type = BotActionType::Hold;
+            }
+            else if (w.aftermath)
+            {
+                // The fight is over (WipeAssigner.h "aftermath"): back into stealth if it can,
+                // its drop is not for out of combat.
+                SpellEntry const* stealth = bot->Kit().Stealth();
+                if (!stealth || !bot->CanTryToCastSpell(me, stealth))
+                    return;
+                p.tier = ProposalTier::Urgent;
+                p.score = URGENT_SCORE;
+                p.reason = "the fight is lost and over: stay hidden";
+                p.action.type = BotActionType::Cast;
+                p.action.spell = stealth;
+                p.action.target = self;
             }
             else
             {

@@ -79,7 +79,8 @@ namespace Commander
         if (hasCentre)
             f.fromFightYd = std::sqrt((here.x - centre.x) * (here.x - centre.x) + (here.y - centre.y) * (here.y - centre.y));
 
-        if (!leader->alive || !m_hasLast)
+        // Header "a step": feared, confused or charmed, the steps are not his.
+        if (!leader->alive || !m_hasLast || leader->controlled)
         {
             Reset();
             m_last = here;

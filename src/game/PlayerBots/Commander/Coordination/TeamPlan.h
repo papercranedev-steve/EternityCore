@@ -2045,9 +2045,13 @@ namespace Commander
 
     struct WipePlan
     {
-        bool active = false;            // called for the rest of this fight
+        bool active = false;            // called (WipeAssigner.h: until the fight is over or not lost any more)
         uint32 sinceMs = 0;
         uint32 losingSinceMs = 0;       // the contingency had no bearable option since (0 = it has)
+        bool byRun = false;             // called because the player ran (RetreatPlan::declineNoted)
+        uint32 runSeenMs = 0;           // the RetreatPlan::declinedAtMs that call answered (kept when it ends)
+        uint32 notLostSinceMs = 0;      // called, but not lost any more since (0 = still lost)
+        bool aftermath = false;         // the fight is over, the hiders stay hidden (WipeAssigner.h)
         std::string why;
         std::vector<ObjectGuid> revivers;   // rise by themselves and resurrect the others
         std::vector<WipeHider> hiders;      // drop out of the fight and stay out

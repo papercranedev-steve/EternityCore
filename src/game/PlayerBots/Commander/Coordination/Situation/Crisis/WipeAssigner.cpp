@@ -45,6 +45,38 @@ namespace Commander
             return std::find(v.begin(), v.end(), g) != v.end();
         }
 
+        // Header "not lost any more": a called fight is still lost.
+        bool StillLost(WorldModel const& world, TeamPlan const& plan, WipePlan const& w)
+        {
+            std::string why;
+            if (Losing(world, plan, why))
+                return true;
+            if (!w.byRun)
+                return false;
+            LeaderRunFacts const& run = world.leaderRun;
+            PartyMemberFacts const* leader = world.FindMember(world.leader);
+            return !leader || !leader->alive || !run.onMap || run.running ||
+                   run.fromFightYd > WipeAssigner::BACK_IN_FIGHT_YD;
+        }
+
+        // Header "aftermath": the fight is over and every member still standing is a hider of
+        // it, with a player in the team to come back.
+        bool StaysHidden(WorldModel const& world, WipePlan const& w)
+        {
+            if (!world.humanInTeam || w.hiders.empty())
+                return false;
+            bool hider = false;
+            for (PartyMemberFacts const& m : world.party)
+            {
+                if (m.isPet || !m.alive)
+                    continue;
+                if (!w.Hides(m.guid))
+                    return false;
+                hider = true;
+            }
+            return hider;
+        }
+
         bool DropReady(PartyMemberFacts const& m, uint32 spellId)
         {
             return std::any_of(m.threatDrops.begin(), m.threatDrops.end(),
@@ -115,15 +147,46 @@ namespace Commander
         WipePlan& w = plan.wipe;
         if (!world.HasPartyEnemy())
         {
+            // Header "aftermath": the hiders stay hidden while nobody else stands.
+            if (w.active && StaysHidden(world, w))
+            {
+                if (!w.aftermath)
+                    plan.notes.push_back("The fight is over and only the hidden ones are left: they stay hidden until you are back.");
+                w.aftermath = true;
+                return;
+            }
             w = WipePlan();
             return;
+        }
+        // A new fight after the aftermath (found, or the player pulled): it is its own.
+        if (w.aftermath)
+            w = WipePlan();
+        if (w.active && StillLost(world, plan, w))
+            w.notLostSinceMs = 0;
+        else if (w.active)
+        {
+            // Header "not lost any more".
+            if (!w.notLostSinceMs)
+                w.notLostSinceMs = world.refreshedAtMs;
+            if (WorldTimer::getMSTimeDiff(w.notLostSinceMs, world.refreshedAtMs) >= LOSE_CONFIRM_MS)
+            {
+                plan.notes.push_back(w.byRun ? "You are back in the fight and it is not lost: fighting on." :
+                                               "The fight is not lost any more: fighting on.");
+                uint32 const runSeen = w.runSeenMs;
+                w = WipePlan();
+                w.runSeenMs = runSeen;      // that run is answered; a new one calls it again
+                return;
+            }
         }
         if (!w.active)
         {
             std::string why;
-            if (plan.retreat.declineNoted)
+            RetreatPlan const& r = plan.retreat;
+            if (r.declineNoted && r.declinedAtMs != w.runSeenMs)
             {
                 w.active = true;
+                w.byRun = true;
+                w.runSeenMs = r.declinedAtMs;
                 w.why = "you ran and there is no way out";
             }
             else if (Losing(world, plan, why))
