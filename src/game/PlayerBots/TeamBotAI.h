@@ -34,6 +34,7 @@
 #include "Commander/Behaviors/Combat/CastBreak.h"
 #include "Commander/Behaviors/Movement/Backpedal.h"
 #include "Commander/Behaviors/Movement/JumpCast.h"
+#include "Commander/Behaviors/Movement/Knockback.h"
 #include "Commander/Behaviors/Movement/TrailFollow.h"
 #include "Commander/Behaviors/Movement/Arrival.h"
 #include "Commander/Behaviors/Movement/Landing.h"
@@ -359,6 +360,12 @@ public:
     // (Commander/Behaviors/Movement/JumpCast.h). False when it is not running a point walk.
     bool OrderJumpCast(SpellEntry const* pSpellEntry, float orientation);
     bool IsJumpCasting() const { return m_jumpCast.active; }
+    // The jump turn ends in the air where it is (a knockback takes the bot).
+    void EndJumpCast() { m_jumpCast.active = false; }
+    // Unit::KnockBack on this bot (no client flies it): it flies as a client would
+    // (Commander/Behaviors/Movement/Knockback.h). The cast is already interrupted.
+    bool MoveKnockedBack(float vcos, float vsin, float speedXY, float speedZ) override;
+    bool IsKnockedBack() const { return m_knockback.active; }
     // Walking the leader's recorded trail (Commander/Behaviors/Movement/TrailFollow.h).
     bool IsTrailFollowing() const { return m_trailFollow.active; }
     // The Commander keeps the Sap controller of a pull in stealth (CrowdControlBehavior,
@@ -602,6 +609,8 @@ public:
     Commander::BackpedalState m_backpedal;
     // Commander jump turn cast (Commander/Behaviors/Movement/JumpCast.h), every frame in UpdateAI.
     Commander::JumpCastState m_jumpCast;
+    // Commander flight after a knockback (Commander/Behaviors/Movement/Knockback.h), every frame in UpdateAI.
+    Commander::KnockbackState m_knockback;
     // Commander leader trail walk (Commander/Behaviors/Movement/TrailFollow.h), every frame in UpdateAI.
     Commander::TrailFollowState m_trailFollow;
     // Commander drop to the ground after a teleport (Commander/Behaviors/Movement/Landing.h),

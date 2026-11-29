@@ -1,0 +1,75 @@
+/*
+ * PartyBot Commander layer 4 (hands): flying back from a knockback (Arcane Blast, Wing Buffet,
+ * Thermaplugg's Knock Away, ...).
+ *
+ * A knockback (Unit::KnockBack) only tells the controlling client how fast to fly
+ * (SMSG_MOVE_KNOCK_BACK); the client moves the character. A bot has no client, so it stayed
+ * where it stood and only lost its cast (user 2026-11-29: Prince Tortheldrin's Arcane Blast did
+ * nothing to a bot tank). Unit::KnockBack hands a bot to its AI (PlayerAI::MoveKnockedBack), and
+ * this flies it as a client would, the way JumpCast moves a jump:
+ *   Order: stop every other walk (spline, Backpedal, TrailFollow, JumpCast), a movement hold
+ *   for the flight, MSG_MOVE_JUMP with MOVEFLAG_JUMPING and the knockback as the jump info
+ *   (direction, horizontal speed, z speed sent negative as a client does) so the clients around
+ *   draw the arc; the orientation is kept (it flies backwards, facing the caster).
+ *   Update, every frame: Player::SetPosition at x0 + v t along the direction and
+ *   z0 + vz t - g t^2 / 2. A wall (vmaps and dynamic objects between the last and the new point,
+ *   at half its height) stops the horizontal part where it hits; it falls on from there. Down
+ *   when the ground (or the water surface) is reached after MIN_AIR_SEC, or after MAX_AIR_SEC.
+ *   Land: MSG_MOVE_FALL_LAND, fall damage from the highest point as Player::HandleFall gives a
+ *   client's fall, the hold released; the bot update picks its walk again.
+ * While flying the bot update does nothing (IsFlying, as Landing::IsFalling).
+ *
+ * Map thread of the bot (Order from the spell effect on its map, Update from UpdateFrameHands).
+ */
+
+#ifndef MANGOS_COMMANDER_KNOCKBACK_H
+#define MANGOS_COMMANDER_KNOCKBACK_H
+
+#include "Common.h"
+#include "Commander/Perception/WorldModel.h"
+
+class TeamBotAI;
+class Player;
+
+namespace Commander
+{
+    // Per bot (TeamBotAI member). Plain data.
+    struct KnockbackState
+    {
+        bool active = false;
+        Position3 start;
+        Position3 last;             // where the last frame put it
+        float vcos = 0.0f;          // the way it flies
+        float vsin = 0.0f;
+        float speedXY = 0.0f;
+        float speedZ = 0.0f;        // up, positive
+        float facing = 0.0f;
+        float topZ = 0.0f;          // highest point so far (fall damage)
+        bool blocked = false;       // hit a wall: no more horizontal movement
+        float blockedDist = 0.0f;   // horizontal distance flown up to the wall
+        uint32 startMs = 0;
+    };
+
+    namespace Knockback
+    {
+        constexpr char const* SOURCE = "Knockback";
+        constexpr float GRAVITY = 19.29110527f;
+        constexpr float MIN_AIR_SEC = 0.1f;
+        constexpr float MAX_AIR_SEC = 6.0f;
+        constexpr float MAX_GROUND_STEP_YD = 3.0f;
+        constexpr float WALL_BACKOFF_YD = 0.5f;
+        constexpr float FALL_DAMAGE_MIN_YD = 14.57f;   // Player::HandleFall
+
+        // From TeamBotAI::MoveKnockedBack (Unit::KnockBack, the cast already interrupted).
+        // speedZ: up, positive (the spell's value / 10).
+        void Order(TeamBotAI* bot, KnockbackState& state, float vcos, float vsin, float speedXY, float speedZ);
+
+        // Every frame from TeamBotAI::UpdateFrameHands.
+        void Update(TeamBotAI* bot, KnockbackState& state);
+
+        // In the air: the bot update does nothing.
+        inline bool IsFlying(KnockbackState const& state) { return state.active; }
+    }
+}
+
+#endif

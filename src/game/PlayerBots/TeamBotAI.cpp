@@ -96,7 +96,9 @@ bool TeamBotAI::UpdateBody()
     Commander::FightManaSpend::Update(me, m_fightManaSpend);
 
     // Dropping down on the leader's trail: a cast (buff, heal) would stop the fall in the air.
-    if (Commander::TrailFollow::IsFalling(me, m_trailFollow) || Commander::Landing::IsFalling(me, m_landing))
+    // Flying back from a knockback: likewise.
+    if (Commander::TrailFollow::IsFalling(me, m_trailFollow) || Commander::Landing::IsFalling(me, m_landing) ||
+        Commander::Knockback::IsFlying(m_knockback))
         return true;
 
     if (me->HasUnitState(UNIT_STATE_FEIGN_DEATH) && me->HasAuraType(SPELL_AURA_FEIGN_DEATH) &&
@@ -361,6 +363,8 @@ bool TeamBotAI::UpdateFrameHands(uint32 diff)
     Commander::Backpedal::Update(this, m_backpedal, diff);
     // Commander jump turn cast: the jump's position and facing every frame.
     Commander::JumpCast::Update(this, m_jumpCast);
+    // Commander flight after a knockback: its position every frame until it lands.
+    Commander::Knockback::Update(this, m_knockback);
     // Commander leader trail walk: the next leg as soon as one ends.
     Commander::TrailFollow::Update(this, m_trailFollow);
     // Commander drop to the ground after a teleport (the point may be in the air).
@@ -448,6 +452,12 @@ void TeamBotAI::ClearMovementHold()
 bool TeamBotAI::OrderJumpCast(SpellEntry const* pSpellEntry, float orientation)
 {
     return Commander::JumpCast::Order(this, m_jumpCast, pSpellEntry, orientation);
+}
+
+bool TeamBotAI::MoveKnockedBack(float vcos, float vsin, float speedXY, float speedZ)
+{
+    Commander::Knockback::Order(this, m_knockback, vcos, vsin, speedXY, speedZ);
+    return true;
 }
 
 bool TeamBotAI::OrderBackpedal(Commander::Position3 const& to, ObjectGuid face, uint32 durationMs)
@@ -1847,7 +1857,7 @@ void TeamBotAI::KeepFacing(Unit* pVictim)
 {
     // A walk (chase, backpedal, jump turn) faces by itself; a controlled bot cannot turn.
     if (me->HasUnitState(UNIT_STATE_CAN_NOT_REACT_OR_LOST_CONTROL) || me->IsMoving() ||
-        IsBackpedaling() || IsJumpCasting())
+        IsBackpedaling() || IsJumpCasting() || IsKnockedBack())
         return;
 
     // A cast in progress or an auto-repeat shot on a unit, whose spell checks facing (Frostbolt,

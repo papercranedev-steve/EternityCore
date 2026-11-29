@@ -473,6 +473,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Behaviors/Movement/RunToTank.cpp
   ${COMMANDER_DIR}/Behaviors/Movement/JumpCast.h
   ${COMMANDER_DIR}/Behaviors/Movement/JumpCast.cpp
+  ${COMMANDER_DIR}/Behaviors/Movement/Knockback.h
+  ${COMMANDER_DIR}/Behaviors/Movement/Knockback.cpp
   ${COMMANDER_DIR}/Perception/Spatial/LeaderTrail.h
   ${COMMANDER_DIR}/Perception/Spatial/LeaderTrail.cpp
   ${COMMANDER_DIR}/Perception/Spatial/WayIn.h

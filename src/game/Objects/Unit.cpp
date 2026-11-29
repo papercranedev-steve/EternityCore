@@ -9983,7 +9983,22 @@ void Unit::KnockBackFrom(WorldObject const* target, float horizontalSpeed, float
 
 void Unit::KnockBack(float angle, float horizontalSpeed, float verticalSpeed)
 {
-    if (HasUnitState(UNIT_STATE_STUNNED | UNIT_STATE_ROOT) || !movespline->Finalized())
+    if (HasUnitState(UNIT_STATE_STUNNED | UNIT_STATE_ROOT))
+        return;
+
+    // A bot has no client to fly it: its AI does (PlayerAI::MoveKnockedBack), also out of a
+    // server walk (the AI stops it).
+    if (Player* pPlayer = ToPlayer())
+    {
+        if (pPlayer->IsBot() && pPlayer->AI() && !GetPossessor() && IsInWorld())
+        {
+            InterruptNonMeleeSpells(false);
+            pPlayer->AI()->MoveKnockedBack(cos(angle), sin(angle), horizontalSpeed, verticalSpeed);
+            return;
+        }
+    }
+
+    if (!movespline->Finalized())
         return;
 
     InterruptNonMeleeSpells(false);
