@@ -94,6 +94,9 @@ namespace Commander
         // The bot's part in a ritual under way (None: no ritual or not in it); `warlock` and
         // `target` filled while there is one.
         SummonRole GetSummonRole(TeamBotAI const* bot, ObjectGuid& warlock, ObjectGuid& target);
+        // The ritual object a player of the team started that the bot is sent to click
+        // (Situation/RitualJoin.h). Empty: none.
+        ObjectGuid GetRitualToJoin(TeamBotAI const* bot);
         // The warlock's ritual is over (`leaderBack`: its target was the player the team waited
         // for and he came: the stays end).
         void EndSummon(Player const* warlock, bool leaderBack);

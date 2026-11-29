@@ -233,6 +233,9 @@ public:
     // warlock casts and channels on the target, a helper walks to the portal and clicks it, and
     // both keep still. Before UpdateBody (the warlock's channel must be watched). True: busy.
     bool UpdateSummon();
+    // Its hands at a ritual object (the warlock's portal, a player's altar: TeamBotAI::
+    // RitualToJoin): its own life stops, then TeamBotAI::ClickRitualObject. True: busy.
+    bool JoinRitual(GameObject* pObject);
     struct SummonHands
     {
         ObjectGuid target;          // the ritual these hands are for

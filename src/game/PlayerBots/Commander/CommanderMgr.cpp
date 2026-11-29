@@ -255,6 +255,14 @@ namespace Commander
         return role;
     }
 
+    ObjectGuid CommanderMgr::GetRitualToJoin(TeamBotAI const* bot)
+    {
+        if (!IsEnabled() || !bot || !bot->me)
+            return ObjectGuid();
+        std::shared_ptr<PartyCommander> commander = FindCommander(bot->me);
+        return commander ? commander->GetPlan().ritualJoin.ObjectOf(bot->me->GetObjectGuid()) : ObjectGuid();
+    }
+
     void CommanderMgr::EndSummon(Player const* warlock, bool leaderBack)
     {
         if (!warlock)

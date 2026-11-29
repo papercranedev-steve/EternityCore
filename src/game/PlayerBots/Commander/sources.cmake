@@ -145,6 +145,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Coordination/Situation/Stay.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Summon.h
   ${COMMANDER_DIR}/Coordination/Situation/Summon.cpp
+  ${COMMANDER_DIR}/Coordination/Situation/RitualJoin.h
+  ${COMMANDER_DIR}/Coordination/Situation/RitualJoin.cpp
   ${COMMANDER_DIR}/Coordination/Situation/GatherPlanner.h
   ${COMMANDER_DIR}/Coordination/Situation/GatherPlanner.cpp
   ${COMMANDER_DIR}/Perception/Spatial/LeftBehind.h
@@ -485,6 +487,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Perception/Spatial/LeaderTrail.cpp
   ${COMMANDER_DIR}/Perception/Spatial/WayIn.h
   ${COMMANDER_DIR}/Perception/Spatial/SealedRoom.h
+  ${COMMANDER_DIR}/Perception/Spatial/OpenRituals.h
+  ${COMMANDER_DIR}/Perception/Spatial/OpenRituals.cpp
   ${COMMANDER_DIR}/Perception/Spatial/WayIn.cpp
   ${COMMANDER_DIR}/Behaviors/Movement/TrailFollow.h
   ${COMMANDER_DIR}/Behaviors/Movement/TrailFollow.cpp

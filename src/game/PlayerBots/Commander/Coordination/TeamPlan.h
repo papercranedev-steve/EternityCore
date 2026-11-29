@@ -2139,6 +2139,31 @@ namespace Commander
         }
     };
 
+    // Bots joining a ritual object a player of the team started (Situation/RitualJoin.h,
+    // Perception/Spatial/OpenRituals.h: Archaedas' altar needs three).
+    struct JoinedRitual
+    {
+        ObjectGuid object;
+        std::vector<ObjectGuid> helpers;    // bots sent to click it
+        uint32 sinceMs = 0;
+        bool gaveUp = false;                // the helpers did not get there in time: not again for this start
+        bool shortSaid = false;             // "not enough of us" said
+    };
+
+    struct RitualJoinPlan
+    {
+        std::vector<JoinedRitual> joins;
+
+        // The object `member` is sent to (empty: none).
+        ObjectGuid ObjectOf(ObjectGuid member) const
+        {
+            for (JoinedRitual const& j : joins)
+                if (std::find(j.helpers.begin(), j.helpers.end(), member) != j.helpers.end())
+                    return j.object;
+            return ObjectGuid();
+        }
+    };
+
     // How much a line matters to the players (Commands/Voice/PartyVoice.h). The player's
     // talkativeness setting and the speaker's personality decide which tiers are said.
     enum class VoiceTier : uint8
@@ -2223,6 +2248,8 @@ namespace Commander
         StayPlan stay;
         // A summoning ritual under way (Situation/Summon.h).
         SummonPlan summon;
+        // Bots joining a player's ritual object (Situation/RitualJoin.h).
+        RitualJoinPlan ritualJoin;
         RetreatPlan retreat;
         CrisisPlan crisis;
         DpsPacePlan dpsPace;

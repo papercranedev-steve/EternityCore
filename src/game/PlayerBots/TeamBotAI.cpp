@@ -48,6 +48,8 @@
 #include "Commander/Perception/WorldModel.h"
 #include "Commander/Perception/Spatial/AggroRange.h"
 #include "Commander/Perception/Spatial/WallClearance.h"
+#include "Commander/Perception/Spatial/OpenRituals.h"
+#include "GameObject.h"
 #include "Commander/Perception/Values/RestValue.h"
 #include "Commander/Coordination/Situation/Pull/PullPlanner.h"
 #include "Commander/Perception/Profiles/SpellTags.h"
@@ -87,6 +89,58 @@ void TeamBotAI::PublishGearRole()
     BotShared::GearUpgrade::SetRole(m_gearRoleGuid, uint8(role));
     if (changed && me->IsAlive())
         BotShared::Inventory::WearUpgrades(me, std::set<ObjectGuid>());
+}
+
+GameObject* TeamBotAI::RitualToJoin()
+{
+    if (!me->IsAlive() || me->IsInCombat())
+        return nullptr;
+    ObjectGuid const guid = sCommanderMgr.GetRitualToJoin(this);
+    if (guid.IsEmpty())
+        return nullptr;
+    GameObject* go = me->GetMap()->GetGameObject(guid);
+    return Commander::OpenRituals::IsOpen(go) ? go : nullptr;
+}
+
+bool TeamBotAI::ClickRitualObject(GameObject* go)
+{
+    // (an object farther than this is not walked to: the plan sends only bots near it)
+    float constexpr REACHED_YD = 10.0f;
+    if (!go)
+        return false;
+    if (go->HasUniqueUser(me))
+    {
+        m_ritualWalk.Clear();
+        return true;    // channelling on it: moving or casting would take it off
+    }
+    if (me->IsNonMeleeSpellCasted(false))
+        return true;
+    bool const walking = me->GetMotionMaster()->GetCurrentMovementGeneratorType() == POINT_MOTION_TYPE;
+    bool const arrived = me->IsWithinDistInMap(go, INTERACTION_DISTANCE) ||
+                         (m_ritualWalk == go->GetObjectGuid() && !walking && me->IsWithinDistInMap(go, REACHED_YD));
+    if (!arrived)
+    {
+        if (me->IsMounted())
+            me->RemoveSpellsCausingAura(SPELL_AURA_MOUNTED);
+        if (!walking || m_ritualWalk != go->GetObjectGuid())
+        {
+            m_ritualWalk = go->GetObjectGuid();
+            me->GetMotionMaster()->MovePoint(0, go->GetPositionX(), go->GetPositionY(), go->GetPositionZ(),
+                                             MOVE_PATHFINDING | MOVE_RUN_MODE);
+        }
+        return true;
+    }
+    if (!me->IsStopped())
+        me->StopMoving();
+    me->GetMotionMaster()->Clear(false, true);
+    me->GetMotionMaster()->MoveIdle();
+    if (me->IsMounted())
+        me->RemoveSpellsCausingAura(SPELL_AURA_MOUNTED);
+    if (me->GetStandState() != UNIT_STAND_STATE_STAND)
+        me->SetStandState(UNIT_STAND_STATE_STAND);
+    me->SetFacingToObject(go);
+    go->Use(me);
+    return true;
 }
 
 bool TeamBotAI::UpdateBody()

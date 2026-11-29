@@ -50,6 +50,7 @@
 namespace Commander { class BotDirectives; class ClassKit; }
 class Corpse;
 class ClassRotation;
+class GameObject;
 
 class TeamBotAI : public CombatBotBaseAI
 {
@@ -117,6 +118,14 @@ public:
     //     rotation in combat.
     bool UpdateBody();
     bool RunCommanderHook(bool outOfCombatControl, bool needsRest, bool resting);
+    // The ritual object a player of its team started that the team sent it to click
+    // (Commander/Coordination/Situation/RitualJoin.h), still waiting for hands; else nullptr.
+    // Out of combat, alive only. The subclass's UpdateAI clicks it (ClickRitualObject) before
+    // UpdateBody, after stopping its own life (errands).
+    GameObject* RitualToJoin();
+    // The hands at a ritual object (a warlock's portal, an altar): walk to it, click it, then
+    // keep still in the channel it gives. True: busy with it (nothing else this tick).
+    bool ClickRitualObject(GameObject* go);
     void FightVictim(Unit* pVictim);
     // `pVictim` is the creature its team of bots hunts (TeamPlan::hunt) and not fighting yet:
     // the rotation opens on it out of combat.
@@ -651,6 +660,9 @@ public:
     // What its last fights cost in mana (Commander/Perception/Values/FightManaSpend.h), every
     // tick in UpdateBody. Not saved: a new session starts from the place's default.
     Commander::FightManaSpendState m_fightManaSpend;
+    // ClickRitualObject: the object it walked to (arrived when that walk is over, as near as
+    // the path goes: an altar's centre is inside it).
+    ObjectGuid m_ritualWalk;
     // StepOffWallToRest: the step under way (since when), and where the last one ended (no
     // second step from there: the room is what it found).
     struct RestStepState

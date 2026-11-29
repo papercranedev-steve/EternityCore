@@ -770,23 +770,14 @@ bool PartyBotAI::UpdateSummon()
     GameObject* pPortal = pWarlock ? pWarlock->GetGameObject(Commander::Summon::RITUAL_OF_SUMMONING) : nullptr;
     if (!pPortal || pPortal->GetGoState() == GO_STATE_ACTIVE)
         return false;
-    if (pPortal->HasUniqueUser(me))
-        return true;
-    if (!me->IsWithinDistInMap(pPortal, INTERACTION_DISTANCE))
-    {
-        if (me->GetMotionMaster()->GetCurrentMovementGeneratorType() != POINT_MOTION_TYPE)
-            me->GetMotionMaster()->MovePoint(0, pPortal->GetPositionX(), pPortal->GetPositionY(), pPortal->GetPositionZ(),
-                                             MOVE_PATHFINDING | MOVE_RUN_MODE);
-        return true;
-    }
-    if (me->IsNonMeleeSpellCasted(false))
-        return true;
-    Life::Errands::StopWalk(me);
+    return JoinRitual(pPortal);
+}
+
+bool PartyBotAI::JoinRitual(GameObject* pObject)
+{
+    // (an idle act at the leader's side ends: it goes and stands still in the channel)
     Life::Pastimes::WaitAround::End(me, m_waitAround);
-    if (me->GetStandState() != UNIT_STAND_STATE_STAND)
-        me->SetStandState(UNIT_STAND_STATE_STAND);
-    pPortal->Use(me);
-    return true;
+    return ClickRitualObject(pObject);
 }
 
 bool PartyBotAI::FollowThroughPortal(Player* pLeader)
@@ -1209,6 +1200,10 @@ void PartyBotAI::UpdateAI(uint32 const diff)
     // Its part in a summoning ritual: before the body (a channel is a cast there).
     if (UpdateSummon())
         return;
+    // A ritual object the player started (Archaedas' altar): it clicks it too.
+    if (GameObject* pRitual = RitualToJoin())
+        if (JoinRitual(pRitual))
+            return;
 
     // Falling, controlled, dead, auto-repeating, casting (TeamBotAI).
     if (UpdateBody())

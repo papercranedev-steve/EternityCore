@@ -9,6 +9,7 @@
 #include "Commander/Coordination/Situation/Guide.h"
 #include "Commander/Coordination/Situation/PushPlanner.h"
 #include "Commander/Coordination/Situation/GatherPlanner.h"
+#include "Commander/Coordination/Situation/RitualJoin.h"
 #include "Commander/Coordination/Situation/RetreatPlanner.h"
 #include "Commander/Coordination/Situation/Patrol/PatrolPlanner.h"
 #include "Commander/Coordination/Situation/Los/CasterLurePlanner.h"
@@ -93,6 +94,7 @@ namespace Commander
         AutoClear::Step(bot, *this, nowMs);     // the player's active pull stance starts clears
         PushPlanner::Step(bot, *this, nowMs);   // no-op unless `.partybot ai push` is running (after the clear: reads its end)
         GatherPlanner::Step(bot, *this, nowMs); // members left behind: the warlocks summon them
+        RitualJoin::Step(bot, *this, nowMs);    // a player's ritual object (Archaedas' altar): bots click it too
 
         FlushNotes(bot);
         m_voice.Step(bot, m_world, m_plan, nowMs);
