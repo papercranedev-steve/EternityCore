@@ -841,6 +841,7 @@
   "gather.all_here": "人都齐了，没有掉队的。",
   "gather.summoning": "我去把{name}拉过来。",
   "gather.no_shards": "灵魂碎片不够，还有{count}个人没拉过来。",
+  "ritual.short": "这个要更多人一起引导，我们这边还差{count}个人。",
   "//35": "A warlock's Soulstone for a member (Rotations/WarlockRotation; whom: Commander SoulstoneAssigner). {name}: that member; {minutes}.",
   "soulstone.unlearned": "我还没修习灵魂石的法门，{name}身上眼下没有。",
   "soulstone.noshard": "灵魂碎片用尽了，眼下凝不出灵魂石给{name}。",

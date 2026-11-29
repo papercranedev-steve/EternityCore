@@ -802,6 +802,7 @@
   "gather.all_here": "Everyone's here—no stragglers.",
   "gather.summoning": "Summoning {name} over.",
   "gather.no_shards": "Out of Soul Shards—{count} still left behind.",
+  "ritual.short": "This takes more of us to channel—we're {count} short.",
   "soulstone.unlearned": "I haven't learned Create Soulstone yet—{name} doesn't have one.",
   "soulstone.noshard": "Out of Soul Shards—can't make a Soulstone for {name}.",
   "soulstone.cooldown": "Soulstone isn't ready yet—about {minutes} min left for {name}.",
