@@ -17,6 +17,7 @@
 #include "Commander/BotDirectives.h"
 #include "Commander/Classes/ClassKit.h"
 #include "Commander/CommanderMgr.h"
+#include "Commander/Trace/Trace.h"
 #include "TeamBotAI.h"
 #include "HealSpells.h"
 #include "Map.h"
@@ -121,6 +122,64 @@ namespace Commander
             if (e.ticksLeft)
                 e.untilLastTickSec = float(eaten->nextTickMs + (e.ticksLeft - 1) * eaten->periodMs) / 1000.0f;
             return e;
+        }
+
+        // Calculation trace (Commander/Trace/Trace.h; review -Trace): what the module saw and
+        // valued, so an overheal can be read instead of worked back from the decision points.
+        char const* NeedText(HealPlan::Need need)
+        {
+            switch (need)
+            {
+                case HealPlan::Need::Rest:      return "rest";
+                case HealPlan::Need::Lift:      return "lift";
+                case HealPlan::Need::Chain:     return "chain";
+                case HealPlan::Need::Emergency: return "emergency";
+                default:                        return "none";
+            }
+        }
+
+        float TraceSec(float sec)
+        {
+            return std::min(sec, 999.0f);   // HealPlan::NO_LIMIT
+        }
+
+        // "heal": one target, its need and every option as it would land (EffectiveAtLanding).
+        void TraceCandidate(Candidate const& c)
+        {
+            std::string opts;
+            for (size_t i = 0; i < c.options.size(); ++i)
+            {
+                HealPlan::Option const& o = c.options[i];
+                opts += Trace::Format("%s{\"s\":%u,\"heal\":%.0f,\"eff\":%.0f,\"other\":%.0f,\"otherEff\":%.0f,"
+                                      "\"cast\":%.2f,\"mana\":%.0f,\"hot\":%.1f%s%s}",
+                                      opts.empty() ? "" : ",", c.spells[i]->Id, o.heal, HealPlan::EffectiveAtLanding(c.target, o),
+                                      o.otherHeal, o.otherEffective, o.castSec, o.mana, o.hotSec,
+                                      o.emergencyOnly ? ",\"emergencyOnly\":true" : "", o.pulls ? ",\"pulls\":true" : "");
+            }
+            HealPlan::Assessment const& a = c.assessment;
+            Trace::Emit("heal", Trace::Format("%s: %s, missing %.0f, intake %.0f/s", c.unit->GetName(), NeedText(a.need),
+                                              c.Missing(), c.target.intake),
+                        Trace::Format("{\"g\":\"%s\",\"hp\":%.0f,\"max\":%.0f,\"missing\":%.0f,\"intake\":%.1f,\"burst\":%.0f,"
+                                      "\"need\":\"%s\",\"deficit\":%.0f,\"reserve\":%.0f,\"ttd\":%.1f,\"worstTtd\":%.1f,\"ttr\":%.1f,"
+                                      "\"chained\":%s,\"cantWait\":%s,\"opts\":[%s]}",
+                                      Trace::Guid(c.guid).c_str(), c.target.health, c.target.maxHealth, c.Missing(),
+                                      c.target.intake, c.target.burst, NeedText(a.need), a.deficit, a.reserve,
+                                      TraceSec(a.timeToDie), TraceSec(a.worstTimeToDie), TraceSec(a.timeToReserve),
+                                      c.target.chained ? "true" : "false", a.cantWait ? "true" : "false", opts.c_str()));
+        }
+
+        // "healorder": the order of a proposal and its value terms.
+        void TraceOrder(Unit const* target, Proposal const& p, float heal, float effective, float castSec)
+        {
+            if (!Trace::On())
+                return;
+            Trace::Emit("healorder", Trace::Format("%s spell %u: %s, %.0f of %.0f lands, benefit %.2f cost %.2f",
+                                                   target ? target->GetName() : "?", p.action.spell ? p.action.spell->Id : 0,
+                                                   p.reason, effective, heal, p.benefit, p.cost),
+                        Trace::Format("{\"g\":\"%s\",\"s\":%u,\"heal\":%.0f,\"eff\":%.0f,\"cast\":%.2f,\"benefit\":%.2f,"
+                                      "\"cost\":%.2f,\"mana\":%.2f,\"tier\":%u}",
+                                      Trace::Guid(p.action.target).c_str(), p.action.spell ? p.action.spell->Id : 0, heal,
+                                      effective, castSec, p.benefit, p.cost, p.manaCost, uint32(p.tier)));
         }
 
         // A heal order's value (header "Value"): benefit against the overheal and the mana it
@@ -375,6 +434,7 @@ namespace Commander
             // A free boost: no mana (it used to be its mana added to the benefit, the same net).
             SetHealValue(p, world, self, Value::Points(world, bestR.effective) + bestPenalty,
                          bestR.heal - bestR.effective, boost.free ? 0.0f : bestMana);
+            TraceOrder(me, p, bestR.heal, bestR.effective, 0.0f);
             out.push_back(p);
             return true;
         }
@@ -413,6 +473,25 @@ namespace Commander
                         if (c.guid == t.guid && t.missing > 0.0f &&
                             c.assessment.timeToReserve < k.cast.castSec + HealPlan::LANDING_MARGIN_SEC)
                             late = true;
+                if (Trace::On() && k.r.hurt > 0)
+                {
+                    // "healparty": a rank, its targets as it lands, the rules it passes.
+                    std::string targets;
+                    for (PartyHealForecast::Reach const& t : k.r.targets)
+                        targets += Trace::Format("%s{\"g\":\"%s\",\"heal\":%.0f,\"missing\":%.0f,\"eff\":%.0f}",
+                                                 targets.empty() ? "" : ",", Trace::Guid(t.guid).c_str(), t.heal, t.missing,
+                                                 t.effective);
+                    bool const ok = PartyQualifies(k.r);
+                    float const rate = k.r.effective > 0.0f ? HealPlan::CastCost(healer, k.cast) / k.r.effective : -1.0f;
+                    Trace::Emit("healparty", Trace::Format("spell %u: %.0f of %.0f lands, %u hurt, %.2f mana/health%s",
+                                                           spell->Id, k.r.effective, k.r.heal, k.r.hurt, rate,
+                                                           late ? ", too late for someone" : ok ? "" : ", fails the hurt/overheal rule"),
+                                Trace::Format("{\"s\":%u,\"cast\":%.2f,\"mana\":%.0f,\"castCost\":%.1f,\"heal\":%.0f,\"eff\":%.0f,"
+                                              "\"hurtHeal\":%.0f,\"hurt\":%u,\"rate\":%.3f,\"qualifies\":%s,\"late\":%s,\"t\":[%s]}",
+                                              spell->Id, k.cast.castSec, k.cast.mana, HealPlan::CastCost(healer, k.cast),
+                                              k.r.heal, k.r.effective, k.r.hurtHeal, k.r.hurt, rate, ok ? "true" : "false",
+                                              late ? "true" : "false", targets.c_str()));
+                }
                 if (!late)
                     ranks.push_back(k);
             }
@@ -458,6 +537,7 @@ namespace Commander
                     p.action.prepSpell = boostSpell;
                     SetHealValue(p, world, self, Value::Points(world, pickR.effective), pickR.heal - pickR.effective,
                                  boost.free ? 0.0f : pick->cast.mana);
+                    TraceOrder(me, p, pickR.heal, pickR.effective, pick->cast.castSec);
                     out.push_back(p);
                     return true;
                 }
@@ -502,11 +582,27 @@ namespace Commander
 
             // Cheaper per health than any single heal on the members it reaches.
             float single = HealPlan::NO_LIMIT;
+            ObjectGuid singleOn;
             for (PartyHealForecast::Reach const& t : best.targets)
                 for (Candidate const& c : all)
                     if (c.guid == t.guid)
-                        single = std::min(single, BestSingleRate(healer, c));
-            if (single < HealPlan::NO_LIMIT && bestRate >= single * (1.0f - HealPlan::TIE_FRACTION))
+                    {
+                        float const rate = BestSingleRate(healer, c);
+                        if (rate < single)
+                        {
+                            single = rate;
+                            singleOn = c.guid;
+                        }
+                    }
+            bool const singleCheaper = single < HealPlan::NO_LIMIT && bestRate >= single * (1.0f - HealPlan::TIE_FRACTION);
+            if (Trace::On())
+                Trace::Emit("healpartypick", Trace::Format("spell %u at %.2f mana/health vs single heal %s: %s", bestSpell->Id,
+                                                           bestRate, single < HealPlan::NO_LIMIT ? Trace::Format("%.2f", single).c_str() : "none fits",
+                                                           singleCheaper ? "single heals" : "party heal"),
+                            Trace::Format("{\"s\":%u,\"rate\":%.3f,\"single\":%.3f,\"singleOn\":\"%s\",\"party\":%s}",
+                                          bestSpell->Id, bestRate, single < HealPlan::NO_LIMIT ? single : -1.0f,
+                                          Trace::Guid(singleOn).c_str(), singleCheaper ? "false" : "true"));
+            if (singleCheaper)
                 return false;
 
             Proposal p;
@@ -519,6 +615,7 @@ namespace Commander
             p.action.spell = bestSpell;
             SetHealValue(p, world, world.FindMember(me->GetObjectGuid()), Value::Points(world, best.effective),
                          best.heal - best.effective, bestRank->cast.mana);
+            TraceOrder(me, p, best.heal, best.effective, bestRank->cast.castSec);
             out.push_back(p);
             return true;
         }
@@ -1036,6 +1133,11 @@ namespace Commander
             all.push_back(std::move(c));
         }
 
+        if (Trace::On())
+            for (Candidate const& c : all)
+                if (c.assessment.need != HealPlan::Need::None)
+                    TraceCandidate(c);
+
         std::vector<Candidate*> candidates;
         for (Candidate& c : all)
         {
@@ -1110,7 +1212,13 @@ namespace Commander
             if (boosted >= 0)
                 index = boosted;
             if (index < 0)
+            {
+                if (Trace::On())
+                    Trace::Emit("healorder", Trace::Format("%s: %s, no heal fits (overheal, aggro or too slow)",
+                                                           c.unit->GetName(), NeedText(c.assessment.need)),
+                                Trace::Format("{\"g\":\"%s\",\"s\":0}", Trace::Guid(c.guid).c_str()));
                 continue;
+            }
 
             HealPlan::Option const& o = c.options[index];
             float heal = o.heal;
@@ -1149,6 +1257,7 @@ namespace Commander
             if (emergency && c.assessment.timeToDie < nextChanceSec)
                 benefit += c.deathPenalty;
             SetHealValue(p, world, myFacts, benefit, heal - effective, boostSpell && boost.free ? 0.0f : o.mana);
+            TraceOrder(c.unit, p, heal, effective, castSec);
             out.push_back(p);
             return;
         }
