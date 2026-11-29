@@ -507,6 +507,14 @@ Commander::FollowSpot::Offset PartyBotAI::ChooseFollowOffset(Unit* pLeader, floa
     // is within aggro reach of every place in there).
     if (Commander::HumanFollow::GoesInSealedRoom(me, pLeader))
         return m_followOffset;
+    // Fix: at such a door the leader walking towards the boss put the look-ahead points
+    // (up to 7 yd ahead) in the boss's aggro reach, and FollowSpot moved the close place beside
+    // him 3-4 yd behind him; the rogue was 8 yd short when the gate shut
+    // (rivendare-20261129-131621). The close place keeps out of the boss's reach by itself
+    // (HumanFollow::ClosePlace) and is meant to go with the leader: only where it is now.
+    Commander::SealedRoom seal;
+    if (Commander::HumanFollow::NearSealedRoom(me, pLeader, seal))
+        return Commander::FollowSpot::Choose(me, pLeader, m_followOffset, 0.0f, heading);
     return Commander::FollowSpot::Choose(me, pLeader, m_followOffset, lookaheadSec, heading);
 }
 
