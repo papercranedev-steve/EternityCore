@@ -60,7 +60,8 @@
  * the near cells lie in its aggro range). The field drops cells off the ground or cut off from
  * the party (a slope is fine; the rings before compared heights with the victim's), under an
  * idle creature, on a patrol's way before the fight ends, and cells the bot cannot walk to.
- * Kept: outside areas dangerous to ranged (HazardZones). Every cell's loss up front: walk +
+ * Kept: outside areas dangerous to ranged (HazardZones), the victim's own control range
+ * aside (RangedSpot::Query::atGuid, 2026-11-29 Arugal). Every cell's loss up front: walk +
  * exposure + sight margin (SightMargin::LossAt, Perception/Values/SightMargin.h: the share of
  * the pile's other places it does not see, by the field's estimate; 2026-11-14,
  * stockade-20261114-224312: the mage stood in the doorway and lost the victim whenever it moved

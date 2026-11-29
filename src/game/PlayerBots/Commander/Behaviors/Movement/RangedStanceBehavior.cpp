@@ -254,6 +254,7 @@ namespace Commander
         // The spot search (RangedSpot.h, the order of the header's "Where").
         RangedSpot::Query q;
         q.at = at;
+        q.atGuid = atGuid;
         // Cells from the victim's edge: beyond the dead zone (DEAD_ZONE_MARGIN), up to MAX_RADIUS.
         q.minYd = deadZone > 0.0f ? deadZone + DEAD_ZONE_MARGIN + atReach : 0.0f;
         q.maxYd = (prepare ? PREPARE_MAX_RADIUS : maxRadius) + atReach;

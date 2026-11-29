@@ -5,7 +5,10 @@
  *
  * Find (one search, the order of RangedStanceBehavior.h "Where"):
  *  - cells: FieldSpots::Collect in the band Query::minYd..maxYd (2D from `at`), outside areas
- *    dangerous to ranged (HazardZones); the field drops cells off the ground or cut off from the
+ *    dangerous to ranged (HazardZones), except the victim's own control range (Query::atGuid,
+ *    HazardKind::Range: a random-target control as far as its spell range, Arugal's Curse 30 yd;
+ *    outside it the bot cannot attack it either; arugal-20261129-203214 / -232700: no cell
+ *    left, the mage stood out of sight the whole fight); the field drops cells off the ground or cut off from the
  *    party, under an idle creature, on a patrol's way before `staySec`, and cells the bot cannot
  *    walk to. In the fight a circle covering `at` counts only closer than it (FieldSpots.h).
  *    Query::keep: the caller's own rule per cell (the kite module: far enough from the chaser
@@ -73,6 +76,9 @@ namespace Commander
         struct Query
         {
             Position3 at;               // what the bot must see: its victim, the planned fight spot, a chaser
+            // The victim at `at`, if any: its own control range (HazardKind::Range) does not
+            // block cells (header).
+            ObjectGuid atGuid;
             float minYd = 0.0f;         // band of cells, 2D from `at`
             float maxYd = 0.0f;
             bool prepare = false;       // before the fight (no fight at `at`: idle circles count fully)
