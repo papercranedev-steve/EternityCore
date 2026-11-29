@@ -48,7 +48,11 @@ namespace MitigationValue
             // After it runs out: its attack power comes back, this one takes `reduction` off it.
             // (The factor is linear in attack power: the same `reduction` saves the same damage
             // per second whatever the attack power it starts from, so SavedDps at apNow is exact.)
-            saved += SavedDps(e, *victim, a.reduction) * (horizon - overlap);
+            // Only when it runs out before the caster could cast again: a recast then gains the
+            // same time (gerstahn-20261129-220133: refreshed with 25, 19 and 13 s left, 30 rage
+            // the rage-starved tank lacked for Sunder Armor).
+            if (overlap <= REFRESH_LEAD_SEC)
+                saved += SavedDps(e, *victim, a.reduction) * (horizon - overlap);
         }
         return Value::Points(world, saved);
     }
