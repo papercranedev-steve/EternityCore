@@ -85,9 +85,13 @@ namespace PartyHealForecast
             Reach r;
             r.guid = m.guid;
             r.heal = HealSpells::Estimate(me, unit, spell).direct;
-            float const missing = float(m.maxHealth - m.health) + Value::TakenDps(world, m.guid) * castSec -
+            // Health now, not the WorldModel's (refreshed once per brain refresh): a heal of the
+            // caster that landed since is in it (gordok-20261129-182718: the second Prayer of
+            // Healing started 1 ms after the first landed and saw its targets still missing it).
+            float const maxHealth = float(unit->GetMaxHealth());
+            float const missing = maxHealth - float(unit->GetHealth()) + Value::TakenDps(world, m.guid) * castSec -
                                   HealedBefore(world, m, me->GetObjectGuid(), castMs);
-            r.missing = std::max(0.0f, std::min(float(m.maxHealth), missing));
+            r.missing = std::max(0.0f, std::min(maxHealth, missing));
             r.effective = std::min(r.heal, r.missing);
             out.heal += r.heal;
             out.effective += r.effective;

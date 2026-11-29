@@ -10,7 +10,8 @@
  * (the radius is the spell's, without the core's leeway: a member at the edge may be missed).
  *
  * Per target: heal = HealSpells::Estimate (+healing and talents from the core), capped at the
- * health missing when it lands: missing now + Value::TakenDps x cast time, minus the direct
+ * health missing when it lands: missing now (the unit's health, not the WorldModel's: a heal
+ * that landed since the brain refresh is in it) + Value::TakenDps x cast time, minus the direct
  * heals of the others landing before it (PartyMemberFacts::pendingHeal) and the HoT ticks
  * before it (PartyMemberFacts::hots). Map thread.
  */
