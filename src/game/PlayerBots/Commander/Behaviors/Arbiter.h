@@ -18,7 +18,9 @@
  * the other channel (its own top tier) executes too when the two go together: an instant cast
  * that needs no standing still (CurrentAction::NeedsStandingStill), no auto shot, and for a
  * spell that must face its target the bot already faces it; Attack / HoldFire with any walk
- * but a chase. A cast-time spell and a walk still compete as one (the CurrentAction costs
+ * but a chase. The best heal order counts as an action there too (2026-11-29): an instant one
+ * does not make a walk stand down, and is cast with the walk (TeamBotAI::CastHealOrder) unless
+ * an action that goes with it is better. A cast-time spell and a walk still compete as one (the CurrentAction costs
  * decide). Not with an Override winner (retreat) nor with Hold, Rest, Retreat, UseObject,
  * StopMove, StopChase. The rotation runs after them only if both let it.
  * Pet actions (PetAttack, PetFollow, PetStay, PetAutocastOn/Off) are executed besides the bot's own

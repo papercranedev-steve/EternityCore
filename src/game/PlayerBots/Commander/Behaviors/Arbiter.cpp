@@ -420,7 +420,11 @@ namespace Commander
                 }
                 if (executed)
                     continue;   // NotTried
-                if (bestHeal && !LetsRotationRun(p.action.type) && IsBetter(*bestHeal, p))
+                // A walk and an instant heal order go together (Arbiter.h "Two channels"): the
+                // walk does not stand down, the heal goes with it below.
+                bool const walksWithHeal = bestHeal && ChannelOf(p.action.type) == Channel::Move &&
+                                           GoTogether(bot, p, *bestHeal);
+                if (bestHeal && !walksWithHeal && !LetsRotationRun(p.action.type) && IsBetter(*bestHeal, p))
                 {
                     r.result = bestHeal->tier != p.tier ? CandidateRecord::Result::LowerTier
                                                         : CandidateRecord::Result::NotTried;
@@ -463,7 +467,34 @@ namespace Commander
             Channel const want = ChannelOf(primary->action.type) == Channel::Move ? Channel::Act : Channel::Move;
             bool tierSet = false;
             ProposalTier secondTier = ProposalTier::Routine;
-            for (size_t i = 0; i < replace.size(); ++i)
+            // The walk won and the best heal order is an instant that goes with it (Power Word:
+            // Shield, Renew, Rejuvenation, Swiftmend...): cast it now, unless an action that goes
+            // with the walk is better (user 2026-11-29: a healer walking out of a cleave still
+            // heals with what needs no standing still). Before, the walk skipped the heal step.
+            bool healWent = false;
+            if (want == Channel::Act && bestHeal && GoTogether(bot, *primary, *bestHeal))
+            {
+                bool actBetter = false;
+                for (size_t i = 0; i < replace.size() && !actBetter; ++i)
+                {
+                    Proposal const& p = replace[i];
+                    CandidateRecord const& r = record.candidates[firstReplaceRecord + i];
+                    actBetter = &p != primary && ChannelOf(p.action.type) == Channel::Act &&
+                        (r.result == CandidateRecord::Result::NotTried || r.result == CandidateRecord::Result::LowerTier) &&
+                        GoTogether(bot, *primary, p) && IsBetter(p, *bestHeal);
+                }
+                if (!actBetter && bot->CastHealOrder())
+                {
+                    CandidateRecord& r = record.candidates[firstReplaceRecord - healOrders.size()];
+                    r.result = CandidateRecord::Result::Executed;
+                    r.reason += " [with the walk]";
+                    NoteCastOutcome(directives, *bestHeal, true, now);
+                    directives.SetLastDecision(now, std::string(primary->source) + " " + Describe(bot, *primary) +
+                                                    " + heal " + Describe(bot, *bestHeal));
+                    healWent = true;
+                }
+            }
+            for (size_t i = 0; i < replace.size() && !healWent; ++i)
             {
                 Proposal const& p = replace[i];
                 CandidateRecord& r = record.candidates[firstReplaceRecord + i];
