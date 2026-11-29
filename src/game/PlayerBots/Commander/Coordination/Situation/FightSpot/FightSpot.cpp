@@ -12,6 +12,7 @@
 #include "Commander/Perception/Values/StandLoss.h"
 #include "Commander/Coordination/Situation/Patrol/RouteGuard.h"
 #include "Commander/Perception/Values/ControlValue.h"
+#include "Commander/Perception/Values/KnockbackLoss.h"
 #include "Commander/Perception/Values/SpotCost.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "Commander/Trace/Trace.h"
@@ -395,6 +396,7 @@ namespace FightSpot
             float walk = 0.0f;
             float area = 0.0f;      // room (before the fight) or the channel's loss
             float team = 0.0f;      // the healers' and ranged's places (negative: better)
+            float knock = 0.0f;     // knockbacks (part of `loss`)
             float Total() const { return loss + walk + area + team; }
         };
     }
@@ -417,7 +419,13 @@ namespace FightSpot
         c.hereHolds = SpotCost::BreaksHold(held, r.at, clearYd);
         Flee flee = MakeFlee(world, plan, tank, r);
         c.hereFlee = flee.on ? flee.Loss(world, r.at) : 0.0f;
-        c.hereLoss = c.herePatrols + c.hereHolds + c.hereFlee;
+        // Header "knock".
+        KnockbackLoss::Context knock = r.walkFromAt
+            ? KnockbackLoss::BeforePull(world, tank, plan.pull.expected, r.remainingSec)
+            : KnockbackLoss::InFight(world, tank, r.remainingSec);
+        if (knock.On())
+            c.hereKnock = KnockbackLoss::At(knock, r.at, KnockbackLoss::AngleFrom(knock.knocks.from, r.at)).points;
+        c.hereLoss = c.herePatrols + c.hereHolds + c.hereFlee + c.hereKnock;
         float const margin = Value::LostAction(world, tank, MARGIN_SEC);
         if (!world.field)
             return c;
@@ -449,6 +457,11 @@ namespace FightSpot
             x.pos = s.pos;
             x.loss = SpotCost::PatrolJoins(world, tank, s.pos, r.remainingSec, r.patrolWithinSec) +
                      SpotCost::BreaksHold(held, s.pos, clearYd) + (flee.on ? flee.Loss(world, s.pos) : 0.0f);
+            if (knock.On())
+            {
+                x.knock = KnockbackLoss::At(knock, s.pos, KnockbackLoss::AngleFrom(r.at, s.pos)).points;
+                x.loss += x.knock;
+            }
             float const walkYd = r.walkFromAt ? PackResolver::Distance(r.at, s.pos) * PATH_FACTOR : s.WalkEstimate(PATH_FACTOR);
             x.walk = Value::FightExtension(world, walkYd / WALK_YARDS_PER_SEC);
             if (room.on)
@@ -515,12 +528,13 @@ namespace FightSpot
             c.bestArea = scored.front().area;
             c.bestTeam = scored.front().team;
             c.bestWalk = scored.front().walk;
+            c.bestKnock = scored.front().knock;
         }
-        char buf[300];
-        snprintf(buf, sizeof(buf), "here %.1f (patrols %.1f, holds %.1f, flee %.1f%s); best %s %.1f (area %+.1f, party %+.1f) + walk %.1f",
-            c.hereLoss, c.herePatrols, c.hereHolds, c.hereFlee,
+        char buf[360];
+        snprintf(buf, sizeof(buf), "here %.1f (patrols %.1f, holds %.1f, flee %.1f, knock %.1f%s); best %s %.1f (knock %.1f, area %+.1f, party %+.1f) + walk %.1f",
+            c.hereLoss, c.herePatrols, c.hereHolds, c.hereFlee, c.hereKnock,
             channel.outside ? Trace::Format(", %u outside the channel", channel.outside).c_str() : "",
-            scored.empty() ? "none" : "spot", c.bestLoss, c.bestArea, c.bestTeam, c.bestWalk);
+            scored.empty() ? "none" : "spot", c.bestLoss, c.bestKnock, c.bestArea, c.bestTeam, c.bestWalk);
         c.why = buf;
         if (scope.On())
         {

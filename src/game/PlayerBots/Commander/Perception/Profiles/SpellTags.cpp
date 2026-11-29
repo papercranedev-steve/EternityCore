@@ -161,6 +161,29 @@ namespace SpellTags
         return false;
     }
 
+    bool KnockbackOf(SpellEntry const* spell, Knockback& out)
+    {
+        out = Knockback();
+        if (!spell)
+            return false;
+        for (uint32 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+        {
+            if (spell->Effect[i] != SPELL_EFFECT_KNOCK_BACK)
+                continue;
+            float const xy = float(spell->EffectMiscValue[i]) / 10.0f;
+            float const z = float(spell->CalculateSimpleValue(SpellEffectIndex(i)) / 10);
+            if (xy <= 0.0f && z <= 0.0f)
+                continue;
+            if (xy < out.speedXY)
+                continue;
+            out.speedXY = xy;
+            out.speedZ = std::max(0.0f, z);
+            SpellRadiusEntry const* r = sSpellRadiusStore.LookupEntry(spell->EffectRadiusIndex[i]);
+            out.area = r && r->Radius > 0.0f;
+        }
+        return out.speedXY > 0.0f || out.speedZ > 0.0f;
+    }
+
     bool ChainsToNearby(SpellEntry const* spell)
     {
         for (uint32 i = 0; i < MAX_SPELL_EFFECTS; ++i)

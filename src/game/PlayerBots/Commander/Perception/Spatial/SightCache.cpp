@@ -1,5 +1,6 @@
 #include "Commander/Perception/Spatial/SightCache.h"
 #include "Commander/Perception/Spatial/PositionField.h"
+#include "Commander/Perception/Spatial/KnockbackLanding.h"
 #include "Unit.h"
 #include "Map.h"
 #include "Timer.h"
@@ -125,6 +126,57 @@ namespace Commander
         e.eye = eye;
         e.sees = sees;
         return sees ? Sight::Yes : Sight::No;
+    }
+
+    bool SightCache::Knock(Position3 const& a, Position3 const& b, float height, KnockEdge& out, uint32& budget)
+    {
+        if (!m_map)
+            return false;
+        if (m_map->GetId() != m_knocksMapId)
+        {
+            m_knocks.clear();
+            m_knocksMapId = m_map->GetId();
+        }
+        int32 const fx = PositionField::CellOf(a.x), fy = PositionField::CellOf(a.y);
+        int32 const tx = PositionField::CellOf(b.x), ty = PositionField::CellOf(b.y);
+        uint8 const h = uint8(std::min(255.0f, height / EYE_STEP + 0.5f));
+        uint32 const now = WorldTimer::getMSTime();
+        uint64 const key = PairKey(fx, fy, tx, ty);
+        auto const it = m_knocks.find(key);
+        if (it != m_knocks.end())
+        {
+            KnockEntry const& e = it->second;
+            if (e.height == h && std::fabs(e.fromZ - a.z) <= Z_TOLERANCE && WorldTimer::getMSTimeDiff(e.atMs, now) <= KEEP_MS)
+            {
+                out = e.edge;
+                return true;
+            }
+        }
+        if (budget == 0)
+            return false;
+        --budget;
+        float const half = PositionField::CELL_YD * 0.5f;
+        float const ax = fx * PositionField::CELL_YD + half, ay = fy * PositionField::CELL_YD + half;
+        float bx = tx * PositionField::CELL_YD + half, by = ty * PositionField::CELL_YD + half;
+        float bz = a.z + height;
+        KnockEdge edge;
+        edge.wall = m_map->GetLosHitPosition(ax, ay, a.z + height, bx, by, bz, -KnockbackLanding::WALL_BACKOFF_YD);
+        if (!edge.wall)
+        {
+            float const ground = KnockbackLanding::LandingZ(m_map, tx * PositionField::CELL_YD + half, ty * PositionField::CELL_YD + half,
+                                                            a.z + KnockbackLanding::MAX_GROUND_STEP_YD);
+            edge.hasGround = ground > INVALID_HEIGHT;
+            edge.groundZ = edge.hasGround ? ground : 0.0f;
+        }
+        if (m_knocks.size() >= MAX_ENTRIES)
+            m_knocks.clear();
+        KnockEntry& e = m_knocks[key];
+        e.fromZ = a.z;
+        e.atMs = now;
+        e.height = h;
+        e.edge = edge;
+        out = edge;
+        return true;
     }
 
     bool SightCache::PathFailed(Unit const* walker, Position3 const& to, bool tight) const

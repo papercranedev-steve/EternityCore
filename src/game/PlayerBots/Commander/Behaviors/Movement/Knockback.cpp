@@ -17,16 +17,6 @@ namespace Knockback
 {
     namespace
     {
-        // The height it comes down to at (x, y): the ground, or the water surface above it.
-        float LandingZ(Player const* me, float x, float y, float searchFromZ)
-        {
-            float const ground = me->GetMap()->GetHeight(x, y, searchFromZ);
-            float const water = me->GetTerrain()->GetWaterLevel(x, y, searchFromZ);
-            if (water > INVALID_HEIGHT && water > ground)
-                return water;
-            return ground;
-        }
-
         void Land(TeamBotAI* bot, KnockbackState& state, float x, float y, float z, uint32 airMs)
         {
             Player* me = bot->me;
@@ -156,7 +146,7 @@ namespace Knockback
             }
         }
 
-        float const ground = LandingZ(me, x, y, std::max(z, state.last.z) + MAX_GROUND_STEP_YD);
+        float const ground = KnockbackLanding::LandingZ(me->GetMap(), x, y, std::max(z, state.last.z) + MAX_GROUND_STEP_YD);
         bool const hasGround = ground > INVALID_HEIGHT;
         if (!me->IsAlive() || t >= MAX_AIR_SEC || (t >= MIN_AIR_SEC && hasGround && z <= ground))
         {

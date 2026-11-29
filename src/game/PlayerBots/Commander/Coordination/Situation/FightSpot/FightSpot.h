@@ -31,7 +31,15 @@
  *             pre-fight score (slip + walk, AreaSpot::CasterCells / SlipAt, within range -
  *             SPOT_MARGIN_YD; none: as if it cast standing on the pile) - the same at the
  *             pull's spot. Negative: more room at S.
- * The tank's place costs patrols + holds + flee. In the fight at most MARGIN_SEC of the tank's
+ *   knock     (doc 18, user 2026-11-29: the tank first, trash too) the enemies on the tank
+ *             (before the fight the pull's) that knock it back (Forecast/Knockbacks): where it
+ *             comes down and what that costs over the fight's remaining time
+ *             (Values/KnockbackLoss: the way back, the zones there, a fall, idle packs it lands
+ *             in). The way it flies: at the pile's place from the caster through the tank; at S
+ *             the tank's backwards walk from the place to S (the pile follows in front of it,
+ *             so S is behind the tank). A wall behind S: about 0 (doc 10: no wall rule).
+ *             Counted at the pile's place too (it can make the tank move).
+ * The tank's place costs patrols + holds + flee + knock. In the fight at most MARGIN_SEC of the tank's
  * LostAction and no enemy of the tank outside a channel's circle: nothing to gain, no search
  * (the team term only prices the cells). Else
  * the field cells MIN_YD..MAX_YD around the place (FieldSpots::Collect: standable, no idle
@@ -94,6 +102,7 @@ namespace FightSpot
         float herePatrols = 0.0f;
         float hereHolds = 0.0f;
         float hereFlee = 0.0f;
+        float hereKnock = 0.0f;         // knockbacks (header "knock")
         PatrolFacts const* patrol = nullptr;    // the patrol costing the most here (null = none)
         std::vector<Position3> spots;   // better spots, best first; empty = stay
         float bestLoss = 0.0f;          // the first spot's patrols + holds + area
@@ -101,6 +110,7 @@ namespace FightSpot
         bool channel = false;           // the area term is a channel running (else the caster's room before the fight)
         float bestTeam = 0.0f;          // and the party's places (negative: they stand better there)
         float bestWalk = 0.0f;          // the first spot's walk
+        float bestKnock = 0.0f;         // and its knockbacks (part of bestLoss)
         bool auraSearched = false;      // searched for a lasting aura on the pile (Request::auraSearch)
         std::string why;
     };

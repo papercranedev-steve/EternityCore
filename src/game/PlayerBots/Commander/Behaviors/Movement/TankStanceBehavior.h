@@ -54,7 +54,10 @@
  *    (HazardZones: Crystallize, breaths; the enemy faces its victim). Spots TURN_DIRECTIONS
  *    around it, TURN_GAP_YD off its edge: the cone then points from the enemy through the
  *    spot. Loss of a spot = the cone's hits over HORIZON_SEC on every other member in it
- *    (SpotCost::ZoneHits x HazardZones::HitPoints) + the walk (SpotCost::Walk). The best spot
+ *    (SpotCost::ZoneHits x HazardZones::HitPoints) + where the knockbacks of the enemies on the
+ *    tank throw it from there, away from the enemy (Values/KnockbackLoss over HORIZON_SEC, the
+ *    same at the tank's place; tank fight spot doc 18: turning the cone must not put the open
+ *    room behind the tank) + the walk (SpotCost::Walk). The best spot
  *    that passes SpotOk, no tank zone and no coming patrol, if it saves more than
  *    TURN_MARGIN_SEC of walk: MoveTo (tier Assigned, value the cone loss saved, cost the walk),
  *    KeepWalking while it walks. The others also leave the cone themselves (a player tank

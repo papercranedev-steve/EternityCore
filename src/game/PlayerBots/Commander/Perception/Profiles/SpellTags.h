@@ -79,6 +79,20 @@ namespace Commander
         // (their encounter module's).
         bool WipesTargetThreat(SpellEntry const* spell);
         static constexpr uint32 SCRIPTED_THREAT_WIPES[] = { 10101 };     // Knock Away (Spell::EffectScriptEffect)
+
+        // A knockback (SPELL_EFFECT_KNOCK_BACK: Knock Away, Arcane Blast, Wing Buffet) as
+        // Spell::EffectKnockBack gives it to Unit::KnockBackFrom (away from the caster):
+        // horizontal speed EffectMiscValue / 10, up the effect's value / 10 (integer division
+        // there too). `area`: the effect has a radius (every enemy around the caster, the
+        // melee always among them). Tank knockback, doc .kiro/docs/2026-11-14-tank-fight-spot.md 18.
+        struct Knockback
+        {
+            float speedXY = 0.0f;
+            float speedZ = 0.0f;
+            bool area = false;
+        };
+        // False: none (or one that does not move: both speeds 0).
+        bool KnockbackOf(SpellEntry const* spell, Knockback& out);
         // How far a chained hit jumps from its target (guess: melee cleaves reach about this
         // far, ranged chains further but rarely matter next to a sleeping enemy).
         static constexpr float CHAIN_JUMP_YD = 8.0f;

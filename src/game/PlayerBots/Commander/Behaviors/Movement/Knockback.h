@@ -28,6 +28,7 @@
 
 #include "Common.h"
 #include "Commander/Perception/WorldModel.h"
+#include "Commander/Perception/Spatial/KnockbackLanding.h"
 
 class TeamBotAI;
 class Player;
@@ -54,12 +55,13 @@ namespace Commander
     namespace Knockback
     {
         constexpr char const* SOURCE = "Knockback";
-        constexpr float GRAVITY = 19.29110527f;
-        constexpr float MIN_AIR_SEC = 0.1f;
-        constexpr float MAX_AIR_SEC = 6.0f;
-        constexpr float MAX_GROUND_STEP_YD = 3.0f;
-        constexpr float WALL_BACKOFF_YD = 0.5f;
-        constexpr float FALL_DAMAGE_MIN_YD = 14.57f;   // Player::HandleFall
+        // Shared with the eyes' landing estimate (Perception/Spatial/KnockbackLanding.h).
+        constexpr float GRAVITY = KnockbackLanding::GRAVITY;
+        constexpr float MIN_AIR_SEC = KnockbackLanding::MIN_AIR_SEC;
+        constexpr float MAX_AIR_SEC = KnockbackLanding::MAX_AIR_SEC;
+        constexpr float MAX_GROUND_STEP_YD = KnockbackLanding::MAX_GROUND_STEP_YD;
+        constexpr float WALL_BACKOFF_YD = KnockbackLanding::WALL_BACKOFF_YD;
+        constexpr float FALL_DAMAGE_MIN_YD = KnockbackLanding::FALL_DAMAGE_MIN_YD;
 
         // From TeamBotAI::MoveKnockedBack (Unit::KnockBack, the cast already interrupted).
         // speedZ: up, positive (the spell's value / 10).

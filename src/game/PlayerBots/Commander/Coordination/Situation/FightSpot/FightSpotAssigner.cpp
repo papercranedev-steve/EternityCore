@@ -57,6 +57,8 @@ namespace Commander
                 add("a control that breaks on damage is next to the pile");
             if (c.hereFlee > 0.0f)
                 add("a runner would bring more from here");
+            if (c.hereKnock > c.bestKnock && c.hereKnock > 0.0f)
+                add("knockbacks throw the tank farther from here");
             if (c.bestArea < 0.0f)
                 add(c.channel ? "more of the enemies in the area spell there" : "the area caster has more room there");
             if (c.bestTeam < 0.0f)

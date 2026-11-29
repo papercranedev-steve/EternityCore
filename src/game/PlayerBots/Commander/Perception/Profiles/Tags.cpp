@@ -136,6 +136,9 @@ namespace Tags
             {
                 if (SpellTags::WipesTargetThreat(spell) || (ref.sheetFlags & BOSS_ABILITY_THREAT_WIPE))
                     roles |= TAG_THREAT_WIPE;
+                SpellTags::Knockback knock;
+                if (SpellTags::KnockbackOf(spell, knock))
+                    roles |= TAG_KNOCKBACK;
                 for (uint32 i = 0; i < MAX_SPELL_EFFECTS; ++i)
                 {
                     if (spell->Effect[i] == SPELL_EFFECT_INSTAKILL && spell->EffectImplicitTargetA[i] == TARGET_UNIT_CASTER)
@@ -174,7 +177,8 @@ namespace Tags
             { TAG_SELF_DESTRUCT, "self-destructs" }, { TAG_ALARM, "alarm" }, { TAG_HEALER, "healer" },
             { TAG_SUMMONER, "summoner" }, { TAG_MANA_DRAIN, "mana drain" }, { TAG_TOTEM, "totem" },
             { TAG_FLEES, "flees" }, { TAG_TAUNT_IMMUNE, "taunt immune" }, { TAG_CHARMER, "mind control" },
-            { TAG_RESURRECTS, "resurrects" }, { TAG_THREAT_WIPE, "wipes its target's threat" } };
+            { TAG_RESURRECTS, "resurrects" }, { TAG_THREAT_WIPE, "wipes its target's threat" },
+            { TAG_KNOCKBACK, "knocks back" } };
         std::string out;
         for (auto const& n : names)
             if (roles & n.bit)

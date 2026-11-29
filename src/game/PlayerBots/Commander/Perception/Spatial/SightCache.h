@@ -27,6 +27,9 @@
  * did not see its centre; the cast check refused it for 21 s and the mage cast nothing).
  * Point keeps its answers per pair of cells like Cells (its own table: another target height).
  *
+ * Knock(a, b, height, budget): a knockback flight across an edge the field does not link, a wall
+ * or the ground beyond (KnockbackLanding.h), kept per pair of cells.
+ *
  * PathFailed / MarkPathFailed: a short memo of failed path checks (below), kept here since the
  * same modules use it on the same cells. StandFailed / MarkStandFailed: the same for a cell the
  * bot stood on and did not see the target from.
@@ -92,7 +95,33 @@ namespace Commander
         // From where `viewer` stands now.
         void MarkStandFailed(Unit const* viewer, Position3 const& target);
 
+        // A knockback flight across the edge from the cell of `a` to the neighbour cell of `b`
+        // that the field does not link (KnockbackLanding::Estimate, tank knockback doc
+        // 2026-11-14-tank-fight-spot.md 18): a level line `height` above a.z between the two
+        // centres hits a wall (Map::GetLosHitPosition: vmaps and dynamic objects, the flight's
+        // own check in Behaviors/Movement/Knockback), else the ground under b
+        // (KnockbackLanding::LandingZ, searched from a.z + its MAX_GROUND_STEP_YD; none: a
+        // drop into nothing). Kept per pair of cells like Cells (KEEP_MS, Z_TOLERANCE on a.z).
+        // False: not known (no map yet, or `budget` spent).
+        struct KnockEdge
+        {
+            bool wall = false;
+            bool hasGround = false;
+            float groundZ = 0.0f;
+        };
+        bool Knock(Position3 const& a, Position3 const& b, float height, KnockEdge& out, uint32& budget);
+
     private:
+        struct KnockEntry
+        {
+            float fromZ = 0.0f;
+            uint32 atMs = 0;
+            uint8 height = 0;
+            KnockEdge edge;
+        };
+        std::unordered_map<uint64, KnockEntry> m_knocks;
+        uint32 m_knocksMapId = 0;
+
         struct StandFail
         {
             uint64 viewer = 0;      // ObjectGuid raw

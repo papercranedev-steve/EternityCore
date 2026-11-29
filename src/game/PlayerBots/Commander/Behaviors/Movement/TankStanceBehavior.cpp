@@ -6,6 +6,7 @@
 #include "Commander/Perception/Spatial/HazardZones.h"
 #include "Commander/Perception/Spatial/PatrolZone.h"
 #include "Commander/Perception/Spatial/SafeRoute.h"
+#include "Commander/Perception/Values/KnockbackLoss.h"
 #include "Commander/Perception/Values/SpotCost.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "TeamBotAI.h"
@@ -154,9 +155,16 @@ namespace Commander
             Position3 const here = Here(me);
             Position3 const at = cones.front()->center;
             float const now = std::atan2(here.y - at.y, here.x - at.x);
-            float const nowLoss = ConeLoss(world, cones, self.guid, now);
-            if (nowLoss <= 0.0f)
+            float const coneNow = ConeLoss(world, cones, self.guid, now);
+            if (coneNow <= 0.0f)
                 return false;
+            // (header "turn": where its knockbacks throw the tank from each spot, away from it)
+            KnockbackLoss::Context knock = KnockbackLoss::InFight(world, self, TS::HORIZON_SEC);
+            auto const knockAt = [&](Position3 const& s, float facing)
+            {
+                return knock.On() ? KnockbackLoss::At(knock, s, facing).points : 0.0f;
+            };
+            float const nowLoss = coneNow + knockAt(here, now);
 
             struct Candidate
             {
@@ -175,7 +183,7 @@ namespace Commander
                 c.spot.y = at.y + reach * std::sin(facing);
                 c.spot.z = here.z;
                 c.walk = SpotCost::Walk(world, self, SafeRoute::Distance2d(here, c.spot) * TS::PATH_FACTOR / speed);
-                c.loss = ConeLoss(world, cones, self.guid, facing) + c.walk;
+                c.loss = ConeLoss(world, cones, self.guid, facing) + knockAt(c.spot, facing) + c.walk;
                 candidates.push_back(c);
             }
             std::sort(candidates.begin(), candidates.end(),

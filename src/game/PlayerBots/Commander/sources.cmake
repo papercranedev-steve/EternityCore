@@ -78,6 +78,10 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Perception/Forecast/ThreatRunway.cpp
   ${COMMANDER_DIR}/Perception/Forecast/ThreatWipe.h
   ${COMMANDER_DIR}/Perception/Forecast/ThreatWipe.cpp
+  ${COMMANDER_DIR}/Perception/Forecast/Knockbacks.h
+  ${COMMANDER_DIR}/Perception/Forecast/Knockbacks.cpp
+  ${COMMANDER_DIR}/Perception/Values/KnockbackLoss.h
+  ${COMMANDER_DIR}/Perception/Values/KnockbackLoss.cpp
   ${COMMANDER_DIR}/Perception/Values/ThreatRisk.h
   ${COMMANDER_DIR}/Perception/Values/ThreatRisk.cpp
   ${COMMANDER_DIR}/Perception/Values/AggroTurnCost.h
@@ -486,6 +490,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Perception/Spatial/TravelTime.cpp
   ${COMMANDER_DIR}/Perception/Spatial/WallClearance.h
   ${COMMANDER_DIR}/Perception/Spatial/WallClearance.cpp
+  ${COMMANDER_DIR}/Perception/Spatial/KnockbackLanding.h
+  ${COMMANDER_DIR}/Perception/Spatial/KnockbackLanding.cpp
   ${COMMANDER_DIR}/Perception/Spatial/NavPather.h
   ${COMMANDER_DIR}/Perception/Spatial/NavPather.cpp
   ${COMMANDER_DIR}/Perception/Spatial/RoadNetwork.h
