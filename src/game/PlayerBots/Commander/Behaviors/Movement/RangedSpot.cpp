@@ -99,11 +99,11 @@ namespace RangedSpot
         if (!world.field || !world.field->sight)
             return false;
         SightCache& sight = *world.field->sight;
-        // (the victim's own control range does not block: header)
+        // (the victim's own control range covering the whole band does not block: header)
         std::vector<HazardZone> zones = HazardZones::Get(world);
         if (!q.atGuid.IsEmpty())
             zones.erase(std::remove_if(zones.begin(), zones.end(), [&q](HazardZone const& z)
-                { return z.kind == HazardKind::Range && z.enemy == q.atGuid; }), zones.end());
+                { return z.kind == HazardKind::Range && z.enemy == q.atGuid && z.radius >= q.maxYd; }), zones.end());
         float const speed = std::max(1.0f, me->GetSpeed(MOVE_RUN));
         Position3 here;
         here.x = me->GetPositionX();

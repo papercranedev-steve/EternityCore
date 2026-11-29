@@ -5,10 +5,13 @@
  *
  * Find (one search, the order of RangedStanceBehavior.h "Where"):
  *  - cells: FieldSpots::Collect in the band Query::minYd..maxYd (2D from `at`), outside areas
- *    dangerous to ranged (HazardZones), except the victim's own control range (Query::atGuid,
- *    HazardKind::Range: a random-target control as far as its spell range, Arugal's Curse 30 yd;
- *    outside it the bot cannot attack it either; arugal-20261129-203214 / -232700: no cell
- *    left, the mage stood out of sight the whole fight); the field drops cells off the ground or cut off from the
+ *    dangerous to ranged (HazardZones), except the victim's own control range when it reaches
+ *    past the band (Query::atGuid, HazardKind::Range: a random-target control as far as its
+ *    spell range, Arugal's Curse 30 yd; no cell in reach is out of it, so it is borne; a shorter
+ *    one is still kept out of; arugal-20261129-203214 / -232700: no cell left, the mage stood
+ *    out of sight the whole fight). Interrupts aimed at a random caster (Tortheldrin's
+ *    Counterspell) are no zone: Query::lockout prices them per cell (StandLoss::LockoutLoss);
+ *    the field drops cells off the ground or cut off from the
  *    party, under an idle creature, on a patrol's way before `staySec`, and cells the bot cannot
  *    walk to. In the fight a circle covering `at` counts only closer than it (FieldSpots.h).
  *    Query::keep: the caller's own rule per cell (the kite module: far enough from the chaser
@@ -76,8 +79,8 @@ namespace Commander
         struct Query
         {
             Position3 at;               // what the bot must see: its victim, the planned fight spot, a chaser
-            // The victim at `at`, if any: its own control range (HazardKind::Range) does not
-            // block cells (header).
+            // The victim at `at`, if any: its own control range (HazardKind::Range) reaching
+            // past maxYd does not block cells (header).
             ObjectGuid atGuid;
             float minYd = 0.0f;         // band of cells, 2D from `at`
             float maxYd = 0.0f;
