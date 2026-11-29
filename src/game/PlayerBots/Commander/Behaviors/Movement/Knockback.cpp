@@ -126,6 +126,9 @@ namespace Knockback
         state.blockedX = state.start.x;
         state.blockedY = state.start.y;
         state.startMs = now;
+        state.arcSec = 0.0f;
+        state.arcZ = state.start.z;
+        state.arcVz = speedZ;
 
         // Nothing starts a walk in the air.
         bot->Directives().HoldMovement(now, uint32(MAX_AIR_SEC * 1000.0f) + 300, SOURCE);
@@ -175,8 +178,10 @@ namespace Knockback
         uint32 const airMs = uint32(t * 1000.0f);
         float x = state.blocked ? state.blockedX : state.start.x + state.vcos * state.speedXY * t;
         float y = state.blocked ? state.blockedY : state.start.y + state.vsin * state.speedXY * t;
-        float const z = state.start.z + state.speedZ * t - 0.5f * GRAVITY * t * t;
-        float const halfHeight = me->GetCollisionHeight() * 0.5f;
+        float const arc = std::max(0.0f, t - state.arcSec);
+        float z = state.arcZ + state.arcVz * arc - 0.5f * GRAVITY * arc * arc;
+        float const height = me->GetCollisionHeight();
+        float const halfHeight = height * 0.5f;
         float const radius = BodyRadius(me);
         Map const* map = me->GetMap();
 
@@ -220,7 +225,27 @@ namespace Knockback
             }
         }
 
-        float const ground = KnockbackLanding::LandingZ(map, x, y, std::max(z, state.last.z) + MAX_GROUND_STEP_YD);
+        // Rising: the head meets a ceiling or an overhang between the last frame and this one.
+        // The rise ends there and it falls from that height (header).
+        bool rising = state.arcVz - GRAVITY * arc > 0.0f;
+        if (rising && z > state.last.z)
+        {
+            float hx = x, hy = y, hz = z + height;
+            if (map->GetLosHitPosition(state.last.x, state.last.y, state.last.z + height, hx, hy, hz, 0.0f))
+            {
+                z = std::max(state.last.z, hz - height - CEILING_GAP_YD);
+                state.arcSec = t;
+                state.arcZ = z;
+                state.arcVz = 0.0f;
+                rising = false;
+            }
+        }
+
+        // Coming down only: the ground under it, at most a small step above the last feet
+        // (header; a ledge top it rose beside is not climbed onto).
+        float ground = INVALID_HEIGHT;
+        if (!rising || !me->IsAlive())
+            ground = KnockbackLanding::LandingZ(map, x, y, std::max(z, state.last.z) + FALL_STEP_UP_YD);
         bool const hasGround = ground > INVALID_HEIGHT;
         if (!me->IsAlive() || t >= MAX_AIR_SEC || (t >= MIN_AIR_SEC && hasGround && z <= ground))
         {

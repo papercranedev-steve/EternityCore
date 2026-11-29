@@ -375,12 +375,14 @@ bool TeamBotAI::UpdateFrameHands(uint32 diff)
 
     // Warrior stance swap (DoCastWithStance): cast the spell as soon as the stance is up, every
     // frame, so the bot stays in the other stance for one spell update instead of a bot interval.
+    // (not in a knockback's flight: the cast's stop and turn would send the bot's position to
+    // the clients mid-air, they drew it jumping back and forth; it is cast once landed)
     if (m_stanceSwap.spell && m_initialized && me->IsInWorld() && !me->IsBeingTeleported() &&
-        ContinueStanceSwap())
+        !IsKnockedBack() && ContinueStanceSwap())
         return true;
     // Druid form exit (DoCastWithStance): the form back in the frame the global cooldown ends.
     if (m_formReturn.formSpell && m_initialized && me->IsInWorld() && !me->IsBeingTeleported() &&
-        ContinueFormReturn())
+        !IsKnockedBack() && ContinueFormReturn())
         return true;
     // Priest form exit: the fight is over (also the party's, while its heals are still ordered).
     if (m_leftFormThisFight && !me->IsInCombat() && !IsHealingControlled())

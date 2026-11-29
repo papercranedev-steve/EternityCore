@@ -19,8 +19,14 @@
  *   into walls hit at a slant or brushed at a corner, user 2026-11-29), so three lines are
  *   checked, the centre one reaching a radius ahead and one at each side; where it stops, and
  *   where it lands, it is pushed off walls closer than the radius (PushOffWalls). It falls on
- *   from there. Down when the ground (or the water surface) is reached after MIN_AIR_SEC, or
- *   after MAX_AIR_SEC.
+ *   from there. Rising, the head is checked too (a line from the last head to the new one): a
+ *   ceiling or an overhang stops the rise there and it falls from that height, as a client
+ *   bumps its head. Down when, coming down (never while rising) after MIN_AIR_SEC, the ground
+ *   (or the water surface) is reached that is at most FALL_STEP_UP_YD above the last frame's
+ *   feet, or after MAX_AIR_SEC. Before 2026-11-29 (wyrmthalak-20261129-231325) the ground was
+ *   looked for MAX_GROUND_STEP_YD above the feet also while rising, and no head check: a rogue
+ *   knocked up beside a pillar rose into its top and was put on it, 6.5 yd up, where the clients
+ *   (which had it bump and fall) and the server disagreed.
  *   Land: MSG_MOVE_FALL_LAND, fall damage from the highest point as Player::HandleFall gives a
  *   client's fall, the hold released; the bot update picks its walk again.
  * While flying the bot update does nothing (IsFlying, as Landing::IsFalling).
@@ -56,6 +62,11 @@ namespace Commander
         float blockedX = 0.0f;      // where it stopped at the wall (the body clear of it)
         float blockedY = 0.0f;
         uint32 startMs = 0;
+        // The vertical part from `arcSec` after the start: z = arcZ + arcVz s - g s^2 / 2
+        // (s = seconds since arcSec). The start, or where the head hit a ceiling (arcVz 0).
+        float arcSec = 0.0f;
+        float arcZ = 0.0f;
+        float arcVz = 0.0f;
     };
 
     namespace Knockback
@@ -76,6 +87,12 @@ namespace Commander
         constexpr uint32 PUSH_DIRS = 8;
         constexpr uint32 PUSH_ROUNDS = 2;
         constexpr float FALL_DAMAGE_MIN_YD = KnockbackLanding::FALL_DAMAGE_MIN_YD;
+        // Coming down, the ground it lands on may be at most this far above the feet of the
+        // last frame (a slope met falling); MAX_GROUND_STEP_YD put it on a ledge top 3 yd
+        // above its feet, inside the wall below it.
+        constexpr float FALL_STEP_UP_YD = 1.0f;
+        // Kept between the head and a ceiling it hits.
+        constexpr float CEILING_GAP_YD = 0.1f;
 
         // From TeamBotAI::MoveKnockedBack (Unit::KnockBack, the cast already interrupted).
         // speedZ: up, positive (the spell's value / 10).
