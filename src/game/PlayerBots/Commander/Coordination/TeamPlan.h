@@ -756,6 +756,8 @@ namespace Commander
         float cost = 0.0f;                  // points lost walking there
         std::string why;                    // FightSpot::Choice::why
         uint32 sinceMs = 0;
+        // The last in-fight search for a lasting aura on the pile (FightSpotAssigner::AURA_SEARCH_MS).
+        uint32 auraSearchMs = 0;
         // Written by the tank's TankStanceBehavior (same exception as PullPlan::rangedShot):
         // index of the spot that passed the live checks, -1 = none yet, -2 = none of them passed.
         mutable int32 chosen = -1;

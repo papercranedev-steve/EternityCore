@@ -17,6 +17,16 @@
  * Best*: the lowest over the position field's cells (FieldSpots::Collect, `patrolBeforeSec`)
  * within HEALER_MAX_YD of A / RANGED_MAX_YD of the pile, out of the role's hazard areas; -1 =
  * none. No line of sight or path check (the stance modules do those on their choice).
+ *
+ * Lasting aura (user 2026-11-29, Baron Rivendare's Unholy Aura: 30 yd around him every 2 s,
+ * boss doc 2.4): the fixed ranges above are within any such aura, so the healers and ranged
+ * never got out of it. While a Pulse zone around an enemy (it moves with the enemy) dangerous
+ * to the role is at least as wide as the role's cell limit (LastingAura), the member stands as
+ * far as its real range allows: HealRange = PartyMemberFacts::healRangeYd (centre to the one
+ * healed; the server allows its combat distance + leeway, ~4 yd more), HealerMaxYd that -
+ * WIDE_CELL_SLACK_YD; CastRange = attackRangeYd (to the victim's edge), RangedMaxYd that -
+ * WIDE_CELL_SLACK_YD. Never below the fixed ones. Other fights are unchanged.
+ * A 30 yd caster still gets no cell out of a 30 yd aura (cells up to ~31 yd from its centre).
  * Pure (facts).
  */
 
@@ -24,6 +34,7 @@
 #define MANGOS_COMMANDER_STAND_LOSS_H
 
 #include "Commander/Perception/WorldModel.h"
+#include "Commander/Perception/Spatial/HazardZones.h"
 #include <utility>
 #include <vector>
 
@@ -39,6 +50,18 @@ namespace StandLoss
     float const HORIZON_SEC = 8.0f;
     float const RANGED_MAX_YD = 26.0f;
     float const RANGED_PATH_FACTOR = 1.2f;
+    // Ranged: the victim's edge within this (spells and wands reach 30).
+    float const RANGED_CAST_RANGE = 29.0f;
+    float const WIDE_CELL_SLACK_YD = 2.0f;
+
+    // `z` is a lasting aura (header) dangerous to `roleBit` (HAZARD_HEALER / HAZARD_RANGED);
+    // one of `zones` is.
+    bool IsLastingAura(HazardZone const& z, uint8 roleBit);
+    bool LastingAura(std::vector<HazardZone> const& zones, uint8 roleBit);
+    float HealRange(WorldModel const& world, PartyMemberFacts const& healer);
+    float HealerMaxYd(WorldModel const& world, PartyMemberFacts const& healer);
+    float CastRange(WorldModel const& world, PartyMemberFacts const& ranged);
+    float RangedMaxYd(WorldModel const& world, PartyMemberFacts const& ranged);
 
     struct HealerWeights
     {
@@ -55,11 +78,14 @@ namespace StandLoss
     float HealerStay(WorldModel const& world, PartyMemberFacts const& healer, HealerWeights const& w,
                      std::vector<EnemyFacts const*> const& enemies, Position3 const& p);
 
+    // `zones`: the hazard zones the cells must be out of (the fight spot moves the ones that
+    // follow the pile, FightSpot.cpp).
     float BestHealerSpot(WorldModel const& world, PartyMemberFacts const& healer, ObjectGuid anchor,
                          Position3 const& anchorAt, std::vector<EnemyFacts const*> const& enemies,
-                         float patrolBeforeSec);
+                         float patrolBeforeSec, std::vector<HazardZone> const& zones);
     float BestRangedSpot(WorldModel const& world, PartyMemberFacts const& ranged, Position3 const& pileAt,
-                         std::vector<EnemyFacts const*> const& enemies, float patrolBeforeSec);
+                         std::vector<EnemyFacts const*> const& enemies, float patrolBeforeSec,
+                         std::vector<HazardZone> const& zones);
 }
 }
 

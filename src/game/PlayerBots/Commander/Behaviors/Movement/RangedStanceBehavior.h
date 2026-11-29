@@ -104,7 +104,9 @@ namespace Commander
     {
     public:
         // Trigger: the victim farther than this from its edge (spells and wands reach 30).
-        static constexpr float CAST_RANGE = 29.0f;
+        // While a lasting aura is up both this and MAX_RADIUS become the bot's real attack range
+        // (StandLoss::CastRange / RangedMaxYd, 2026-11-29 Rivendare).
+        static constexpr float CAST_RANGE = StandLoss::RANGED_CAST_RANGE;
         // Farthest candidate cell from the victim's edge (28 before the fight).
         static constexpr float MAX_RADIUS = StandLoss::RANGED_MAX_YD;    // (the fight spot's too)
         static constexpr float PREPARE_MAX_RADIUS = 28.0f;

@@ -267,14 +267,24 @@ namespace FightSpot
             float patrolSec = 0.0f;
             std::vector<Member> members;
             std::vector<EnemyFacts> moved;          // world.enemies with the tank's around S
+            // The hazard zones; those around an enemy that comes along with the pile (not on the
+            // ground) moved with it to S (2026-11-29: Rivendare's Unholy Aura goes where he goes).
+            std::vector<HazardZone> zones;
+            std::vector<HazardZone> zonesAt;        // as at the pile's place
+            std::vector<bool> follows;
 
             float Best(WorldModel const& world, Member const& m, Position3 const& s) const
             {
                 std::vector<EnemyFacts const*> enemies;
                 for (size_t i : m.turnable)
                     enemies.push_back(&moved[i]);
-                return m.healer ? StandLoss::BestHealerSpot(world, *m.facts, tank->guid, s, enemies, patrolSec)
-                                : StandLoss::BestRangedSpot(world, *m.facts, s, enemies, patrolSec);
+                return m.healer ? StandLoss::BestHealerSpot(world, *m.facts, tank->guid, s, enemies, patrolSec, zones)
+                                : StandLoss::BestRangedSpot(world, *m.facts, s, enemies, patrolSec, zones);
+            }
+
+            bool Comes(EnemyFacts const& e) const
+            {
+                return movePile && e.victim == tank->guid && e.acting && !e.crowdControlled;
             }
 
             // No cell to stand on around S: it does nothing over the horizon.
@@ -290,11 +300,20 @@ namespace FightSpot
                     EnemyFacts const& e = world.enemies[i];
                     Position3& p = moved[i].pos;
                     p = e.pos;
-                    if (!movePile || e.victim != tank->guid || !e.acting || e.crowdControlled)
+                    if (!Comes(e))
                         continue;
                     p.x = s.x + (e.pos.x - at.x);
                     p.y = s.y + (e.pos.y - at.y);
                     p.z = s.z + (e.pos.z - at.z);
+                }
+                for (size_t i = 0; i < zonesAt.size(); ++i)
+                {
+                    zones[i].center = zonesAt[i].center;
+                    if (!follows[i])
+                        continue;
+                    zones[i].center.x += s.x - at.x;
+                    zones[i].center.y += s.y - at.y;
+                    zones[i].center.z += s.z - at.z;
                 }
             }
 
@@ -321,6 +340,13 @@ namespace FightSpot
             t.movePile = !r.walkFromAt;
             t.patrolSec = RouteGuard::StaySec(world, plan);
             t.moved = world.enemies;
+            t.zonesAt = HazardZones::Get(world);
+            t.zones = t.zonesAt;
+            for (HazardZone const& z : t.zonesAt)
+            {
+                EnemyFacts const* e = z.onGround ? nullptr : world.FindEnemy(z.enemy);
+                t.follows.push_back(e && t.Comes(*e));
+            }
             for (PartyMemberFacts const& m : world.party)
             {
                 if (!m.isBot || m.isPet || !m.CanAct() || m.guid == tank.guid ||
@@ -346,6 +372,20 @@ namespace FightSpot
             }
             t.on = true;
             return t;
+        }
+
+        // Header "team": a lasting aura (StandLoss::IsLastingAura) of an enemy the tank holds.
+        bool AuraOnPile(WorldModel const& world, PartyMemberFacts const& tank)
+        {
+            for (HazardZone const& z : HazardZones::Get(world))
+            {
+                if (!StandLoss::IsLastingAura(z, HAZARD_HEALER) && !StandLoss::IsLastingAura(z, HAZARD_RANGED))
+                    continue;
+                EnemyFacts const* e = world.FindEnemy(z.enemy);
+                if (e && e->victim == tank.guid && e->acting && !e->crowdControlled)
+                    return true;
+            }
+            return false;
         }
 
         struct Scored
@@ -389,7 +429,11 @@ namespace FightSpot
         Room const room = r.walkFromAt ? MakeRoom(world, plan, r) : Room();
         Channel const channel = r.walkFromAt ? Channel() : MakeChannel(world, plan, tank);
         c.channel = channel.on;
-        if (c.hereLoss <= margin && !r.walkFromAt && channel.outside == 0)
+        // A lasting aura on the pile (header "team"): where the pile stands decides whether the
+        // healers and ranged find cells out of it, so the cells are searched for the team term.
+        bool const aura = !r.walkFromAt && r.auraSearch && AuraOnPile(world, tank);
+        c.auraSearched = aura;
+        if (c.hereLoss <= margin && !r.walkFromAt && channel.outside == 0 && !aura)
             return c;
         float const hereRoom = room.on ? room.Loss(r.at) : 0.0f;
 
@@ -419,7 +463,17 @@ namespace FightSpot
         Team team = scored.empty() ? Team() : MakeTeam(world, plan, tank, r);
         if ((channel.on || team.on) && !scored.empty())
         {
-            if (scored.size() > MAX_VALUED)
+            if (aura && scored.size() > MAX_VALUED_AURA)
+            {
+                // Spread over the area (every n-th by walk): the nearest cells all lie a few
+                // yards from the tank, the aura needs the pile moved across the room.
+                std::vector<Scored> kept;
+                size_t const step = scored.size() / MAX_VALUED_AURA;
+                for (size_t i = 0; i < scored.size() && kept.size() < MAX_VALUED_AURA; i += step)
+                    kept.push_back(scored[i]);
+                scored.swap(kept);
+            }
+            else if (scored.size() > MAX_VALUED)
             {
                 std::vector<Scored> kept(scored.begin(), scored.begin() + MAX_VALUED);
                 if (channel.on)
@@ -448,7 +502,7 @@ namespace FightSpot
         }
         // Searched for the channel alone: only a cell with more of them in it moves the tank (the
         // team term prices the cells, it does not start a move, as without a channel).
-        bool const channelOnly = !r.walkFromAt && c.hereLoss <= margin;
+        bool const channelOnly = !r.walkFromAt && c.hereLoss <= margin && !aura;
         scored.erase(std::remove_if(scored.begin(), scored.end(),
             [&](Scored const& x) { return x.Total() >= c.hereLoss - margin || (channelOnly && x.area >= 0.0f); }),
             scored.end());

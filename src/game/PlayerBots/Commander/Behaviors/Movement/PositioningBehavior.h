@@ -21,7 +21,9 @@
  * stays usable (the ring before compared heights with the bot's own). A cell is kept when:
  *  - it is outside every zone dangerous to this role (second pass: Range zones may stay);
  *  - healer: the holder (tank bot, or whoever most enemies are hitting) is within HEAL_RANGE;
- *    ranged: the current victim is within RANGED_RANGE.
+ *    ranged: the current victim is within RANGED_RANGE. While a lasting aura is up (StandLoss.h,
+ *    2026-11-29: Rivendare's Unholy Aura covered every cell within them, so nobody got out)
+ *    the bot's real heal range (StandLoss::HealRange), RANGED_RANGE + its attack range beyond 29.
  * Shortest grid walk first (melee: cells that keep melee reach first). Live checks on at most
  * MAX_GEOMETRY_CHECKS cells per tick: no idle creature attacks this bot there (its own scan),
  * the holder / victim in line of sight, SafeRoute::PathIsSafe (detour MAX_PATH_DETOUR, out of

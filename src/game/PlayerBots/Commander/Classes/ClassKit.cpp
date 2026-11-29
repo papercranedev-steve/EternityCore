@@ -3,6 +3,12 @@
 
 namespace Commander
 {
+    float ClassKit::MaxAttackRange() const
+    {
+        SpellEntry const* filler = Filler();
+        return filler ? CombatBotBaseAI::SpellMaxRange(m_bot.me, filler) : 0.0f;
+    }
+
 namespace ClassKits
 {
     // The only switch on the class in the Commander: everything else asks the kit.

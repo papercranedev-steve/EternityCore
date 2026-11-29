@@ -2356,6 +2356,7 @@ namespace WorldModelBuilder
                             f.damageSchoolMask = SPELL_SCHOOL_MASK_NORMAL;
                         f.fillerManaPerSec = FillerManaPerSec(ai);
                         FillFillerPower(ai, f);
+                        f.attackRangeYd = ai->Kit().MaxAttackRange();
                         if (SpellEntry const* filler = ai->Kit().Filler())
                         {
                             if (!filler->IsChanneledSpell() && filler->GetCastTime(member) > 0)
@@ -2374,6 +2375,9 @@ namespace WorldModelBuilder
                     {
                         f.healRates = HealCapacity::Rates(ai);
                         f.healThreat = HealThreat(member, f.healRates);
+                        for (HealRate const& r : f.healRates)
+                            if (r.rangeYd > 0.0f && (f.healRangeYd <= 0.0f || r.rangeYd < f.healRangeYd))
+                                f.healRangeYd = r.rangeYd;
                     }
                     else if (member->IsAlive() && f.cap.heal >= RoleCapabilities::MIN_SIDE_HEAL)
                         f.spareHealRates = HealCapacity::Rates(ai);

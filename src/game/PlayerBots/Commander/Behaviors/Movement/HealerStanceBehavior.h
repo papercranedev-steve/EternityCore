@@ -110,6 +110,8 @@
  *
  * Jitter: the margin above, and cells within MAX_YD (24) while the anchor counts as in reach up
  * to HEAL_RANGE (28). Gaps are measured to the enemy's edge (EnemyFacts::boundingRadius).
+ * A lasting aura up (StandLoss.h, 2026-11-29 Rivendare): HEAL_RANGE and MAX_YD become the
+ * healer's real heal range (StandLoss::HealRange / HealerMaxYd), so cells out of the aura count.
  *
  * Known limits: anchor and enemy positions are from the last refresh; other heal targets only
  * add to the order (a member out of range or sight is not a reason to move yet); one healer

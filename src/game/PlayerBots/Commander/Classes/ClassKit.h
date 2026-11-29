@@ -354,6 +354,10 @@ namespace Commander
         // the dead zone). The ranged stance keeps it out (RangedStanceBehavior), the kite module
         // gets it out from an enemy on it (KiteBehavior). 0 = none.
         virtual float MinAttackRange() const { return 0.0f; }
+        // Yards from its victim's edge its main attack reaches (DBC range with the caster's range
+        // talents, CombatBotBaseAI::SpellMaxRange; without the server's leeway): Filler() by
+        // default, hunter Auto Shot. 0 = unknown. PartyMemberFacts::attackRangeYd.
+        virtual float MaxAttackRange() const;
         // Slows that a melee enemy on the bot gets before the bot runs out of its dead zone
         // (hunter Wing Clip; KiteBehavior). What each does is read from the spell data.
         virtual std::vector<SpellEntry const*> KiteSlows() const { return {}; }

@@ -73,6 +73,15 @@ namespace Commander
                 return range ? range->minRange : 0.0f;
             }
 
+            // Auto Shot's range with the range talents (Hawk Eye), once the hunter has it.
+            float MaxAttackRange() const override
+            {
+                if (!m_bot.me->HasSpell(ClassRotations::SPELL_AUTO_SHOT))
+                    return 0.0f;
+                SpellEntry const* autoShot = sSpellMgr.GetSpellEntry(ClassRotations::SPELL_AUTO_SHOT);
+                return autoShot ? CombatBotBaseAI::SpellMaxRange(m_bot.me, autoShot) : 0.0f;
+            }
+
             // Wing Clip: melee, 50% slower for 10 s (user 2026-11-15: then step back, else the
             // enemy stays in the hunter's face).
             std::vector<SpellEntry const*> KiteSlows() const override

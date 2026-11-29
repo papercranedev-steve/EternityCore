@@ -258,7 +258,11 @@ namespace Commander
         // last refresh), only patrols coming soon count (judged again later).
         bool const placed = plan.pull.PlacesTank() || plan.casterLure.ActiveLureOf(tank->guid);
         float const within = placed ? PULL_PLACING_DEFER_SEC : FLT_MAX;
-        FightSpot::Choice const c = FightSpot::Choose(world, plan, *tank, FightSpot::InFight(world, *tank, within));
+        FightSpot::Request request = FightSpot::InFight(world, *tank, within);
+        request.auraSearch = !placed && WorldTimer::getMSTimeDiff(m.auraSearchMs, world.refreshedAtMs) >= AURA_SEARCH_MS;
+        FightSpot::Choice const c = FightSpot::Choose(world, plan, *tank, request);
+        if (c.auraSearched)
+            m.auraSearchMs = world.refreshedAtMs;
         // (nothing lost here can still gain: a channel with enemies outside its circle)
         if (c.hereLoss <= 0.0f && c.spots.empty())
         {

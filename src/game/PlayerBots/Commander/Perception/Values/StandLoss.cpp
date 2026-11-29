@@ -38,6 +38,44 @@ namespace StandLoss
         return w;
     }
 
+    bool IsLastingAura(HazardZone const& z, uint8 roleBit)
+    {
+        float const limit = roleBit == HAZARD_HEALER ? HEALER_MAX_YD : RANGED_MAX_YD;
+        return z.kind == HazardKind::Pulse && !z.onGround && !z.Cone() && z.DangerousTo(roleBit) && z.radius >= limit;
+    }
+
+    bool LastingAura(std::vector<HazardZone> const& zones, uint8 roleBit)
+    {
+        for (HazardZone const& z : zones)
+            if (IsLastingAura(z, roleBit))
+                return true;
+        return false;
+    }
+
+    float HealRange(WorldModel const& world, PartyMemberFacts const& healer)
+    {
+        if (healer.healRangeYd <= HEAL_RANGE || !LastingAura(HazardZones::Get(world), HAZARD_HEALER))
+            return HEAL_RANGE;
+        return healer.healRangeYd;
+    }
+
+    float HealerMaxYd(WorldModel const& world, PartyMemberFacts const& healer)
+    {
+        return std::max(HEALER_MAX_YD, HealRange(world, healer) - WIDE_CELL_SLACK_YD);
+    }
+
+    float CastRange(WorldModel const& world, PartyMemberFacts const& ranged)
+    {
+        if (ranged.attackRangeYd <= RANGED_CAST_RANGE || !LastingAura(HazardZones::Get(world), HAZARD_RANGED))
+            return RANGED_CAST_RANGE;
+        return ranged.attackRangeYd;
+    }
+
+    float RangedMaxYd(WorldModel const& world, PartyMemberFacts const& ranged)
+    {
+        return std::max(RANGED_MAX_YD, CastRange(world, ranged) - WIDE_CELL_SLACK_YD);
+    }
+
     bool AnyInjured(WorldModel const& world)
     {
         for (PartyMemberFacts const& m : world.party)
@@ -50,13 +88,14 @@ namespace StandLoss
                      std::vector<EnemyFacts const*> const& enemies, Position3 const& p)
     {
         float loss = 0.0f;
+        float const range = HealRange(world, healer);
         for (auto const& s : w.shares)
         {
             // In sight by the field's estimate (2026-11-15, stockade-20261115-010336: the player
             // was beaten in the cell for 16 s, the priest stood in the corridor in range, out of
             // sight, and the term counted it as reached). No field: in sight.
             bool const inSight = !world.field || world.field->SeesEstimate(s.first->pos, p);
-            loss += s.second * SpotCost::TargetReach(world, healer, p, s.first->pos, 0.0f, HEAL_RANGE, inSight,
+            loss += s.second * SpotCost::TargetReach(world, healer, p, s.first->pos, 0.0f, range, inSight,
                                                      w.speed / HEALER_PATH_FACTOR, w.horizon);
         }
         return loss + Exposure::LossAt(world, healer, enemies, p);
@@ -64,16 +103,15 @@ namespace StandLoss
 
     float BestHealerSpot(WorldModel const& world, PartyMemberFacts const& healer, ObjectGuid anchor,
                          Position3 const& anchorAt, std::vector<EnemyFacts const*> const& enemies,
-                         float patrolBeforeSec)
+                         float patrolBeforeSec, std::vector<HazardZone> const& zones)
     {
         if (!world.field)
             return -1.0f;
         HealerWeights const w = HealerWeightsOf(world, healer, anchor, RUN_SPEED, AnyInjured(world));
         FieldSpots::Query q;
         q.center = anchorAt;
-        q.maxYd = HEALER_MAX_YD;
+        q.maxYd = HealerMaxYd(world, healer);
         q.patrolBeforeSec = patrolBeforeSec;
-        std::vector<HazardZone> const& zones = HazardZones::Get(world);
         float best = -1.0f;
         for (FieldSpots::Spot const& c : FieldSpots::Collect(world, healer, q))
         {
@@ -88,15 +126,15 @@ namespace StandLoss
     }
 
     float BestRangedSpot(WorldModel const& world, PartyMemberFacts const& ranged, Position3 const& pileAt,
-                         std::vector<EnemyFacts const*> const& enemies, float patrolBeforeSec)
+                         std::vector<EnemyFacts const*> const& enemies, float patrolBeforeSec,
+                         std::vector<HazardZone> const& zones)
     {
         if (!world.field)
             return -1.0f;
         FieldSpots::Query q;
         q.center = pileAt;
-        q.maxYd = RANGED_MAX_YD;
+        q.maxYd = RangedMaxYd(world, ranged);
         q.patrolBeforeSec = patrolBeforeSec;
-        std::vector<HazardZone> const& zones = HazardZones::Get(world);
         float best = -1.0f;
         for (FieldSpots::Spot const& c : FieldSpots::Collect(world, ranged, q))
         {

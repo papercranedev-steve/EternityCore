@@ -57,6 +57,9 @@ namespace Commander
         static constexpr float PULL_PLACING_DEFER_SEC = 20.0f;
         // The pull's spot moved this far (a new shot spot): the plan is judged again.
         static constexpr float REJUDGE_YD = 4.0f;
+        // In the fight a lasting aura on the pile searches the cells (FightSpot.h "team") at
+        // most this often (it values every healer's and ranged's cells for each place).
+        static constexpr uint32 AURA_SEARCH_MS = 3000;
 
         char const* GetId() const override { return "fightspot"; }
         void Assign(WorldModel const& world, TeamPlan& plan) const override;

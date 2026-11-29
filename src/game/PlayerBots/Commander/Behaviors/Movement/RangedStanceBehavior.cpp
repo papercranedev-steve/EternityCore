@@ -125,6 +125,9 @@ namespace Commander
         // here; in the fight only an idle creature's reach moves it (Urgent), not its victim
         // out of range (the spell's centre is the area phase's choice).
         bool const areaPlaces = plan.area.PlacesCaster(self->guid);
+        // Its real attack range while a lasting aura is up (StandLoss.h), else CAST_RANGE / MAX_RADIUS.
+        float const castRange = StandLoss::CastRange(world, *self);
+        float const maxRadius = StandLoss::RangedMaxYd(world, *self);
         if (areaPlaces && prepare)
             return;
         Position3 const here = PositionOf(me);
@@ -165,11 +168,11 @@ namespace Commander
             // (the spell's line: SightCache::Live)
             float const distance = me->GetCombatDistance(victim);
             inDeadZone = deadZone > 0.0f && distance < deadZone;
-            inReach = distance <= CAST_RANGE && !inDeadZone && SightCache::Live(me, here, at);
+            inReach = distance <= castRange && !inDeadZone && SightCache::Live(me, here, at);
             // In range but the line fails where it stands (not walking, above): the spot search
             // does not take this cell again for this victim (SightCache::StandFailed,
             // stockade-20261125-221620).
-            if (!inReach && distance <= CAST_RANGE && !inDeadZone && world.field && world.field->sight)
+            if (!inReach && distance <= castRange && !inDeadZone && world.field && world.field->sight)
                 world.field->sight->MarkStandFailed(me, at);
         }
 
@@ -231,7 +234,7 @@ namespace Commander
         q.at = at;
         // Cells from the victim's edge: beyond the dead zone (DEAD_ZONE_MARGIN), up to MAX_RADIUS.
         q.minYd = deadZone > 0.0f ? deadZone + DEAD_ZONE_MARGIN + atReach : 0.0f;
-        q.maxYd = (prepare ? PREPARE_MAX_RADIUS : MAX_RADIUS) + atReach;
+        q.maxYd = (prepare ? PREPARE_MAX_RADIUS : maxRadius) + atReach;
         q.prepare = prepare;
         // (how long we stay: before the fight the pull's estimate, RouteGuard.h)
         q.staySec = RouteGuard::StaySec(world, plan);

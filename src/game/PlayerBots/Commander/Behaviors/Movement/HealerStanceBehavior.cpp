@@ -367,18 +367,20 @@ namespace Commander
         // while the tank was low, four Sentries' cleaves on it, and died (rivendare-20261129-011514).
         bool const inMelee = !ctx.prepare && MinGap(ctx, ctx.here) < DANGER_ENEMY_GAP;
         bool anyInjured = false;
+        // Its real heal range while a lasting aura is up (StandLoss.h), else HEAL_RANGE.
+        float const healRange = StandLoss::HealRange(world, *ctx.self);
         for (PartyMemberFacts const& m : world.party)
         {
             if (m.isPet || !m.alive)
                 continue;
             if (m.healthPct < INJURED_PCT)
                 anyInjured = true;
-            if (!unsafe && !inMelee && m.healthPct < URGENT_HEALTH_PCT && Distance2d(ctx.here, m.pos) <= HEAL_RANGE &&
+            if (!unsafe && !inMelee && m.healthPct < URGENT_HEALTH_PCT && Distance2d(ctx.here, m.pos) <= healRange &&
                 (m.guid == ctx.self->guid || Los(me, ctx.here, m.pos)))
                 return;
         }
 
-        bool const anchorInRange = Distance2d(ctx.here, ctx.anchor) <= HEAL_RANGE;
+        bool const anchorInRange = Distance2d(ctx.here, ctx.anchor) <= healRange;
         bool const anchorOk = anchorInRange && Los(me, ctx.here, ctx.anchor);
         // (the field and its sight cache: built while the party fights or a pull runs; without
         // them no cells, only the walk to the anchor below)
@@ -463,7 +465,7 @@ namespace Commander
                 FieldSpots::Query q;
                 q.center = ctx.anchor;
                 q.minYd = 0.0f;
-                q.maxYd = ctx.prepare ? PREPARE_MAX_YD : MAX_YD;
+                q.maxYd = ctx.prepare ? PREPARE_MAX_YD : StandLoss::HealerMaxYd(world, *ctx.self);
                 q.patrolBeforeSec = staySec;
                 q.tight = tight;
                 // In the fight: circles covering the tank's spot as the fight there (FieldSpots.h).

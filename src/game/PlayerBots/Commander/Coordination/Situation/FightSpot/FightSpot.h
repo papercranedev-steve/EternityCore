@@ -52,6 +52,12 @@
  *             terms (Perception/Values/StandLoss.h; the enemies on the tank moved with the pile
  *             in the fight), no cell: LostAction(StandLoss::HORIZON_SEC); minus the same at the
  *             pile's place. Negative: they stand better at S. MAX_VALUED best cells only.
+ *             The hazard zones of enemies that come along (not on the ground) move with the
+ *             pile too. A lasting aura on the pile (StandLoss::IsLastingAura of an enemy the
+ *             tank holds, user 2026-11-29, Rivendare: 30 yd around him, the healers and ranged
+ *             found no cell out of it next to the door): this term alone starts the search in
+ *             the fight, over MAX_VALUED_AURA cells spread over the area (every n-th by walk).
+ *             No room anywhere: the fight stays (Barov's room, tanked in place).
  * Before the fight the cells are always searched (once per pull): the room and team terms
  * can make another cell better although nothing is lost here.
  * Not scored yet (doc 3.3): hazards (HazardZones mark no zone dangerous to tanks).
@@ -79,6 +85,8 @@ namespace FightSpot
     // The running channel is valued (AreaValue, a world copy) for the best this many by the
     // other terms only (doc 9, answer 5).
     size_t const MAX_VALUED = 8;
+    // A lasting aura on the pile (header "team"): this many cells spread over the area are valued.
+    size_t const MAX_VALUED_AURA = 12;
 
     struct Choice
     {
@@ -93,6 +101,7 @@ namespace FightSpot
         bool channel = false;           // the area term is a channel running (else the caster's room before the fight)
         float bestTeam = 0.0f;          // and the party's places (negative: they stand better there)
         float bestWalk = 0.0f;          // the first spot's walk
+        bool auraSearched = false;      // searched for a lasting aura on the pile (Request::auraSearch)
         std::string why;
     };
 
@@ -105,6 +114,10 @@ namespace FightSpot
         // Before the fight: the tank walks from `at` (it opens there, then takes the pile to the
         // spot), straight line x PATH_FACTOR. In the fight: the grid walk from the tank.
         bool walkFromAt = false;
+        // In the fight: a lasting aura on the pile may start the search (header "team"); the
+        // caller spaces these searches (FightSpotAssigner::AURA_SEARCH_MS: they value the
+        // members' cells for MAX_VALUED_AURA places).
+        bool auraSearch = true;
     };
 
     // In the fight: the tank's place, the fight's remaining time.

@@ -759,6 +759,11 @@ namespace Commander
         // rage is worth: the filler seconds it would have paid for (AreaValue).
         float fillerPowerPerSec = 0.0f;
         uint8 fillerPowerType = 0;      // Powers
+        // Bots: yards from the victim's edge its main attack reaches (ClassKit::MaxAttackRange),
+        // and the shortest range of its direct heals (healer bots, HealRate::rangeYd); 0 = unknown.
+        // The stance modules stand that far only out of a lasting aura (StandLoss::HealRange).
+        float attackRangeYd = 0.0f;
+        float healRangeYd = 0.0f;
         // Damage per second this member deals on its own, estimated from its gear and spells
         // (WorldModelBuilder: weapon damage fields x Value::MELEE_ABILITY_FACTOR, a bot's
         // ClassKit::Filler x Value::CASTER_UPTIME, the larger). Value::DealtDps uses it before

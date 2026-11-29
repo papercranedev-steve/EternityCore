@@ -6,6 +6,7 @@
 #include "Commander/Perception/Spatial/FieldSpots.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "Commander/Perception/Values/SpotCost.h"
+#include "Commander/Perception/Values/StandLoss.h"
 #include "Commander/Perception/Tanks.h"
 #include "Commander/Coordination/TeamPlan.h"
 #include "TeamBotAI.h"
@@ -33,6 +34,10 @@ namespace Commander
             Unit* victim = nullptr;     // ranged / melee: current target
             Position3 victimPos;
             float speed = 7.0f;
+            // HEAL_RANGE / RANGED_RANGE, or longer by the bot's real range while a lasting aura
+            // is up (StandLoss.h).
+            float healRange = PB::HEAL_RANGE;
+            float rangedRange = PB::RANGED_RANGE;
             SafeRoute::IdleCreatures const* idle = nullptr;    // creatures not fighting yet, around the bot
             PositionField const* field = nullptr;               // WorldModel::field: where the spots come from
         };
@@ -127,9 +132,9 @@ namespace Commander
             }
             // (Idle creatures: the field's idle layer drops covered cells, GeometryOk checks the
             // chosen one against this bot's own scan.)
-            if (ctx.roleBit == HAZARD_HEALER && ctx.hasHolder && PackResolver::Distance(p, ctx.holder) > PB::HEAL_RANGE)
+            if (ctx.roleBit == HAZARD_HEALER && ctx.hasHolder && PackResolver::Distance(p, ctx.holder) > ctx.healRange)
                 return false;
-            if (ctx.roleBit == HAZARD_RANGED && ctx.victim && PackResolver::Distance(p, ctx.victimPos) > PB::RANGED_RANGE)
+            if (ctx.roleBit == HAZARD_RANGED && ctx.victim && PackResolver::Distance(p, ctx.victimPos) > ctx.rangedRange)
                 return false;
             return true;
         }
@@ -400,6 +405,8 @@ namespace Commander
             ctx.idle = &idle;
 
             ctx.speed = std::max(1.0f, me->GetSpeed(MOVE_RUN));
+            ctx.healRange = std::max(PB::HEAL_RANGE, StandLoss::HealRange(world, *ctx.self));
+            ctx.rangedRange = PB::RANGED_RANGE + (StandLoss::CastRange(world, *ctx.self) - StandLoss::RANGED_CAST_RANGE);
             if (ctx.roleBit == HAZARD_HEALER)
                 ctx.hasHolder = FindHolder(world, me->GetObjectGuid(), ctx.holder);
             else if (Unit* victim = me->GetVictim())
