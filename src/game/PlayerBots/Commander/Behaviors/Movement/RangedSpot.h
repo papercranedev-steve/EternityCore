@@ -12,7 +12,8 @@
  *    when the bot gets there).
  *  - loss per cell: SpotCost::Walk + Exposure::LossAt (Query::turnable) + SightMargin::LossAt
  *    (Query::points) + the walk to the healer under a lasting aura (Query::guard,
- *    StandLoss::GUARD_YD) + the walk to the boss module's place (Query::anchor); cells estimated in sight of `at` first (PositionField::SeesEstimate),
+ *    StandLoss::GUARD_YD) + the walk to the boss module's place (Query::anchor) + the reach of
+ *    enemies' interrupts (Query::lockout, StandLoss::LockoutLoss); cells estimated in sight of `at` first (PositionField::SeesEstimate),
  *    each part by loss, equally good cells shared out (FieldSpots::PreferFree).
  *  - one pass in that order: this bot's own idle scan, paths that failed a moment ago skipped
  *    (SightCache::PathFailed), cells the bot stood on and did not see `at` from
@@ -62,7 +63,8 @@ namespace Commander
             float sight = 0.0f;     // points: SightMargin::LossAt there
             float guard = 0.0f;     // points: the walk to the healer (Query::guard, StandLoss::GUARD_YD)
             float anchor = 0.0f;    // points: the walk to the anchor (Query::anchor)
-            float loss = 0.0f;      // points: SpotCost::Walk + exposure + sight + guard + anchor, lower first
+            float lockout = 0.0f;   // points: StandLoss::LockoutLoss there (Query::lockout)
+            float loss = 0.0f;      // points: SpotCost::Walk + exposure + sight + guard + anchor + lockout, lower first
             bool viewed = false;    // PositionField::SeesEstimate from `at`
             bool taken = false;     // FieldSpots::Spot::taken
             bool reached = true;    // FieldSpots::Spot::reached
@@ -82,6 +84,8 @@ namespace Commander
             // anchorFreeYd of it is a loss. null = none.
             Position3 const* anchor = nullptr;
             float anchorFreeYd = 0.0f;
+            // Price the reach of enemies' interrupts aimed at a random caster (StandLoss::LockoutLoss).
+            bool lockout = false;
             bool unsafe = false;        // the bot stands in an idle creature's reach: the walk starts inside it
             bool mayTighten = false;    // the hard line when nothing on the preferred one
             bool hereValid = false;     // header: a cell must save more than `margin` on `lossHere`

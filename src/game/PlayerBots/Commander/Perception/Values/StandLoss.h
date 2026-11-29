@@ -10,10 +10,11 @@
  *           takes damage);
  *   stay    sum over them of share x SpotCost::TargetReach(p -> member, HEAL_RANGE, in sight by
  *           PositionField::SeesEstimate (since 2026-11-15), walk at speed / HEALER_PATH_FACTOR,
- *           horizon) + Exposure::LossAt(enemies, p);
+ *           horizon) + Exposure::LossAt(enemies, p) + LockoutLoss(p, horizon);
  *   cell    walkFactor x SpotCost::Walk(grid walk x HEALER_PATH_FACTOR / speed) + stay;
  *           walkFactor IDLE_COST_FACTOR while nobody is injured (below INJURED_PCT).
- * Ranged at p: SpotCost::Walk(grid walk x RANGED_PATH_FACTOR / speed) + Exposure::LossAt.
+ * Ranged at p: SpotCost::Walk(grid walk x RANGED_PATH_FACTOR / speed) + Exposure::LossAt +
+ * LockoutLoss(p, RangedHorizonSec).
  * Best*: the lowest over the position field's cells (FieldSpots::Collect, `patrolBeforeSec`)
  * within HEALER_MAX_YD of A / RANGED_MAX_YD of the pile, out of the role's hazard areas; -1 =
  * none. No line of sight or path check (the stance modules do those on their choice).
@@ -27,6 +28,9 @@
  * WIDE_CELL_SLACK_YD; CastRange = attackRangeYd (to the victim's edge), RangedMaxYd that -
  * WIDE_CELL_SLACK_YD. Never below the fixed ones. Other fights are unchanged.
  * A 30 yd caster still gets no cell out of a 30 yd aura (cells up to ~31 yd from its centre).
+ * The same while an enemy's interrupt at a random member reaches that far (LockoutCovers,
+ * tortheldrin-20261129-194859: Counterspell 30 yd, the priest stood 23 yd from the prince):
+ * the cells out of it are then priced against the rest by LockoutLoss, not required.
  * Pure (facts).
  */
 
@@ -96,6 +100,28 @@ namespace StandLoss
     // every hit counted (the server takes the nearest first, up to its target count); plus
     // Value::DeathPenalty when they reach its health. 0 = out of every such reach.
     float ChainLoss(WorldModel const& world, PartyMemberFacts const& member, Position3 const& p, float horizonSec);
+
+    // An enemy's interrupt aimed at a random member (tortheldrin-20261129-194859: Counterspell
+    // locked the priest's Holy for 15 s, nobody was healed meanwhile). A spell of an acting,
+    // uncontrolled, unsilenced enemy's profile with a school lockout (SpellTags::LockoutMs), a
+    // spread cast target (random, random not top, second, last, farthest; a sheet row of the
+    // spell wins over its spell list row: a C++ script ignores the list) and its health
+    // condition met reaches `p` within its range + the enemy's bounding radius +
+    // LOCKOUT_REACH_PAD_YD (2D). Points `member` (a mana user) loses standing there for
+    // `horizonSec`: chance it comes in the horizon (horizon / mean repeat delay, at most 1) /
+    // mana users it can pick (`member` and the others within that reach; the victim not for
+    // random-not-top) x Value::LostAction(member, lockout, at most the fight left). The whole
+    // action counts as lost (a priest's heals are all Holy; a mage switching school is not
+    // modelled). 0 out of every such reach.
+    float const LOCKOUT_REACH_PAD_YD = 2.0f;
+    float LockoutLoss(WorldModel const& world, PartyMemberFacts const& member, Position3 const& p, float horizonSec);
+    // Such an interrupt reaches at least `limitYd` from its enemy (`member` a mana user): the
+    // fixed cell limits (HEALER_MAX_YD, RANGED_MAX_YD) cannot get out of it, the member stands
+    // as far as its real range allows, as for a lasting aura (header).
+    bool LockoutCovers(WorldModel const& world, PartyMemberFacts const& member, float limitYd);
+    // The ranged's stay horizon for LockoutLoss: HORIZON_SEC, at most the fight left (at least 1 s),
+    // as the healer's HealerWeights::horizon.
+    float RangedHorizonSec(WorldModel const& world);
 
     struct HealerWeights
     {

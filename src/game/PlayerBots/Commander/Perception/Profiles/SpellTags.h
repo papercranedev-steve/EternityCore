@@ -102,6 +102,11 @@ namespace Commander
         // Interrupts, silences and stuns a bot can use to stop a cast.
         bool StopsCasts(SpellEntry const* spell);
 
+        // School lockout of an interrupt-cast effect (SPELL_EFFECT_INTERRUPT_CAST locks the
+        // interrupted spell's school for the spell's duration), 0 without one: stuns and
+        // silences lock nothing. Bots' interrupts and enemies' (Counterspell on a healer) alike.
+        uint32 LockoutMs(SpellEntry const* spell);
+
         // Mechanics that stop the cast (1 << (MECHANIC_x - 1)): spell and effect mechanics.
         // Same bits as WorldModelBuilder fills into InterruptAbility::mechanicMask.
         uint32 StopMechanicMask(SpellEntry const* spell);

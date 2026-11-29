@@ -70,6 +70,7 @@ namespace BossSheets
         constexpr uint8 VICTIM = TARGET_T_HOSTILE;
         constexpr uint8 NOT_TOP = TARGET_T_HOSTILE_RANDOM_NOT_TOP;
         constexpr uint8 SECOND = TARGET_T_HOSTILE_SECOND_AGGRO;
+        constexpr uint8 RANDOM = TARGET_T_HOSTILE_RANDOM;
 
         BossAbility Row(uint32 spellId, uint8 castTarget, uint32 initialMinMs, uint32 initialMaxMs,
                         uint32 repeatMinMs, uint32 repeatMaxMs, float belowPct = 0.0f, uint8 flags = 0)
@@ -281,12 +282,16 @@ namespace BossSheets
                     Row(5568, SELF, 5000, 9000, 9000, 14000),           // Trample, area
                     Row(16128, VICTIM, 2000, 4000, 8000, 12000),        // Infected Bite
                 } },
-                // Prince Tortheldrin (instance_dire_maul.cpp boss_prince_tortheldrin; Counterspell
-                // is on his spell list). The script resets all threat after each Arcane Blast.
+                // Prince Tortheldrin (instance_dire_maul.cpp boss_prince_tortheldrin). The script
+                // resets all threat after each Arcane Blast. Counterspell: a random mana user on
+                // his threat list who is casting, 30 yd, Holy locked 15 s for a priest
+                // (tortheldrin-20261129-194859: the priest healed nothing for 15 s); his spell
+                // list row (victim, every 1-4 ms) is not what the script does.
                 { 11486, {
                     Row(15589, SELF, 14000, 22000, 10000, 20000),       // Whirlwind (melee within 7 yd)
                     Row(22920, VICTIM, 15000, 20000, 10000, 15000, 0.0f, BOSS_ABILITY_THREAT_WIPE), // Arcane Blast
                     Row(22995, VICTIM, 0, 3000, 13000, 20000),          // Summon (pulls to him)
+                    Row(20537, RANDOM, 10000, 20000, 25000, 30000),     // Counterspell (StandLoss::LockoutLoss)
                 } },
             };
         }

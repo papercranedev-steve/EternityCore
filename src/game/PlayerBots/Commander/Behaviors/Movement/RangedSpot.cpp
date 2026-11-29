@@ -51,6 +51,7 @@ namespace RangedSpot
             std::vector<EnemyFacts const*> const& turnable = q.turnable ? *q.turnable : noTurnable;
             std::vector<Position3> const& points = q.points ? *q.points : noPoints;
             PositionField const& field = *world.field;
+            float const horizon = StandLoss::RangedHorizonSec(world);
             std::vector<Spot> spots;
             FieldSpots::Query fq;
             fq.center = q.at;
@@ -79,7 +80,9 @@ namespace RangedSpot
                     s.guard = SpotCost::Walk(world, self, StandLoss::GuardWalkYd(*q.guard, c.pos) * PATH_FACTOR / speed);
                 if (q.anchor)
                     s.anchor = SpotCost::Walk(world, self, AnchorWalkYd(q, c.pos) * PATH_FACTOR / speed);
-                s.loss = SpotCost::Walk(world, self, s.walkSec) + s.exposure + s.sight + s.guard + s.anchor;
+                if (q.lockout)
+                    s.lockout = StandLoss::LockoutLoss(world, self, c.pos, horizon);
+                s.loss = SpotCost::Walk(world, self, s.walkSec) + s.exposure + s.sight + s.guard + s.anchor + s.lockout;
                 s.viewed = field.SeesEstimate(q.at, c.pos);
                 s.taken = c.taken;
                 s.reached = c.reached;

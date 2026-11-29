@@ -344,15 +344,6 @@ namespace WorldModelBuilder
             MemberCover const* c = coverage.Find(f.guid);
             return RoleFunctions(f.role) | (c ? c->added : 0);
         }
-
-        // Interrupt-cast effects lock the school for the spell's duration; stuns and silences don't.
-        uint32 LockoutMs(SpellEntry const* spell)
-        {
-            for (uint32 i = 0; i < MAX_SPELL_EFFECTS; ++i)
-                if (spell->Effect[i] == SPELL_EFFECT_INTERRUPT_CAST)
-                    return uint32(std::max(0, spell->GetDuration()));
-            return 0;
-        }
     }
 
     float RangedSpellDps(CreatureProfile const& profile, uint32 level, float meleeHit)
@@ -537,7 +528,7 @@ namespace WorldModelBuilder
             a.spellId = spell->Id;
             a.maxRange = AbilityRange(me, spell, 5.0f);
             a.cooldownMs = spell->GetRecoveryTime();
-            a.lockoutMs = LockoutMs(spell);
+            a.lockoutMs = SpellTags::LockoutMs(spell);
             a.mechanicMask = SpellTags::StopMechanicMask(spell);
             a.needsFront = spell->Attributes == 0x150010;     // same test as Spell::CheckCast (Gouge)
             a.breaksOnDamage = spell->HasAuraInterruptFlag(AURA_INTERRUPT_DAMAGE_CANCELS);

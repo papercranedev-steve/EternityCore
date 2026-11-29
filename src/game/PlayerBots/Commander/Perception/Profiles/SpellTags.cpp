@@ -334,6 +334,16 @@ namespace SpellTags
         return false;
     }
 
+    uint32 LockoutMs(SpellEntry const* spell)
+    {
+        if (!spell)
+            return 0;
+        for (uint32 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+            if (spell->Effect[i] == SPELL_EFFECT_INTERRUPT_CAST)
+                return uint32(std::max(0, spell->GetDuration()));
+        return 0;
+    }
+
     uint32 StopMechanicMask(SpellEntry const* spell)
     {
         if (!spell)
