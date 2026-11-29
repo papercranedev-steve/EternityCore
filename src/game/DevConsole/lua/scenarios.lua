@@ -35,8 +35,10 @@
 --                      are respawned on load. They do not block the waiting spot.
 --   adds               creature entries of awake adds the boss calls in (Argelmach's golems): never
 --                      cleared, static spawns respawned on load, but the waiting spot keeps clear of them
---   clearRadius        on load every other living creature within this many yards of 'pack' is
---                      killed (the leader is still in GM mode), so the party walks straight in
+--   clearRadius        on load every other living creature within this many yards (times
+--                      CLEAR_SCALE) of 'pack' is killed (the leader is still in GM mode), so the party
+--                      walks straight in; a second pass CLEAR_AGAIN_MS later kills what the dead
+--                      spawned (splits, death summons)
 --   entry              the boss's own position: the leader lands there in GM mode, clears, and the
 --                      spot is searched on a ring around the boss (ringSpot) unless one is recorded
 --   from               {x, y} optional: prefer ring spots on this side (the room's door)
@@ -557,18 +559,25 @@ local function isBoss(s, c, guids)
     return guids[c:dbguid()] or hasEntry(s.bossEntries, c)
 end
 
--- s.clearRadius: kill every living creature within that radius of the pack except the bosses and
--- s.adds (the leader is in GM mode and stands near the pack: its grids are loaded)
+-- boss tests clear wider than each clearRadius says (user, 2026-11-29: too little was cleared)
+local CLEAR_SCALE = 1.5
+-- second clear pass: creatures that split or summon on death have spawned by then
+local CLEAR_AGAIN_MS = 2500
+
+-- s.clearRadius: kill every living creature within that radius (times CLEAR_SCALE) of the pack
+-- except the bosses and s.adds (the leader is in GM mode and stands near the pack: its grids are
+-- loaded)
 local function clearAround(leader, s)
     if not s.clearRadius then return 0 end
+    local radius = s.clearRadius * CLEAR_SCALE
     local guids = guidSet(s.bosses)
     local here = leader:pos()
     local off = math.sqrt((here.x - s.pack.x) ^ 2 + (here.y - s.pack.y) ^ 2 + (here.z - s.pack.z) ^ 2)
     local n = 0
-    for _, c in ipairs(leader:nearby(math.min(200, s.clearRadius + off), "alive")) do
+    for _, c in ipairs(leader:nearby(math.min(200, radius + off), "alive")) do
         local p = c:pos()
         local d = math.sqrt((p.x - s.pack.x) ^ 2 + (p.y - s.pack.y) ^ 2 + (p.z - s.pack.z) ^ 2)
-        if not c:isplayer() and d <= s.clearRadius and not isBoss(s, c, guids) and not hasEntry(s.adds, c) then
+        if not c:isplayer() and d <= radius and not isBoss(s, c, guids) and not hasEntry(s.adds, c) then
             c:kill()
             n = n + 1
         end
@@ -741,13 +750,22 @@ end
 -- Step 2: leader is inside the map -> find the spot, move there.
 -- Long paths come back incomplete (path length limit), so hop to the end of the partial path and
 -- search again from there; nearby enemies are only known once their grid is loaded anyway.
-local function placeLeader(leader, s, hops)
+local function placeLeader(leader, s, hops, cleared)
     hops = hops or 0
     local spot = scenario.spots[s.spotOf or s.id] or s.spot
-    if s.clearRadius then
-        -- boss test: the leader stands on the boss spawn; clear first, then the ring spot sees
-        -- only what is left
+    if s.clearRadius and not cleared then
+        -- boss test: the leader stands on the boss spawn; clear, wait for what the dead spawn,
+        -- clear again, then the ring spot sees only what is left
         scenario.killed = clearAround(leader, s)
+        return after(CLEAR_AGAIN_MS, function()
+            local ok, e = pcall(function()
+                scenario.killed = scenario.killed + clearAround(leader, s)
+                placeLeader(leader, s, hops, true)
+            end)
+            if not ok then fail(leader, tostring(e)) end
+        end)
+    end
+    if s.clearRadius then
         if not spot then
             spot = ringSpot(leader, s)
             if not spot then
@@ -779,7 +797,7 @@ local function placeLeader(leader, s, hops)
                 local z = (ground and ground > -100000 and math.abs(ground - p.z) < 6) and ground or p.z
                 leader:tp(p.x, p.y, z + 1.0, here.o)
                 return after(1500, function()
-                    local ok, e = pcall(placeLeader, leader, s, hops + 1)
+                    local ok, e = pcall(placeLeader, leader, s, hops + 1, cleared)
                     if not ok then fail(leader, tostring(e)) end
                 end)
             end
