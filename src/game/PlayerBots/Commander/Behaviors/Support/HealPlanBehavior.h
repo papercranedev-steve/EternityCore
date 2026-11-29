@@ -9,8 +9,8 @@
  * emergencies. While the module runs, the rotation's own heal
  * choice is off (TeamBotAI::FindAndHealInjuredAlly / FindAndPreHealTarget): at its heal step
  * the rotation casts this module's HealOrder of the tick, or nothing (rest). Fade (RescueBehavior),
- * dispels and the rest of the rotation keep their order; while the order is an emergency
- * (Urgent) only control effects are dispelled before it (VetoChecks::IsDispelVetoed). ThreatBehavior's healer branch and
+ * dispels and the rest of the rotation keep their order; while the order is Urgent (an
+ * emergency that cannot wait a global cooldown) only control effects are dispelled before it (VetoChecks::IsDispelVetoed). ThreatBehavior's healer branch and
  * ManaBudgetBehavior's heal veto stand down; aggro is checked here (ThreatBehavior::HealPullLoss)
  * and mana through HealPlan::ManaWeight.
  *
@@ -62,8 +62,9 @@
  *     nobody hits come last; the healer itself is one of them when nothing hits it), then the
  *     chain, then health percent. Pets after players. (Until 2026-11-02 the chain came before
  *     every lift: strat-20261102-012937.)
- * The first target with a usable heal gets the order. Emergencies are Urgent and take a heal
- * that pulls aggro only when no other lands in time. Below ThreatBehavior::HEAL_IGNORE_THREAT_PCT
+ * The first target with a usable heal gets the order. Emergencies take a heal that pulls aggro
+ * only when no other lands in time; their order is Urgent only when it cannot wait one global
+ * cooldown (HealPlan.h "urgent", user 2026-11-29), else Assigned like a lift. Below ThreatBehavior::HEAL_IGNORE_THREAT_PCT
  * aggro is not checked.
  *
  * Power Word: Shield (2026-11-03, taken over from the rotation with the heals; valued since

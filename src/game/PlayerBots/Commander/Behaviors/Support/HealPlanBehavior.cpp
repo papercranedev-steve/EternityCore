@@ -130,7 +130,7 @@ namespace Commander
             float const effective = std::min(c.eat.heal, c.RawMissing());
             Proposal p;
             p.kind = ProposalKind::HealOrder;
-            p.tier = emergency ? ProposalTier::Urgent : ProposalTier::Assigned;
+            p.tier = emergency && c.assessment.cantWait ? ProposalTier::Urgent : ProposalTier::Assigned;
             p.source = "heal";
             p.reason = emergency ? "emergency: eat HoT, instant heal" :
                        use == HotPlan::EatUse::Free ? "HoT's last tick: eat it, nearly free" :
@@ -307,6 +307,9 @@ namespace Commander
             PartyHealForecast::Result bestR;
             float bestPenalty = 0.0f;
             float bestMana = 0.0f;
+            // Urgent only when a dying member cannot wait a global cooldown (HealPlan.h "urgent").
+            bool const cantWait = std::any_of(all.begin(), all.end(), [](Candidate const& c)
+                { return c.assessment.need == HealPlan::Need::Emergency && c.assessment.cantWait; });
             for (SpellEntry const* spell : bot->m_spellListDirectHeal)
             {
                 if (!PartyHealForecast::IsPartyHeal(spell) || kit.CombatHealUse(spell) == HealUse::Never ||
@@ -347,7 +350,7 @@ namespace Commander
                 return false;
             Proposal p;
             p.kind = ProposalKind::HealOrder;
-            p.tier = ProposalTier::Urgent;
+            p.tier = cantWait ? ProposalTier::Urgent : ProposalTier::Assigned;
             p.source = "heal";
             p.reason = "emergency: boost, party heal now";
             p.action.type = BotActionType::Cast;
@@ -1007,10 +1010,14 @@ namespace Commander
             }
             Proposal p;
             p.kind = ProposalKind::HealOrder;
-            p.tier = emergency ? ProposalTier::Urgent : ProposalTier::Assigned;
+            // Urgent only when it cannot wait a global cooldown (HealPlan.h "urgent"); an
+            // emergency that can is Assigned, against the shield, a dispel or a potion by value.
+            bool const urgent = emergency && c.assessment.cantWait;
+            p.tier = urgent ? ProposalTier::Urgent : ProposalTier::Assigned;
             p.source = "heal";
             p.reason = boostSpell ? (boost.instant ? "emergency: boost, instant big heal" : "big deficit: boost, big heal")
-                                  : ReasonOf(c.assessment.need);
+                       : emergency && !urgent ? "emergency heal, can wait a global cooldown"
+                                              : ReasonOf(c.assessment.need);
             p.action.type = BotActionType::Cast;
             p.action.target = c.guid;
             p.action.spell = c.spells[index];

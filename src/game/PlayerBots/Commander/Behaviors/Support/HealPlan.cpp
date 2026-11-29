@@ -137,7 +137,10 @@ namespace HealPlan
             if (o.heal > 0.0f && o.hotSec <= 0.0f)     // a HoT saves nobody in time
                 fastest = std::min(fastest, o.castSec);
         bool const outrun = fastest < NO_LIMIT && a.worstTimeToDie < h.NextChanceSec(fastest);
-        if (hit && (t.health <= a.reserve || a.timeToDie < EMERGENCY_TTD_SEC || outrun))
+        // One global cooldown spent on something else first, and the fastest heal lands too late
+        // (header "urgent").
+        a.cantWait = hit && fastest < NO_LIMIT && a.worstTimeToDie < h.NextChanceSec(GCD_SEC + fastest);
+        if (hit && (t.health <= a.reserve || a.timeToDie < EMERGENCY_TTD_SEC || outrun || a.cantWait))
         {
             a.need = Need::Emergency;
             return a;

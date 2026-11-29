@@ -12,6 +12,15 @@
  *             the first heal after the lockout lands: Healer::NextChanceSec, boss doc G7):
  *             the biggest heal that lands in time, mana ignored; one that does not pull aggro
  *             if any lands in time
+ *   urgent    (Assessment::cantWait, user 2026-11-29) being hit and the worst case time to die
+ *             before the fastest heal lands when the healer first spends one global cooldown
+ *             on something else (NextChanceSec(GCD_SEC + its cast)); also an emergency. Only
+ *             this heal order is ProposalTier::Urgent, above the other actions of the tick. An
+ *             emergency that can wait one global cooldown (below the reserve, or sinking fast
+ *             against a high damage boss while the heals keep up) is first among the heal
+ *             targets and picks its heal as an emergency, but is Assigned: a shield, a dispel
+ *             or a potion competes with it by value (rivendare-20261129-131621: the tank at
+ *             32%, below the reserve, ruled out the priest's own Power Word: Shield all fight).
  *   deficit   missing health at which a lift starts:
  *               min = the heal of the most mana-efficient option (one heal fills it)
  *               max = max health - reserve - incoming x (that heal's cast + one bot tick)
@@ -183,6 +192,8 @@ namespace HealPlan
         float worstTimeToDie = NO_LIMIT;
         float timeToReserve = NO_LIMIT;  // seconds until health reaches the reserve
         bool boostHeld = false;          // the deficit is Target::boostDeficit (a ready boost waits)
+        // Header "urgent": the heal cannot wait one global cooldown (an Emergency then too).
+        bool cantWait = false;
     };
 
     // tension: ManaBudget tension of the fight (0 if unknown). Low mana counts on its own:

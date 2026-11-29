@@ -254,7 +254,8 @@ namespace Commander
 
         // Standing where an idle creature would attack, or in the enemies' melee (DANGER_ENEMY_GAP):
         // a constraint, not a trade (same as the "rangedstance" module). Urgent beats the
-        // routine heal orders (Assigned), an emergency heal order (Urgent, score > 0) still goes first.
+        // routine heal orders (Assigned, also an emergency that can wait a global cooldown,
+        // HealPlan.h "urgent"); one that cannot (Urgent, score > 0) still goes first.
         void MakeUnsafeProposal(Context const& ctx, Position3 const& to, char const* reason, Proposal& p)
         {
             float const speed = std::max(1.0f, ctx.me->GetSpeed(MOVE_RUN));
