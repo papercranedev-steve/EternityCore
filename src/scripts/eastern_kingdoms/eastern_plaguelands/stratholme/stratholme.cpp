@@ -700,6 +700,37 @@ SpellScript* GetScript_EyeOfNaxxramasSummonRockwingGargoyles(SpellEntry const*)
     return new EyeOfNaxxramasSummonRockwingGargoylesScript();
 }
 
+// 17475-17480 - Raise Dead (Baron Rivendare, one Mindless Skeleton per spot)
+// On retail the skeletons join the Baron's fight as they rise: everyone he is fighting is on
+// their threat list at zero, so the first heal on anyone pulls the whole wave to the healer
+// (wiki: "The skeletons will almost always immediately aggro your healer"). Without this a
+// guardian rises with an empty list, attacks whoever it sees first, and heal threat only
+// reaches the skeletons already hitting the healed player.
+struct RivendareRaiseDeadScript : SpellScript
+{
+    void OnSummon(Spell* spell, Creature* summon) const final
+    {
+        Unit* baron = spell->m_casterUnit;
+        if (!baron || !baron->IsInCombat() || !baron->CanHaveThreatList() || !summon->CanHaveThreatList())
+            return;
+
+        for (auto const* ref : baron->GetThreatManager().getThreatList())
+        {
+            Unit* enemy = ref->getTarget();
+            if (!enemy || !enemy->IsAlive() || !summon->IsValidAttackTarget(enemy))
+                continue;
+            summon->AddThreat(enemy);
+            summon->SetInCombatWith(enemy);
+            enemy->SetInCombatWith(summon);
+        }
+    }
+};
+
+SpellScript* GetScript_RivendareRaiseDead(SpellEntry const*)
+{
+    return new RivendareRaiseDeadScript();
+}
+
 void AddSC_stratholme()
 {
     Script* newscript;
@@ -753,5 +784,10 @@ void AddSC_stratholme()
     newscript = new Script;
     newscript->Name = "spell_eye_of_naxxramas_summon_rockwing_gargoyles";
     newscript->GetSpellScript = &GetScript_EyeOfNaxxramasSummonRockwingGargoyles;
+    newscript->RegisterSelf();
+
+    newscript = new Script;
+    newscript->Name = "spell_rivendare_raise_dead";
+    newscript->GetSpellScript = &GetScript_RivendareRaiseDead;
     newscript->RegisterSelf();
 }
