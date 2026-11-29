@@ -14,8 +14,13 @@
  *   MSG_MOVE_JUMP showed none); the orientation is kept (it flies backwards, facing the caster).
  *   Update, every frame: Player::SetPosition at x0 + v t along the direction and
  *   z0 + vz t - g t^2 / 2. A wall (vmaps and dynamic objects between the last and the new point,
- *   at half its height) stops the horizontal part where it hits; it falls on from there. Down
- *   when the ground (or the water surface) is reached after MIN_AIR_SEC, or after MAX_AIR_SEC.
+ *   at half its height) stops the horizontal part where the body touches it: the body is a
+ *   circle of its bounding radius (a client collides with its width, the centre alone went half
+ *   into walls hit at a slant or brushed at a corner, user 2026-11-29), so three lines are
+ *   checked, the centre one reaching a radius ahead and one at each side; where it stops, and
+ *   where it lands, it is pushed off walls closer than the radius (PushOffWalls). It falls on
+ *   from there. Down when the ground (or the water surface) is reached after MIN_AIR_SEC, or
+ *   after MAX_AIR_SEC.
  *   Land: MSG_MOVE_FALL_LAND, fall damage from the highest point as Player::HandleFall gives a
  *   client's fall, the hold released; the bot update picks its walk again.
  * While flying the bot update does nothing (IsFlying, as Landing::IsFalling).
@@ -48,7 +53,8 @@ namespace Commander
         float facing = 0.0f;
         float topZ = 0.0f;          // highest point so far (fall damage)
         bool blocked = false;       // hit a wall: no more horizontal movement
-        float blockedDist = 0.0f;   // horizontal distance flown up to the wall
+        float blockedX = 0.0f;      // where it stopped at the wall (the body clear of it)
+        float blockedY = 0.0f;
         uint32 startMs = 0;
     };
 
@@ -60,7 +66,15 @@ namespace Commander
         constexpr float MIN_AIR_SEC = KnockbackLanding::MIN_AIR_SEC;
         constexpr float MAX_AIR_SEC = KnockbackLanding::MAX_AIR_SEC;
         constexpr float MAX_GROUND_STEP_YD = KnockbackLanding::MAX_GROUND_STEP_YD;
-        constexpr float WALL_BACKOFF_YD = KnockbackLanding::WALL_BACKOFF_YD;
+        // The body's width when its bounding radius is smaller (a client's capsule is ~0.3 yd).
+        constexpr float MIN_BODY_RADIUS_YD = 0.3f;
+        // ... and when larger (a tauren's bounding radius is ~1 yd, its capsule much narrower).
+        constexpr float MAX_BODY_RADIUS_YD = 0.6f;
+        // Kept between the body and a wall it stops at (the side lines start this far inside).
+        constexpr float WALL_GAP_YD = 0.1f;
+        // PushOffWalls: lines around the centre, and rounds (two: a corner).
+        constexpr uint32 PUSH_DIRS = 8;
+        constexpr uint32 PUSH_ROUNDS = 2;
         constexpr float FALL_DAMAGE_MIN_YD = KnockbackLanding::FALL_DAMAGE_MIN_YD;
 
         // From TeamBotAI::MoveKnockedBack (Unit::KnockBack, the cast already interrupted).

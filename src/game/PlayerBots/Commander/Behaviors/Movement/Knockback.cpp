@@ -17,6 +17,56 @@ namespace Knockback
 {
     namespace
     {
+        float BodyRadius(Player const* me)
+        {
+            return std::min(MAX_BODY_RADIUS_YD, std::max(MIN_BODY_RADIUS_YD, me->GetObjectBoundingRadius()));
+        }
+
+        // A level line from (x, y, z) along (dx, dy), `len` long: how far along it a wall is
+        // (vmaps and dynamic objects).
+        bool WallAlong(Map const* map, float x, float y, float z, float dx, float dy, float len, float& hitYd)
+        {
+            if (len <= 0.0f)
+                return false;
+            float hx = x + dx * len, hy = y + dy * len, hz = z;
+            if (!map->GetLosHitPosition(x, y, z, hx, hy, hz, 0.0f))
+                return false;
+            hitYd = std::max(0.0f, (hx - x) * dx + (hy - y) * dy);
+            return true;
+        }
+
+        // The body (a circle of `radius` at the line height `z`) off the walls it overlaps:
+        // each round away from the nearest one, so a corner takes two. Not when the way back is
+        // closed too (a gap narrower than the body: it stays as it is).
+        void PushOffWalls(Map const* map, float& x, float& y, float z, float radius)
+        {
+            for (uint32 round = 0; round < PUSH_ROUNDS; ++round)
+            {
+                float nearest = radius;
+                float nx = 0.0f, ny = 0.0f;
+                for (uint32 i = 0; i < PUSH_DIRS; ++i)
+                {
+                    float const a = 2.0f * M_PI_F * float(i) / float(PUSH_DIRS);
+                    float const dx = std::cos(a), dy = std::sin(a);
+                    float d;
+                    if (WallAlong(map, x, y, z, dx, dy, radius, d) && d < nearest)
+                    {
+                        nearest = d;
+                        nx = dx;
+                        ny = dy;
+                    }
+                }
+                float const push = radius - nearest;
+                if (push <= 0.0f)
+                    return;
+                float d;
+                if (WallAlong(map, x, y, z, -nx, -ny, push, d))
+                    return;
+                x -= nx * push;
+                y -= ny * push;
+            }
+        }
+
         void Land(TeamBotAI* bot, KnockbackState& state, float x, float y, float z, uint32 airMs)
         {
             Player* me = bot->me;
@@ -73,7 +123,8 @@ namespace Knockback
         state.facing = me->GetOrientation();
         state.topZ = state.start.z;
         state.blocked = false;
-        state.blockedDist = 0.0f;
+        state.blockedX = state.start.x;
+        state.blockedY = state.start.y;
         state.startMs = now;
 
         // Nothing starts a walk in the air.
@@ -122,35 +173,76 @@ namespace Knockback
 
         float const t = WorldTimer::getMSTimeDiff(state.startMs, WorldTimer::getMSTime()) / 1000.0f;
         uint32 const airMs = uint32(t * 1000.0f);
-        float dist = state.blocked ? state.blockedDist : state.speedXY * t;
-        float x = state.start.x + state.vcos * dist;
-        float y = state.start.y + state.vsin * dist;
+        float x = state.blocked ? state.blockedX : state.start.x + state.vcos * state.speedXY * t;
+        float y = state.blocked ? state.blockedY : state.start.y + state.vsin * state.speedXY * t;
         float const z = state.start.z + state.speedZ * t - 0.5f * GRAVITY * t * t;
         float const halfHeight = me->GetCollisionHeight() * 0.5f;
+        float const radius = BodyRadius(me);
+        Map const* map = me->GetMap();
 
-        // A wall between the last point and this one: the horizontal part stops there.
+        // A wall the body runs into between the last point and this one: the horizontal part
+        // stops where it touches. The centre line reaches a radius further; the side lines
+        // (each started only when the centre sees its start) catch a slant or a corner.
         if (!state.blocked && (x != state.last.x || y != state.last.y))
         {
-            float hx = x;
-            float hy = y;
-            float hz = z + halfHeight;
-            if (me->GetMap()->GetLosHitPosition(state.last.x, state.last.y, state.last.z + halfHeight,
-                                                hx, hy, hz, -WALL_BACKOFF_YD))
+            float const lineZ = state.last.z + halfHeight;
+            float const step = std::sqrt((x - state.last.x) * (x - state.last.x) + (y - state.last.y) * (y - state.last.y));
+            float stopAt = step;
+            bool hit = false;
+            float d;
+            if (WallAlong(map, state.last.x, state.last.y, lineZ, state.vcos, state.vsin, step + radius, d))
             {
+                stopAt = std::min(stopAt, d - radius);
+                hit = true;
+            }
+            float const side = radius - WALL_GAP_YD;
+            float const px = -state.vsin, py = state.vcos;
+            for (float const s : { side, -side })
+            {
+                float const sideX = s > 0.0f ? px : -px, sideY = s > 0.0f ? py : -py;
+                if (WallAlong(map, state.last.x, state.last.y, lineZ, sideX, sideY, side, d))
+                    continue;   // already against a wall at that side: flying along it
+                if (WallAlong(map, state.last.x + px * s, state.last.y + py * s, lineZ, state.vcos, state.vsin, step, d))
+                {
+                    stopAt = std::min(stopAt, d - WALL_GAP_YD);
+                    hit = true;
+                }
+            }
+            if (hit)
+            {
+                float const flown = std::max(0.0f, stopAt);
+                x = state.last.x + state.vcos * flown;
+                y = state.last.y + state.vsin * flown;
+                PushOffWalls(map, x, y, lineZ, radius);
                 state.blocked = true;
-                state.blockedDist = std::max(0.0f, std::sqrt((hx - state.start.x) * (hx - state.start.x) +
-                                                             (hy - state.start.y) * (hy - state.start.y)));
-                dist = state.blockedDist;
-                x = state.start.x + state.vcos * dist;
-                y = state.start.y + state.vsin * dist;
+                state.blockedX = x;
+                state.blockedY = y;
             }
         }
 
-        float const ground = KnockbackLanding::LandingZ(me->GetMap(), x, y, std::max(z, state.last.z) + MAX_GROUND_STEP_YD);
+        float const ground = KnockbackLanding::LandingZ(map, x, y, std::max(z, state.last.z) + MAX_GROUND_STEP_YD);
         bool const hasGround = ground > INVALID_HEIGHT;
         if (!me->IsAlive() || t >= MAX_AIR_SEC || (t >= MIN_AIR_SEC && hasGround && z <= ground))
         {
-            Land(bot, state, x, y, hasGround ? ground : z, airMs);
+            float landZ = hasGround ? ground : z;
+            // Down next to a wall (a lower part of it, or one met falling): off it, when the
+            // ground there is the same step.
+            if (hasGround)
+            {
+                float px = x, py = y;
+                PushOffWalls(map, px, py, landZ + halfHeight, radius);
+                if (px != x || py != y)
+                {
+                    float const there = KnockbackLanding::LandingZ(map, px, py, landZ + MAX_GROUND_STEP_YD);
+                    if (there > INVALID_HEIGHT && std::fabs(there - landZ) <= MAX_GROUND_STEP_YD)
+                    {
+                        x = px;
+                        y = py;
+                        landZ = there;
+                    }
+                }
+            }
+            Land(bot, state, x, y, landZ, airMs);
             return;
         }
 
