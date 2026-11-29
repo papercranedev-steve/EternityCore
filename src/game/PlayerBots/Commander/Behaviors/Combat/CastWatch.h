@@ -20,12 +20,19 @@
  *             on the target (Regrowth) are not cancelled for overheal.
  *             The "dropped since start" rule keeps a heal the rotation chose on purpose for a
  *             small injury from being cancelled straight away and recast in a loop.
- *  Snipe    - a steady healer (ClassKit::HealsSteadily, paladin; user 2026-11-16) starts heals
- *             before the hits (HealPlan.h): within SNIPE_LEFT_MS of landing, a heal of which
- *             less than SNIPE_KEEP_FRACTION would be effective is cancelled (no mana spent).
- *  Aggro    - (`threat` module on) the heal's threat (ThreatView::PredictHealThreat on live threat refs, headroom
- *             from the commander's WorldModel snapshot) makes an enemy turn on the healer.
- *             Enemies not in the snapshot yet are ignored (cancelling is the expensive choice).
+ *  Snipe    - a heal started before the hits (HealPlan.h): every heal of a steady healer
+ *             (ClassKit::HealsSteadily, paladin; user 2026-11-16) and every heal order the heal
+ *             module gave as one (BotAction::preCast: a healer that heals steadily now, user
+ *             2026-11-29): within SNIPE_LEFT_MS of landing, a heal of which less than
+ *             SNIPE_KEEP_FRACTION would be effective is cancelled (no mana spent).
+ *  Aggro    - (`threat` module on) the heal makes an enemy turn on the healer. A heal module
+ *             order (BotDirectives::OrderedHealOf): by the module's measure
+ *             (ThreatBehavior::HealPullLossOf: an enemy heading for the healer is no loss, a
+ *             new enemy not in the snapshot yet counts), never when the order took the pull
+ *             knowingly (BotAction::pullAccepted: an emergency with no other heal in time, a
+ *             pull heal). Other heals: the heal's threat (ThreatView::PredictHealThreat on live
+ *             threat refs, headroom from the commander's WorldModel snapshot); enemies not in
+ *             the snapshot yet are ignored (cancelling is the expensive choice).
  *             At most one aggro cancel per target every AGGRO_CANCEL_COOLDOWN_MS: if the
  *             rotation casts the same heal again it lands.
  *

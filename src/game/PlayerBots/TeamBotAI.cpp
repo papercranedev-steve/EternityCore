@@ -861,10 +861,21 @@ bool TeamBotAI::CastHealOrder()
     if (!me->IsStandingUp())
         me->SetStandState(UNIT_STAND_STATE_STAND);
     // (a heal its form does not allow: out of the form first, NeedsFormExit)
-    if (!CanCastWithStance(pTarget, action.spell))
-        return false;
-    if (!CastPrepSpell(action.prepSpell))
-        return false;
+    if (action.prepResets)
+    {
+        // The prep makes the heal castable (Inner Focus on a heal that costs more mana than
+        // the bot has, BotAction::prepResets): checked after it. Inner Focus stays up until the
+        // next spell, so a heal that still fails loses nothing.
+        if (!CastPrepSpell(action.prepSpell) || !CanCastWithStance(pTarget, action.spell))
+            return false;
+    }
+    else
+    {
+        if (!CanCastWithStance(pTarget, action.spell))
+            return false;
+        if (!CastPrepSpell(action.prepSpell))
+            return false;
+    }
     if (DoCastWithStance(pTarget, action.spell) != SPELL_CAST_OK)
         return false;
     // What finishing the cast is worth (Behaviors/CurrentAction.h reads the last executed one).
@@ -876,7 +887,7 @@ bool TeamBotAI::CastHealOrder()
     if (HealSpells::HealingPart(action.spell)->HasEffect(SPELL_EFFECT_HEAL) && HealSpells::IsSingleTargetHeal(action.spell))
     {
         uint32 const busyMs = std::max(uint32(HealSpells::GCD_SEC * 1000.0f), action.spell->GetCastTime(me));
-        m_directives->NoteOrderedHeal(pTarget->GetObjectGuid(), now, busyMs);
+        m_directives->NoteOrderedHeal(pTarget->GetObjectGuid(), now, busyMs, action);
     }
     return true;
 }

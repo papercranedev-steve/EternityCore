@@ -28,15 +28,16 @@ namespace HealPlan
         }
 
         // The most mana-efficient option (heal per CastCost: a cheap low rank pays the five
-        // second rule like a big one; 2026-11-28), -1 if none heals.
-        int MostEfficient(std::vector<Option> const& options, Healer const& h)
+        // second rule like a big one; 2026-11-28), -1 if none heals. `directOnly`: no HoT
+        // (the steady deficit, the rest window: a HoT lands at once).
+        int MostEfficient(std::vector<Option> const& options, Healer const& h, bool directOnly)
         {
             int best = -1;
             float bestPerMana = 0.0f;
             for (size_t i = 0; i < options.size(); ++i)
             {
                 Option const& o = options[i];
-                if (o.heal <= 0.0f || o.emergencyOnly)
+                if (o.heal <= 0.0f || o.emergencyOnly || o.freeOnly || (directOnly && o.hotSec > 0.0f))
                     continue;
                 float const cost = CastCost(h, o);
                 float const perMana = cost > 0.0f ? o.heal / cost : NO_LIMIT;
@@ -68,6 +69,16 @@ namespace HealPlan
                                    h.regen * std::max(0.0f, restTime - FIVE_SECOND_RULE_SEC);
             return (spent - regained) / (castTime + restTime);
         }
+
+        // The lift + rest deficit (header "deficit") with `e` as the efficient heal: min, max and
+        // the mana weight's point between them.
+        void LiftBounds(Target const& t, Healer const& h, Option const& e, float reserve,
+                        float& minDeficit, float& maxDeficit)
+        {
+            minDeficit = std::min(e.heal, t.maxHealth);
+            float const lead = t.intake * (e.castSec + h.tickSec);
+            maxDeficit = std::max(minDeficit, t.maxHealth - reserve - lead);
+        }
     }
 
     float ManaWeight(float tension, float manaPct)
@@ -85,6 +96,9 @@ namespace HealPlan
 
     float CastCost(Healer const& h, Option const& o)
     {
+        // A steady healer does not rest: the rule never ends either way (header "Steady by facts").
+        if (h.steady)
+            return o.mana;
         float const lost = FIVE_SECOND_RULE_SEC - std::max(0.0f, h.fiveSecondLeftSec - o.castSec);
         return o.mana + std::max(0.0f, h.regen - h.regenCasting) * std::max(0.0f, lost);
     }
@@ -134,7 +148,7 @@ namespace HealPlan
         bool const hit = t.intake > 0.0f || a.timeToDie < NO_LIMIT;
         float fastest = NO_LIMIT;
         for (Option const& o : options)
-            if (o.heal > 0.0f && o.hotSec <= 0.0f)     // a HoT saves nobody in time
+            if (o.heal > 0.0f && o.hotSec <= 0.0f && !o.freeOnly)     // a HoT saves nobody in time
                 fastest = std::min(fastest, o.castSec);
         bool const outrun = fastest < NO_LIMIT && a.worstTimeToDie < h.NextChanceSec(fastest);
         // One global cooldown spent on something else first, and the fastest heal lands too late
@@ -147,13 +161,13 @@ namespace HealPlan
         }
 
         // Only emergency heals (or none that heals): nothing to lift with.
-        int const efficient = MostEfficient(options, h);
+        int const efficient = MostEfficient(options, h, h.steady);
         if (efficient < 0)
             return a;
         Option const& e = options[efficient];
-        float const minDeficit = std::min(e.heal, t.maxHealth);
-        float const lead = t.intake * (e.castSec + h.tickSec);
-        float const maxDeficit = std::max(minDeficit, t.maxHealth - a.reserve - lead);
+        float minDeficit = 0.0f;
+        float maxDeficit = 0.0f;
+        LiftBounds(t, h, e, a.reserve, minDeficit, maxDeficit);
         if (h.steady)
         {
             // As soon as the efficient heal lands on a deficit it fills (header).
@@ -194,6 +208,42 @@ namespace HealPlan
         return a;
     }
 
+    bool LiftDeficit(Target const& t, Healer const& h, std::vector<Option> const& options,
+                     float& deficit, float& efficientHps)
+    {
+        int const efficient = MostEfficient(options, h, true);
+        if (efficient < 0 || t.maxHealth <= 0.0f)
+            return false;
+        Option const& e = options[efficient];
+        float minDeficit = 0.0f;
+        float maxDeficit = 0.0f;
+        float const reserve = ReserveHealth(t);
+        LiftBounds(t, h, e, reserve, minDeficit, maxDeficit);
+        // Past the safe deficit the target is an emergency: it needs its heal by then anyway.
+        float const safe = std::max(0.0f, t.maxHealth - reserve - t.intake * (e.castSec + h.tickSec));
+        deficit = std::min(minDeficit + (maxDeficit - minDeficit) * h.manaWeight, safe);
+        efficientHps = e.heal / Busy(e);
+        return true;
+    }
+
+    float RestWindowSec(std::vector<RestDemand> const& demands)
+    {
+        float lifts = 0.0f;     // lifts per second, all members together
+        float busy = 0.0f;      // share of the time spent casting them
+        for (RestDemand const& d : demands)
+        {
+            if (d.intake <= 0.0f)
+                continue;
+            if (d.efficientHps <= 0.0f || d.deficit <= 0.0f)
+                return 0.0f;
+            lifts += d.intake / d.deficit;
+            busy += d.intake / d.efficientHps;
+        }
+        if (lifts <= 0.0f)
+            return NO_LIMIT;
+        return std::max(0.0f, 1.0f - busy) / lifts;
+    }
+
     int Pick(Target const& t, Healer const& h, Assessment const& a, std::vector<Option>& options)
     {
         for (Option& o : options)
@@ -202,20 +252,38 @@ namespace HealPlan
         int best = -1;
         if (a.need == Need::Emergency)
         {
-            // The biggest heal that lands in time; ties: less mana. Heals that do not pull
-            // aggro first (the reserve can be well above the threat module's floor).
+            // Of the heals that land in time, the cheapest that brings the target back above its
+            // reserve until the next heal, cast right after it, can land; none does: the biggest
+            // (ties: less mana). Heals that do not pull aggro first (the reserve can be well
+            // above the threat module's floor). Header "emergency".
             for (int pass = 0; pass < 2 && best < 0; ++pass)
             {
+                int enough = -1;
+                float enoughCost = 0.0f;
                 for (size_t i = 0; i < options.size(); ++i)
                 {
                     Option const& o = options[i];
-                    if (o.effective <= 0.0f || o.hotSec > 0.0f || o.castSec + LANDING_MARGIN_SEC >= a.timeToDie ||
-                        (pass == 0 && o.pulls))
+                    if (o.effective <= 0.0f || o.hotSec > 0.0f || o.freeOnly ||
+                        o.castSec + LANDING_MARGIN_SEC >= a.timeToDie || (pass == 0 && o.pulls))
                         continue;
+                    float const nextLandsSec = o.castSec + std::max(GCD_SEC, o.castSec) + LANDING_MARGIN_SEC + h.tickSec;
+                    float const held = t.health + o.effective - t.intake * nextLandsSec;
+                    if (held >= a.reserve)
+                    {
+                        float const cost = CastCost(h, o);
+                        if (enough < 0 || cost < enoughCost ||
+                            (Tie(cost, enoughCost) && o.effective > options[enough].effective))
+                        {
+                            enough = int(i);
+                            enoughCost = cost;
+                        }
+                    }
                     if (best < 0 || (!Tie(o.effective, options[best].effective) && o.effective > options[best].effective) ||
                         (Tie(o.effective, options[best].effective) && o.mana < options[best].mana))
                         best = int(i);
                 }
+                if (enough >= 0)
+                    best = enough;
             }
             if (best >= 0)
                 return best;
@@ -223,7 +291,7 @@ namespace HealPlan
             for (size_t i = 0; i < options.size(); ++i)
             {
                 Option const& o = options[i];
-                if (o.effective <= 0.0f || o.hotSec > 0.0f)
+                if (o.effective <= 0.0f || o.hotSec > 0.0f || o.freeOnly)
                     continue;
                 if (best < 0 || o.castSec < options[best].castSec ||
                     (o.castSec == options[best].castSec && o.effective > options[best].effective))
@@ -249,7 +317,7 @@ namespace HealPlan
         for (size_t i = 0; i < options.size(); ++i)
         {
             Option const& o = options[i];
-            if (o.pulls || o.emergencyOnly || o.effective <= 0.0f || !overhealOk(o))
+            if (o.pulls || o.emergencyOnly || o.freeOnly || o.effective <= 0.0f || !overhealOk(o))
                 continue;
             float const hps = o.heal / Busy(o);
             bool const hot = o.hotSec > 0.0f;
@@ -295,7 +363,7 @@ namespace HealPlan
         for (size_t i = 0; i < options.size(); ++i)
         {
             Option const& o = options[i];
-            if (o.pulls || o.emergencyOnly || o.effective <= 0.0f || !overhealOk(o))
+            if (o.pulls || o.emergencyOnly || o.freeOnly || o.effective <= 0.0f || !overhealOk(o))
                 continue;
             if (best < 0 || o.heal / Busy(o) > options[best].heal / Busy(options[best]))
                 best = int(i);
@@ -315,13 +383,35 @@ namespace HealPlan
         if (!emergency && a.need != Need::Lift && a.need != Need::Chain)
             return -1;
 
+        auto const usable = [&](Option const& o)
+        {
+            return !o.pulls && o.heal > 0.0f && o.hotSec <= 0.0f && !(b.instant && o.castSec <= 0.0f) &&
+                   !(o.emergencyOnly && !emergency) && !(o.freeOnly && !b.free);
+        };
+        auto const fits = [&](Option const& o)
+        {
+            if (emergency && o.castSec + LANDING_MARGIN_SEC >= a.timeToDie)
+                return false;
+            float const missingAtLanding = std::min(t.maxHealth, Missing(t) + t.intake * o.castSec);
+            return missingAtLanding >= BoostedHeal(o, b) * (1.0f - OVERHEAL_MAX);
+        };
+
+        // The mana does not last the fight: the most expensive heal that fits now (header).
+        if (b.free && b.spendNow && !b.instant)
+        {
+            int pick = -1;
+            for (size_t i = 0; i < options.size(); ++i)
+                if (usable(options[i]) && fits(options[i]) && (pick < 0 || options[i].mana > options[pick].mana))
+                    pick = int(i);
+            return pick;
+        }
+
         // The biggest heal that does not pull (with a cast time for an instant boost).
         int big = -1;
         for (size_t i = 0; i < options.size(); ++i)
         {
             Option const& o = options[i];
-            if (o.pulls || o.heal <= 0.0f || o.hotSec > 0.0f || (b.instant && o.castSec <= 0.0f) ||
-                (o.emergencyOnly && !emergency))
+            if (!usable(o))
                 continue;
             if (big < 0 || o.heal > options[big].heal)
                 big = int(i);
@@ -339,10 +429,7 @@ namespace HealPlan
             return pickedInTime ? -1 : big;
         }
 
-        if (emergency && o.castSec + LANDING_MARGIN_SEC >= a.timeToDie)
-            return -1;
-        float const missingAtLanding = std::min(t.maxHealth, Missing(t) + t.intake * o.castSec);
-        return missingAtLanding >= BoostedHeal(o, b) * (1.0f - OVERHEAL_MAX) ? big : -1;
+        return fits(o) ? big : -1;
     }
 }
 }

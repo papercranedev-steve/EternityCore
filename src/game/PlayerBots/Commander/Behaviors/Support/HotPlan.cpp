@@ -6,7 +6,7 @@ namespace Commander
 {
 namespace HotPlan
 {
-    int PickHot(std::vector<HotOption> const& options, HotTarget target)
+    int PickHot(std::vector<HotOption> const& options, HotTarget target, bool byMana)
     {
         float biggest = 0.0f;
         for (HotOption const& o : options)
@@ -28,7 +28,7 @@ namespace HotPlan
             {
                 HotOption const& b = options[best];
                 bool better;
-                if (target != HotTarget::Pet)
+                if (target != HotTarget::Pet && !byMana)
                     better = o.total > b.total;
                 else if (std::fabs(rate - bestRate) <= HealPlan::TIE_FRACTION * std::max(rate, bestRate))
                     better = o.total > b.total;

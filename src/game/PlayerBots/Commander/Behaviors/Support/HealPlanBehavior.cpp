@@ -21,6 +21,7 @@
 #include "TeamBotAI.h"
 #include "HealSpells.h"
 #include "Map.h"
+#include "Spell.h"
 #include "SpellEntry.h"
 #include "SpellMgr.h"
 #include "Timer.h"
@@ -50,6 +51,15 @@ namespace Commander
             // Pure HoT ranks the healer may put on (none of its own is up), see HotPlan.h.
             std::vector<HotPlan::HotOption> hots;
             std::vector<SpellEntry const*> hotSpells;   // same index as hots
+            // HotPlan ranks by mana per health (priest Renew on a member that keeps losing
+            // health, header "Steady"), not the biggest that fits.
+            bool hotsByMana = false;
+            // Priest Renew ranks for HotPlan: its HoTs only while the healer heals steadily
+            // (header "Steady"), moved into `hots` then.
+            std::vector<HotPlan::HotOption> steadyHots;
+            std::vector<SpellEntry const*> steadyHotSpells;
+            // At full health now: a candidate only while the healer heals steadily.
+            bool full = false;
             HotPlan::Eat eat;
             // A member whose gap does not grow by surprise: no tank, no pet, no enemy on it
             // (HealUse::SettledOnly heals; party heal doc).
@@ -151,10 +161,11 @@ namespace Commander
             {
                 HealPlan::Option const& o = c.options[i];
                 opts += Trace::Format("%s{\"s\":%u,\"heal\":%.0f,\"eff\":%.0f,\"other\":%.0f,\"otherEff\":%.0f,"
-                                      "\"cast\":%.2f,\"mana\":%.0f,\"hot\":%.1f%s%s}",
+                                      "\"cast\":%.2f,\"mana\":%.0f,\"hot\":%.1f%s%s%s}",
                                       opts.empty() ? "" : ",", c.spells[i]->Id, o.heal, HealPlan::EffectiveAtLanding(c.target, o),
                                       o.otherHeal, o.otherEffective, o.castSec, o.mana, o.hotSec,
-                                      o.emergencyOnly ? ",\"emergencyOnly\":true" : "", o.pulls ? ",\"pulls\":true" : "");
+                                      o.emergencyOnly ? ",\"emergencyOnly\":true" : "", o.pulls ? ",\"pulls\":true" : "",
+                                      o.freeOnly ? ",\"freeOnly\":true" : "");
             }
             HealPlan::Assessment const& a = c.assessment;
             Trace::Emit("heal", Trace::Format("%s: %s, missing %.0f, intake %.0f/s", c.unit->GetName(), NeedText(a.need),
@@ -228,7 +239,7 @@ namespace Commander
                 return false;
             if (c.hotTarget == HotPlan::HotTarget::Pet && manaWeight >= HealPlanBehavior::PET_HOT_MAX_MANA_WEIGHT)
                 return false;
-            int const index = HotPlan::PickHot(c.hots, c.hotTarget);
+            int const index = HotPlan::PickHot(c.hots, c.hotTarget, c.hotsByMana);
             if (index < 0)
                 return false;
             HotPlan::HotOption const& o = c.hots[index];
@@ -237,7 +248,7 @@ namespace Commander
             p.kind = ProposalKind::HealOrder;
             p.tier = ProposalTier::Assigned;
             p.source = "heal";
-            p.reason = "being hit, no own HoT: HoT";
+            p.reason = c.hotsByMana ? "keeps losing health, no own HoT: low-rank HoT" : "being hit, no own HoT: HoT";
             p.action.type = BotActionType::Cast;
             p.action.target = c.guid;
             p.action.spell = c.hotSpells[index];
@@ -255,7 +266,7 @@ namespace Commander
             float best = HealPlan::NO_LIMIT;
             for (HealPlan::Option const& o : c.options)
             {
-                if (o.heal <= 0.0f || o.emergencyOnly)
+                if (o.heal <= 0.0f || o.emergencyOnly || o.freeOnly)
                     continue;
                 float const effective = HealPlan::EffectiveAtLanding(c.target, o);
                 if (effective <= 0.0f || o.heal - effective > HealPlan::OVERHEAL_MAX * o.heal)
@@ -271,6 +282,7 @@ namespace Commander
             SpellEntry const* spell = nullptr;
             HealPlan::Option cast;      // mana and cast time only
             PartyHealForecast::Result r;
+            bool freeOnly = false;      // costs more mana than the healer has: only with a free boost
         };
 
         // `r` with every heal scaled by `factor` (a boost's crit), capped again at the missing
@@ -296,6 +308,31 @@ namespace Commander
         {
             return r.hurt >= HealPlanBehavior::PARTY_MIN_HURT && r.effective > 0.0f &&
                    r.hurtHeal - r.effective <= HealPlan::OVERHEAL_MAX * r.hurtHeal;
+        }
+
+        // A free heal boost (Inner Focus) is up or castable now: heals that cost more mana than
+        // the bot has become castable with it (HealPlan::Option::freeOnly).
+        bool FreeBoostReady(TeamBotAI const* bot)
+        {
+            Player* me = bot->me;
+            for (HealBoostSpell const& s : bot->Kit().HealBoosts())
+                if (s.spell && s.free && !s.instant &&
+                    (me->HasAura(s.spell->Id) || (me->IsSpellReady(s.spell) && bot->CanTryToCastSpell(me, s.spell))))
+                    return true;
+            return false;
+        }
+
+        // `spell` is held back only by its mana: castable on `target` if it were free.
+        bool CastableIfFree(TeamBotAI const* bot, Unit const* target, SpellEntry const* spell)
+        {
+            Player* me = bot->me;
+            if (Powers(spell->powerType) != POWER_MANA || spell == bot->Kit().FreeSelfHeal())
+                return false;
+            uint32 const cost = Spell::CalculatePowerCost(spell, me);
+            if (cost <= me->GetPower(POWER_MANA))
+                return false;
+            return bot->CanTryToCastSpellAs(target, spell, me->GetShapeshiftForm(), cost) &&
+                   bot->PassesPartyCastChecks(target, spell);
         }
 
         // A non-instant heal boost castable now (Inner Focus), as PickBoost checks it.
@@ -381,13 +418,17 @@ namespace Commander
             PartyHealForecast::Result bestR;
             float bestPenalty = 0.0f;
             float bestMana = 0.0f;
+            bool bestFreeOnly = false;
             // Urgent only when a dying member cannot wait a global cooldown (HealPlan.h "urgent").
             bool const cantWait = std::any_of(all.begin(), all.end(), [](Candidate const& c)
                 { return c.assessment.need == HealPlan::Need::Emergency && c.assessment.cantWait; });
             for (SpellEntry const* spell : bot->m_spellListDirectHeal)
             {
-                if (!PartyHealForecast::IsPartyHeal(spell) || kit.CombatHealUse(spell) == HealUse::Never ||
-                    !bot->CanTryToCastHeal(me, spell))
+                if (!PartyHealForecast::IsPartyHeal(spell) || kit.CombatHealUse(spell) == HealUse::Never)
+                    continue;
+                // A free boost also casts the ranks that cost more than the mana left.
+                bool const freeOnly = !bot->CanTryToCastHeal(me, spell);
+                if (freeOnly && !(boost.free && CastableIfFree(bot, me, spell)))
                     continue;
                 float const castSec = landSec(float(spell->GetCastTime(me)) / 1000.0f);     // with the pushback
                 PartyHealForecast::Result const r = Scaled(PartyHealForecast::Of(bot, world, spell, castSec), factor);
@@ -419,6 +460,7 @@ namespace Commander
                 bestR = r;
                 bestPenalty = penalty;
                 bestMana = HealSpells::ManaCost(me, spell);
+                bestFreeOnly = freeOnly;
             }
             if (!best)
                 return false;
@@ -431,6 +473,7 @@ namespace Commander
             p.action.target = me->GetObjectGuid();
             p.action.spell = best;
             p.action.prepSpell = boostSpell;
+            p.action.prepResets = bestFreeOnly;     // castable once the boost is up
             // A free boost: no mana (it used to be its mana added to the benefit, the same net).
             SetHealValue(p, world, self, Value::Points(world, bestR.effective) + bestPenalty,
                          bestR.heal - bestR.effective, boost.free ? 0.0f : bestMana);
@@ -441,7 +484,7 @@ namespace Commander
 
         // A party heal around the healer (Prayer of Healing, every rank; header "Party heal").
         bool ProposePartyHeal(TeamBotAI const* bot, WorldModel const& world, HealPlan::Healer const& healer,
-                              std::vector<Candidate> const& all, bool checkAggro,
+                              std::vector<Candidate> const& all, bool checkAggro, bool manaShort,
                               std::function<float(float)> const& landSec, std::vector<Proposal>& out)
         {
             Player* me = bot->me;
@@ -452,16 +495,21 @@ namespace Commander
                     // lands in time on every dying one (ProposeEmergencyPartyHeal).
                     return ProposeEmergencyPartyHeal(bot, world, healer, all, checkAggro, landSec, out);
 
-            // The castable ranks; one that someone it reaches would not last for is out (that
-            // one's own heal first).
+            // The castable ranks (with a free boost ready also those that cost more than the
+            // mana left, for the boosted heal only); one that someone it reaches would not last
+            // for is out (that one's own heal first).
+            bool const freeBoost = FreeBoostReady(bot);
             std::vector<PartyRank> ranks;
             for (SpellEntry const* spell : bot->m_spellListDirectHeal)
             {
-                if (!PartyHealForecast::IsPartyHeal(spell) || kit.CombatHealUse(spell) == HealUse::Never ||
-                    !bot->CanTryToCastHeal(me, spell))
+                if (!PartyHealForecast::IsPartyHeal(spell) || kit.CombatHealUse(spell) == HealUse::Never)
+                    continue;
+                bool const freeOnly = !bot->CanTryToCastHeal(me, spell);
+                if (freeOnly && !(freeBoost && CastableIfFree(bot, me, spell)))
                     continue;
                 PartyRank k;
                 k.spell = spell;
+                k.freeOnly = freeOnly;
                 k.cast.castSec = landSec(float(spell->GetCastTime(me)) / 1000.0f);     // with the pushback
                 k.cast.mana = HealSpells::ManaCost(me, spell);
                 k.r = PartyHealForecast::Of(bot, world, spell, k.cast.castSec);
@@ -511,7 +559,7 @@ namespace Commander
                 PartyRank const* waitFor = nullptr;     // the biggest rank worth the boost
                 for (PartyRank const& k : ranks)
                 {
-                    if (k.cast.mana < singleMana)
+                    if (k.cast.mana < singleMana || (k.freeOnly && !boost.free))
                         continue;
                     PartyHealForecast::Result const s = Scaled(k.r, factor);
                     if (!waitFor || k.cast.mana > waitFor->cast.mana)
@@ -535,6 +583,7 @@ namespace Commander
                     p.action.target = me->GetObjectGuid();
                     p.action.spell = pick->spell;
                     p.action.prepSpell = boostSpell;
+                    p.action.prepResets = pick->freeOnly;   // castable once the boost is up
                     SetHealValue(p, world, self, Value::Points(world, pickR.effective), pickR.heal - pickR.effective,
                                  boost.free ? 0.0f : pick->cast.mana);
                     TraceOrder(me, p, pickR.heal, pickR.effective, pick->cast.castSec);
@@ -543,7 +592,9 @@ namespace Commander
                 }
                 // The big gap is coming: no small party heal fills it first (the single heals
                 // still go by their own rules). Written to the decision log as a dropped order.
-                if (waitFor && BoostGapComing(world, Scaled(waitFor->r, factor)))
+                // Not while the mana does not last the fight (HealPlan::Boost::spendNow): the
+                // boost goes on the next heal that fits instead.
+                if (!manaShort && waitFor && BoostGapComing(world, Scaled(waitFor->r, factor)))
                 {
                     Proposal p;
                     p.kind = ProposalKind::HealOrder;
@@ -564,7 +615,7 @@ namespace Commander
             for (PartyRank const& k : ranks)
             {
                 PartyHealForecast::Result const& r = k.r;
-                if (!PartyQualifies(r))
+                if (k.freeOnly || !PartyQualifies(r))
                     continue;
                 float const rate = HealPlan::CastCost(healer, k.cast) / r.effective;
                 if (bestRank && (rate > bestRate || (std::fabs(rate - bestRate) <= HealPlan::TIE_FRACTION * bestRate &&
@@ -692,7 +743,7 @@ namespace Commander
                 for (size_t i = 0; i < c.options.size(); ++i)
                 {
                     HealPlan::Option const& o = c.options[i];
-                    if (o.hotSec > 0.0f || o.heal <= 0.0f || o.emergencyOnly)
+                    if (o.hotSec > 0.0f || o.heal <= 0.0f || o.emergencyOnly || o.freeOnly)
                         continue;
                     float const effective = HealPlan::EffectiveAtLanding(c.target, o);
                     if (effective <= 0.0f)
@@ -721,6 +772,7 @@ namespace Commander
                 p.action.type = BotActionType::Cast;
                 p.action.target = c.guid;
                 p.action.spell = c.spells[best];
+                p.action.pullAccepted = true;   // the pull is the point (CastWatch)
                 SetHealValue(p, world, &self, bestBenefit, c.options[best].heal - bestEffective, c.options[best].mana);
                 out.push_back(p);
             }
@@ -751,19 +803,28 @@ namespace Commander
             float bestNet = 0.0f;
             ShieldValue::Result bestValue;
             bool bestPulls = false;
+            bool bestReduced = false;
             for (PartyMemberFacts const& m : world.party)
             {
-                bool const caster = ShieldValue::TypicalCastSec(m) > 0.0f;
-                if (m.isPet || !m.alive || m.charmed || (!caster && plan.doctrine.PullHealPoints(m.guid) <= 0.0f))
+                if (m.isPet || !m.alive || m.charmed)
                     continue;
                 Unit* unit = me->GetMap()->GetUnit(m.guid);
+                if (!unit)
+                    continue;
+                bool const caster = ShieldValue::TypicalCastSec(m) > 0.0f;
+                // Heals on it are reduced (Mortal Strike; user 2026-11-29): the shield is not, so
+                // it is valued by what it absorbs like on a caster, the heal orders it competes
+                // with by their reduced heal (HealSpells::Estimate).
+                bool const reduced = unit->GetMaxNegativeAuraModifier(SPELL_AURA_MOD_HEALING_PCT) < 0;
+                if (!caster && !reduced && plan.doctrine.PullHealPoints(m.guid) <= 0.0f)
+                    continue;
                 // Weakened Soul gives shield immunity; one shield at a time. In sight (as the
                 // heal targets): out of it the shield failed every 0.6 s for 3 s
                 // (rivendare-20261129-151545).
-                if (!unit || unit->IsImmuneToMechanic(MECHANIC_SHIELD) || unit->HasAura(shield->Id) ||
+                if (unit->IsImmuneToMechanic(MECHANIC_SHIELD) || unit->HasAura(shield->Id) ||
                     (unit != me && !me->IsWithinLOSInMap(unit)) || !bot->CanTryToCastSpell(unit, shield))
                     continue;
-                ShieldValue::Result v = caster ? ShieldValue::Of(world, m, absorb) : ShieldValue::Result();
+                ShieldValue::Result v = caster || reduced ? ShieldValue::Of(world, m, absorb) : ShieldValue::Result();
                 float const pull = PullGain(bot, world, plan, unit, shield);
                 v.benefit += pull;
                 float const net = v.benefit - cost;
@@ -773,6 +834,7 @@ namespace Commander
                     bestNet = net;
                     bestValue = v;
                     bestPulls = pull > 0.0f;
+                    bestReduced = reduced && !caster;
                 }
             }
             if (!best)
@@ -783,6 +845,7 @@ namespace Commander
             p.tier = ProposalTier::Assigned;
             p.source = "heal";
             p.reason = bestPulls ? "pull heal: shield it, brings the enemies on it to me" :
+                       bestReduced ? "heals on it are reduced: shield it" :
                        best->guid == self.guid ? "hits push my casts back: shield myself"
                                                : "hits push a caster back: shield it";
             p.action.type = BotActionType::Cast;
@@ -829,13 +892,14 @@ namespace Commander
         // A heal boost that makes the next heal bigger or free is ready (Inner Focus, Divine
         // Favor; user 2026-11-15: Divine Favor as Inner Focus): the deficit the lift waits for,
         // so the boosted biggest heal (crit counted) fills it (HealPlan::Target::boostDeficit).
-        // Not Nature's Swiftness (instant: emergencies only). 0 = none ready.
-        float BoostWait(TeamBotAI const* bot, std::vector<HealPlan::Option> const& options)
+        // Not Nature's Swiftness (instant: emergencies only). 0 = none ready. A free boost while
+        // the mana does not last the fight (`manaShort`, HealPlan::Boost::spendNow): no wait.
+        float BoostWait(TeamBotAI const* bot, std::vector<HealPlan::Option> const& options, bool manaShort)
         {
             Player* me = bot->me;
             for (HealBoostSpell const& s : bot->Kit().HealBoosts())
             {
-                if (!s.spell || s.instant)
+                if (!s.spell || s.instant || (s.free && manaShort))
                     continue;
                 // Ready for the coming heal: the global cooldown of the heal before does not
                 // count (it ended the wait in every tick between two heals).
@@ -850,7 +914,7 @@ namespace Commander
                 // The heals PickBoosted takes outside an emergency.
                 float biggest = 0.0f;
                 for (HealPlan::Option const& o : options)
-                    if (!o.emergencyOnly && o.hotSec <= 0.0f)   // never boosted (HealPlan::PickBoosted)
+                    if (!o.emergencyOnly && o.hotSec <= 0.0f && (!o.freeOnly || b.free))   // HealPlan::PickBoosted
                         biggest = std::max(biggest, HealPlan::BoostedHeal(o, b));
                 return biggest * (1.0f - HealPlan::OVERHEAL_MAX);
             }
@@ -859,7 +923,7 @@ namespace Commander
 
         // A ready heal boost that suits this heal (HealPlan::PickBoosted): the option to cast
         // with it, and the boost; -1 = none.
-        int PickBoost(TeamBotAI const* bot, Candidate const& c, int picked,
+        int PickBoost(TeamBotAI const* bot, Candidate const& c, int picked, bool manaShort,
                       SpellEntry const*& boostSpell, HealPlan::Boost& boost)
         {
             Player* me = bot->me;
@@ -874,6 +938,7 @@ namespace Commander
                 b.free = s.free;
                 b.critChance = s.critChance;
                 b.instant = s.instant;
+                b.spendNow = s.free && manaShort;
                 int const index = HealPlan::PickBoosted(c.target, c.assessment, c.options, picked, b);
                 if (index < 0)
                     continue;
@@ -953,8 +1018,13 @@ namespace Commander
         float const tension = ManaBudgetBehavior::ComputeBudget(bot, world, budget) ? budget.tension : 0.0f;
         float const manaPct = myFacts->maxMana ? float(myFacts->mana) * 100.0f / float(myFacts->maxMana) : 100.0f;
         healer.manaWeight = HealPlan::ManaWeight(tension, manaPct);
+        // Always for the paladin; for the others once the targets are known (header "Steady").
         healer.steady = bot->Kit().HealsSteadily();
         healer.fiveSecondLeftSec = float(myFacts->fiveSecondRuleMs) / 1000.0f;
+        // The mana does not last the fight: a free boost is spent now (HealPlan::Boost::spendNow).
+        bool const manaShort = tension > 1.0f;
+        // Heals that cost more than the mana left are options for a free boost (Option::freeOnly).
+        bool const freeBoost = FreeBoostReady(bot);
         // The healer's own coming lockout (an area stun on the party): the last heal before it
         // must carry its targets through it (HealPlan::Healer::NextChanceSec).
         if (IncomingTimeline::Lockout const* lockout = IncomingTimeline::Of(world, *myFacts).NextLockout())
@@ -986,9 +1056,22 @@ namespace Commander
                     continue;
                 if (use == HealUse::SettledOnly)
                 {
-                    // A pure HoT on a settled gap: valued with the direct heals (HealPlan.h).
-                    if (!c.settled || o.amount.direct > 0.0f || o.amount.periodic <= 0.0f || o.amount.periodicSec <= 0.0f)
+                    if (o.amount.direct > 0.0f || o.amount.periodic <= 0.0f || o.amount.periodicSec <= 0.0f)
                         continue;
+                    {
+                        // Any member (a tank too) that keeps losing health: a low rank by HotPlan
+                        // (the ticks within the damage), only while the healer heals steadily
+                        // (header "Steady", user 2026-11-29).
+                        HotPlan::HotOption h;
+                        h.total = o.amount.periodic;
+                        h.need = c.Missing() + c.target.intake * o.amount.periodicSec * HotPlan::MATCH_SHARE;
+                        h.mana = o.mana;    // steady: no five second rule cost (HealPlan::CastCost)
+                        c.steadyHots.push_back(h);
+                        c.steadyHotSpells.push_back(o.spell);
+                    }
+                    if (!c.settled)
+                        continue;
+                    // A pure HoT on a settled gap: also valued with the direct heals (HealPlan.h).
                     HealPlan::Option p;
                     p.heal = o.amount.periodic;
                     p.mana = o.mana;
@@ -1034,23 +1117,55 @@ namespace Commander
                 c.spells.push_back(o.spell);
             }
         };
+        // With a free boost ready: the direct heals ChooseHeal left out only for their mana
+        // (HealPlan::Option::freeOnly; user 2026-11-29). No Chain Heal jumps (no free boost).
+        auto const addFreeOnly = [&](Candidate& c)
+        {
+            if (!freeBoost)
+                return;
+            for (SpellEntry const* spell : bot->m_spellListDirectHeal)
+            {
+                if (!HealSpells::IsSingleTargetHeal(spell) ||
+                    std::find(c.spells.begin(), c.spells.end(), spell) != c.spells.end())
+                    continue;
+                HealUse const use = kit.CombatHealUse(spell);
+                if (use != HealUse::Normal && use != HealUse::EmergencyOnly)
+                    continue;
+                if (!CastableIfFree(bot, c.unit, spell))
+                    continue;
+                HealSpells::Amount const amount = HealSpells::Estimate(me, c.unit, spell);
+                if (amount.direct <= 0.0f)
+                    continue;
+                HealPlan::Option p;
+                p.heal = amount.direct;
+                if (amount.periodic > 0.0f)
+                    p.heal += std::min(amount.periodic, c.target.intake * amount.periodicSec * HealSpells::HOT_INCOMING_SHARE);
+                p.mana = HealSpells::ManaCost(me, spell);
+                p.castSec = landSec(float(spell->GetCastTime(me)) / 1000.0f);
+                p.emergencyOnly = use == HealUse::EmergencyOnly;
+                p.freeOnly = true;
+                c.options.push_back(p);
+                c.spells.push_back(spell);
+            }
+        };
         for (PartyMemberFacts const& m : world.party)
         {
             if (!m.alive || m.charmed)
                 continue;
             Unit* unit = me->GetMap()->GetUnit(m.guid);
-            // A steady healer heals before the hits: full targets too (HealPlan.h). As far as
-            // its heals reach (ChooseHeal checks each one's range): the 30 yd of the old
-            // rotations left a tank 37 yd off unhealed for 35 s while the healer stood out of
-            // Unholy Aura in its real 40 yd range (rivendare-20261129-151545).
-            if (!unit || !bot->IsValidHealTarget(unit, healer.steady ? 101.0f : 100.0f, CombatBotBaseAI::HEAL_SEARCH_YD))
+            // Full targets too: a steady healer heals before the hits (HealPlan.h); for the
+            // others they only count for the rest window and are dropped below (header
+            // "Steady"). As far as its heals reach (ChooseHeal checks each one's range): the 30
+            // yd of the old rotations left a tank 37 yd off unhealed for 35 s while the healer
+            // stood out of Unholy Aura in its real 40 yd range (rivendare-20261129-151545).
+            if (!unit || !bot->IsValidHealTarget(unit, 101.0f, CombatBotBaseAI::HEAL_SEARCH_YD))
                 continue;
 
             // Castable single-target heals; a HoT of the healer's own that is up is left out
             // (CombatBotBaseAI::ChooseHeal: not refreshed early, not put on twice).
             HealChoice choice;
             bot->ChooseHeal(unit, choice, false);
-            if (choice.options.empty())
+            if (choice.options.empty() && !freeBoost)
                 continue;
 
             Candidate c;
@@ -1084,10 +1199,14 @@ namespace Commander
             if (c.settled)
                 c.target.health = std::min(c.target.maxHealth, c.target.health + HotSurplus(world, m));
             c.target.chained = directives.IsHealChain(m.guid, now, tickMs + CHAIN_GAP_MS);
+            c.full = c.rawHealth >= c.target.maxHealth;
             addOptions(c, choice, &m);
+            addFreeOnly(c);
+            if (c.options.empty() && c.hots.empty() && c.steadyHots.empty())
+                continue;
             c.eat = EatOf(bot, unit, m);
             c.target.waitDeficit = HotPlan::WaitDeficit(c.eat);
-            c.target.boostDeficit = BoostWait(bot, c.options);
+            c.target.boostDeficit = BoostWait(bot, c.options, manaShort);
             c.assessment = HealPlan::Assess(c.target, healer, c.options);
             all.push_back(std::move(c));
         }
@@ -1100,12 +1219,11 @@ namespace Commander
             if (!a.protect || !a.health)
                 continue;
             Unit* unit = me->GetMap()->GetUnit(a.guid);
-            if (!unit || !unit->IsAlive() ||
-                !bot->IsValidHealTarget(unit, healer.steady ? 101.0f : 100.0f, CombatBotBaseAI::HEAL_SEARCH_YD))
+            if (!unit || !unit->IsAlive() || !bot->IsValidHealTarget(unit, 101.0f, CombatBotBaseAI::HEAL_SEARCH_YD))
                 continue;
             HealChoice choice;
             bot->ChooseHeal(unit, choice, false);
-            if (choice.options.empty())
+            if (choice.options.empty() && !freeBoost)
                 continue;
 
             Candidate c;
@@ -1127,11 +1245,59 @@ namespace Commander
             else
                 c.target.timeToDie = c.target.worstTimeToDie = c.target.timeToReserve = HealPlan::NO_LIMIT;
             c.target.chained = directives.IsHealChain(a.guid, now, tickMs + CHAIN_GAP_MS);
+            c.full = c.rawHealth >= c.target.maxHealth;
             addOptions(c, choice, nullptr);
-            c.target.boostDeficit = BoostWait(bot, c.options);
+            addFreeOnly(c);
+            if (c.options.empty() && c.hots.empty() && c.steadyHots.empty())
+                continue;
+            c.target.boostDeficit = BoostWait(bot, c.options, manaShort);
             c.assessment = HealPlan::Assess(c.target, healer, c.options);
             all.push_back(std::move(c));
         }
+
+        // Steady by facts (header "Steady", user 2026-11-29): the rest a lift + rest rhythm
+        // would get between lifts is shorter than the five second rule, so it never regains
+        // anything by resting: heal steadily instead (the heals start before the hits and are
+        // cancelled just before landing when not needed, BotAction::preCast). Members being hit
+        // count, pets that hold no enemy do not (their gap may wait).
+        if (!healer.steady)
+        {
+            std::vector<HealPlan::RestDemand> demands;
+            for (Candidate const& c : all)
+            {
+                HealPlan::RestDemand d;
+                d.intake = c.target.intake;
+                if (c.last || d.intake <= 0.0f || !HealPlan::LiftDeficit(c.target, healer, c.options, d.deficit, d.efficientHps))
+                    continue;
+                demands.push_back(d);
+            }
+            float const restSec = HealPlan::RestWindowSec(demands);
+            bool const steady = restSec < HealPlan::FIVE_SECOND_RULE_SEC;
+            if (Trace::On() && !demands.empty())
+                Trace::Emit("healsteady", Trace::Format("rest between lifts %.1f s: %s", TraceSec(restSec),
+                                                        steady ? "heal steadily" : "lift and rest"),
+                            Trace::Format("{\"rest\":%.2f,\"members\":%u,\"steady\":%s}", TraceSec(restSec),
+                                          uint32(demands.size()), steady ? "true" : "false"));
+            if (steady)
+            {
+                healer.steady = true;
+                for (Candidate& c : all)
+                    c.assessment = HealPlan::Assess(c.target, healer, c.options);
+            }
+        }
+        if (healer.steady)
+        {
+            // Priest Renew on a member that keeps losing health: a low rank (HotPlan by mana).
+            for (Candidate& c : all)
+                if (!c.steadyHots.empty() && c.hots.empty())
+                {
+                    c.hots = std::move(c.steadyHots);
+                    c.hotSpells = std::move(c.steadyHotSpells);
+                    c.hotsByMana = true;
+                }
+        }
+        else
+            all.erase(std::remove_if(all.begin(), all.end(), [](Candidate const& c) { return c.full; }), all.end());
 
         if (Trace::On())
             for (Candidate const& c : all)
@@ -1179,7 +1345,7 @@ namespace Commander
         }
         // A party heal before the single-target heals, also when no single gap reached its
         // deficit yet (several small gaps together).
-        if (!heldByPull && ProposePartyHeal(bot, world, healer, all, checkAggro, landSec, out))
+        if (!heldByPull && ProposePartyHeal(bot, world, healer, all, checkAggro, manaShort, landSec, out))
             return;
         for (Candidate* pc : candidates)
         {
@@ -1208,7 +1374,7 @@ namespace Commander
             // A ready heal boost that suits this heal: cast with the heal it waits for.
             SpellEntry const* boostSpell = nullptr;
             HealPlan::Boost boost;
-            int const boosted = PickBoost(bot, c, index, boostSpell, boost);
+            int const boosted = PickBoost(bot, c, index, manaShort, boostSpell, boost);
             if (boosted >= 0)
                 index = boosted;
             if (index < 0)
@@ -1245,6 +1411,9 @@ namespace Commander
             p.action.target = c.guid;
             p.action.spell = c.spells[index];
             p.action.prepSpell = boostSpell;
+            p.action.prepResets = o.freeOnly;           // castable once the free boost is up
+            p.action.preCast = healer.steady;           // CastWatch's snipe (header "Steady")
+            p.action.pullAccepted = o.pulls;            // an emergency that had no other heal in time
             // Benefit: the health it restores, plus the death it prevents when the target would
             // not last until the next chance to heal it. Cost: the overheal and the mana (none
             // with a free boost). A chained heal's jumps count on both sides (Option::otherHeal).

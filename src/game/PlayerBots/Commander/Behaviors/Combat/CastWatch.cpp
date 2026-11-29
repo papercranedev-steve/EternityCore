@@ -1,5 +1,6 @@
 #include "Commander/Behaviors/Combat/CastWatch.h"
 #include "Commander/Behaviors/Combat/ThreatBehavior.h"
+#include "Commander/BotDirectives.h"
 #include "Commander/Classes/ClassKit.h"
 #include "Commander/Perception/Forecast/ThreatView.h"
 #include "Commander/Perception/Values/ValueModel.h"
@@ -138,24 +139,34 @@ namespace CastWatch
             return true;
         }
 
-        // 2. A steady healer's heal about to land on a target that was not hit as expected
-        // (it starts before the hits, HealPlan.h): cancelled, no mana spent; the heal module
+        // The heal module's order this cast came from, if any (BotAction::preCast, pullAccepted).
+        BotDirectives::OrderedHeal order;
+        bool const ordered = bot->Directives().OrderedHealOf(targetGuid, info->Id, now, order);
+
+        // 2. A heal started before the hits (a steady healer, HealPlan.h) about to land on a
+        // target that was not hit as expected: cancelled, no mana spent; the heal module
         // starts the next one.
-        if (!state.periodic && leftMs <= SNIPE_LEFT_MS && bot->Kit().HealsSteadily() &&
-            missingAtLanding < SNIPE_KEEP_FRACTION * heal)
+        bool const preCast = bot->Kit().HealsSteadily() || (ordered && order.preCast);
+        if (!state.periodic && leftMs <= SNIPE_LEFT_MS && preCast && missingAtLanding < SNIPE_KEEP_FRACTION * heal)
         {
             me->InterruptSpell(CURRENT_GENERIC_SPELL, true);
             state.spell = nullptr;
             return true;
         }
 
-        // 3. The heal would now pull an enemy off its holder.
-        if (me->IsInCombat() && sCommanderMgr.IsModuleEnabled("threat") &&
+        // 3. The heal would now pull an enemy off its holder. A heal module order: by the
+        // module's own measure (ThreatBehavior::HealPullLossOf, an enemy meant to come to the
+        // healer is no loss), and never when the order took the pull knowingly. Until
+        // 2026-11-29 the bare headroom check cancelled the Rivendare pull heals and emergency
+        // heals 0.2 s in, and the module cast the same heal again (rivendare-20261129-191909).
+        if (me->IsInCombat() && sCommanderMgr.IsModuleEnabled("threat") && !(ordered && order.pullAccepted) &&
             !(state.aggroCancelTarget == targetGuid &&
               WorldTimer::getMSTimeDiff(state.aggroCancelMs, now) < AGGRO_CANCEL_COOLDOWN_MS))
         {
             float const effective = std::min(missingAtLanding, heal);
-            if (PullsAggro(me, world, target, info, effective))
+            bool const pulls = ordered ? ThreatBehavior::HealPullLossOf(bot, world, target, info, effective) > 0.0f
+                                       : PullsAggro(me, world, target, info, effective);
+            if (pulls)
             {
                 me->InterruptSpell(CURRENT_GENERIC_SPELL, true);
                 state.spell = nullptr;

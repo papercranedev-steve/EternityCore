@@ -66,8 +66,11 @@ namespace HotPlan
         Pet,        // the least mana per health healed
     };
 
-    // Index of the rank to cast, -1 = none fits.
-    int PickHot(std::vector<HotOption> const& options, HotTarget target);
+    // Index of the rank to cast, -1 = none fits. `byMana`: on anyone the least mana per health
+    // healed, as on a pet (a tank still not below TANK_MIN_RANK_SHARE): priest Renew on a member
+    // that keeps losing health (HealPlanBehavior, user 2026-11-29: its high ranks heal less per
+    // mana than the direct heals, the low ones far more).
+    int PickHot(std::vector<HotOption> const& options, HotTarget target, bool byMana = false);
 
     // The HoT the eat spell would take off the target.
     struct Eat

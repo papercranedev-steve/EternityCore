@@ -82,7 +82,9 @@
  * within its horizon + Value::LostAction of the casting time their pushback would cost), cost =
  * its mana (ManaWorth, as the heals; heals are not charged their cast time either). A heal order next to the
  * heal of the tick, the arbiter takes the better; not while the pull holds. Not on Weakened Soul
- * or an active shield. (Until 2026-11-28: only on itself below 50% health before a cast heal,
+ * or an active shield. Also on a member whose heals are reduced (SPELL_AURA_MOD_HEALING_PCT,
+ * Mortal Strike; user 2026-11-29), valued by what it absorbs the same way: the heal orders on it
+ * count their reduced heal (HealSpells::Estimate), the shield's absorb is not reduced. (Until 2026-11-28: only on itself below 50% health before a cast heal,
  * valued by the absorb alone.) The rotation's own shield casts stand down.
  *
  * Pull heal (Rivendare script doc 3.1, user 2026-11-29): a member the boss module stamped
@@ -117,10 +119,33 @@
  * priests: ControlsSelfHealOf); nothing else of this module runs for them. Not among the
  * heals Pick chooses from.
  *
- * Steady healers (ClassKit::HealsSteadily, paladin; user 2026-11-16): no lift + rest rhythm, a
- * heal starts once the efficient one lands on a deficit (full targets being hit included), the
- * rank by mana per health; with Divine Favor ready a target being hit is held for the boosted
- * big heal (HealPlan.h); CastWatch cancels one about to land as overheal (HealPlan.h).
+ * Steady (ClassKit::HealsSteadily, paladin, user 2026-11-16; any healer by facts, user
+ * 2026-11-29, rivendare-20261129-191909): no lift + rest rhythm, a heal starts once the
+ * efficient one lands on a deficit (full targets being hit included), the rank by mana per
+ * health; with Divine Favor ready a target being hit is held for the boosted big heal
+ * (HealPlan.h); CastWatch cancels one about to land as overheal (snipe: every order of a steady
+ * healer is BotAction::preCast). A healer that is not always steady heals steadily while the
+ * rest a lift + rest rhythm would get between lifts is shorter than the five second rule
+ * (HealPlan::RestWindowSec over the members being hit, full ones too; pets that hold no enemy
+ * do not count): resting would regain nothing. Trace "healsteady". While steady, priest Renew
+ * also goes on any member (a tank too) that keeps losing health, a full one too: HotPlan's
+ * rule that the ticks fit within the damage over its duration, the rank by mana per health
+ * (HotPlan::PickHot byMana; a tank not below TANK_MIN_RANK_SHARE). Not in the lift + rest
+ * rhythm: there its five second rule cost (HealPlan::CastCost) outweighs the low rank's mana.
+ *
+ * Emergency heal (user 2026-11-29): the cheapest that brings the target back above its reserve
+ * until the next heal lands, the biggest only when none does (HealPlan.h "emergency").
+ *
+ * Inner Focus and mana (user 2026-11-29): with a free boost ready, the heals that cost more
+ * mana than the healer has are options too (HealPlan::Option::freeOnly, Prayer of Healing ranks
+ * likewise), only for the boosted heal (BotAction::prepResets: the boost goes up first, the heal
+ * is checked after it). While the mana does not last the fight (ManaBudget tension > 1) the
+ * boost does not wait for the biggest heal's gap (no Target::boostDeficit, no party heal hold):
+ * it goes on the most expensive heal that fits now (HealPlan::Boost::spendNow).
+ *
+ * Aggro mid-cast: a heal order says whether it took a pull knowingly (BotAction::pullAccepted:
+ * an emergency's pulling heal, a pull heal); CastWatch then does not cancel it, and checks the
+ * others by this module's measure (ThreatBehavior::HealPullLossOf).
  *
  * Inputs: Value::TakenDps (measured damage or the enemy melee prediction, whichever is larger),
  * PartyMemberFacts::takenBurst for the reserve, mana regeneration and the ManaBudget tension.

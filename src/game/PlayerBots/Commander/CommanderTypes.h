@@ -146,8 +146,17 @@ namespace Commander
         // cooldown doc .kiro/docs/2026-11-14-cooldowns.md 7). Not cast when `spell` cannot be.
         SpellEntry const* prepSpell = nullptr;
         // `prepSpell` ends `spell`'s cooldown (Cold Snap before Ice Block, Preparation before
-        // Vanish / Evasion; ClassKit::CooldownReset): `spell` is checked after it, not before.
+        // Vanish / Evasion; ClassKit::CooldownReset) or makes it affordable (Inner Focus on a
+        // heal that costs more mana than the bot has): `spell` is checked after it, not before.
         bool prepResets = false;
+        // A heal order's single-target heal (HealPlanBehavior), read back while it is cast
+        // (CastWatch, BotDirectives::OrderedHealOf):
+        //   preCast       started before the hits (steady healing): cancelled just before it
+        //                 lands when it would land mostly as overheal (snipe)
+        //   pullAccepted  the order knew it turns an enemy on the healer (an emergency with no
+        //                 other heal in time, a pull heal): not cancelled for that
+        bool preCast = false;
+        bool pullAccepted = false;
         // UseItem: the item entry.
         uint32 itemId = 0;
     };

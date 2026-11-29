@@ -10,8 +10,12 @@
  *             LANDING_MARGIN_SEC + one bot tick; 2026-11-17, the hits one by one; or, with a
  *             lockout of the healer ahead that a heal started now still lands before, before
  *             the first heal after the lockout lands: Healer::NextChanceSec, boss doc G7):
- *             the biggest heal that lands in time, mana ignored; one that does not pull aggro
- *             if any lands in time
+ *             of the heals that land in time, the cheapest (CastCost) that brings the target
+ *             back above its reserve and keeps it there until the next heal, cast right after
+ *             it, can land (user 2026-11-29, rivendare-20261129-191909: "the biggest that
+ *             lands in time" spent two thirds of the priest's mana on Greater Heal rank 5);
+ *             none does: the biggest that lands in time. One that does not pull aggro if any
+ *             lands in time
  *   urgent    (Assessment::cantWait, user 2026-11-29) being hit and the worst case time to die
  *             before the fastest heal lands when the healer first spends one global cooldown
  *             on something else (NextChanceSec(GCD_SEC + its cast)); also an emergency. Only
@@ -77,6 +81,21 @@
  *             over (Holy Light only when no Flash of Light rank holds). None holds: the fastest.
  *   cancel    a heal that would land mostly as overheal is cancelled just before it lands
  *             (CastWatch, snipe): no mana is spent on a cancelled cast.
+ *   deficit   (Assess, steady) the most efficient direct heal: a HoT (Renew) lands at once and
+ *             would never let a cast start before the hits.
+ * Steady by facts (user 2026-11-29, rivendare-20261129-191909; RestWindowSec): any healer heals
+ * steadily while a lift + rest rhythm would not rest long enough for spirit regeneration. Each
+ * member being hit needs a lift every LiftDeficit / its damage per second (the deficit capped at
+ * its safe deficit: past it, it is an emergency); the members reach theirs on their own clocks,
+ * so the lifts of all of them come at lifts = sum of damage per second / deficit, and casting
+ * them takes busy = sum of damage per second / the heal per second of their efficient direct
+ * heal of the time. The average rest between two lifts is (1 - busy) / lifts. Below
+ * FIVE_SECOND_RULE_SEC the rule rarely ends: resting buys little regeneration, only bigger gaps
+ * and bigger heals. The paladin heals steadily always.
+ * That fight (damage per second over its first 68 s: tank 171, rogue 122, player 75, priest 53;
+ * Greater Heal rank 5 the efficient heal at ~914/s): busy 0.47, lifts 0.20/s, rest 2.6 s, steady;
+ * the priest's casts left one gap of 5 s in 68 s. Taking the shortest single cycle instead, as if
+ * all lifts came together, gave 7-8 s and lift + rest.
  */
 
 #ifndef MANGOS_COMMANDER_HEAL_PLAN_H
@@ -170,6 +189,10 @@ namespace HealPlan
         // lands on the health missing plus HOT_INTAKE_SHARE of the damage over hotSec; a lift
         // with it needs its heal per second above the damage, not LIFT_MAX_SEC.
         float hotSec = 0.0f;
+        // Costs more mana than the healer has: castable only with a free boost (Inner Focus;
+        // user 2026-11-29: Inner Focus took Greater Heal rank 1 at 501 mana, rank 5 costs 603).
+        // Only PickBoosted with Boost::free takes it.
+        bool freeOnly = false;
         // Filled by Pick.
         float effective = 0.0f;     // heal capped at the health missing when it lands
     };
@@ -205,6 +228,9 @@ namespace HealPlan
     // What a cast of `o` started now costs in mana: its mana plus the spirit regeneration it
     // takes away (user 2026-11-28, party heal doc): the five second rule then runs from its
     // landing, so (regen - regenCasting) x (5 - the part of the rule still left at landing).
+    // A steady healer: its mana only (it does not rest, the rule never ends either way; user
+    // 2026-11-29: with the term, two heals of the same cast time differed by a fixed regen
+    // charge and Greater Heal rank 5 beat the cheaper ranks).
     // The lift + rest cycle (CycleManaRate) counts the rest on its own and does not use it.
     float CastCost(Healer const& h, Option const& o);
     // `o`'s heal capped at the health missing when it lands (a pure HoT: when its ticks land,
@@ -212,6 +238,23 @@ namespace HealPlan
     float EffectiveAtLanding(Target const& t, Option const& o);
 
     Assessment Assess(Target const& t, Healer const& h, std::vector<Option> const& options);
+
+    // The missing health at which a lift + rest healer starts a lift on `t` (header "deficit",
+    // not steady), and the heal per second of the efficient direct heal it would cast; false =
+    // no direct heal to lift with.
+    bool LiftDeficit(Target const& t, Healer const& h, std::vector<Option> const& options,
+                     float& deficit, float& efficientHps);
+
+    // One member being hit, for RestWindowSec.
+    struct RestDemand
+    {
+        float intake = 0.0f;        // damage per second
+        float deficit = 0.0f;       // LiftDeficit
+        float efficientHps = 0.0f;  // LiftDeficit
+    };
+    // Header "Steady by facts": the rest a lift + rest rhythm would get between lifts, seconds
+    // (NO_LIMIT = nobody is hit, 0 = the healing does not keep up).
+    float RestWindowSec(std::vector<RestDemand> const& demands);
 
     // Index of the heal to cast, -1 = none. Fills Option::effective.
     int Pick(Target const& t, Healer const& h, Assessment const& a, std::vector<Option>& options);
@@ -223,6 +266,10 @@ namespace HealPlan
         bool free = false;          // no mana (Inner Focus)
         float critChance = 0.0f;    // added crit chance (Inner Focus 0.25, Divine Favor 1)
         bool instant = false;       // the heal lands at once (Nature's Swiftness)
+        // The healer's mana does not last the fight (ManaBudget tension > 1; user 2026-11-29):
+        // a free boost goes on the most expensive heal that fits now instead of waiting for the
+        // biggest one's gap (rivendare-20261129-191909: held 58 s, then it saved 314 mana).
+        bool spendNow = false;
     };
     static constexpr float CRIT_MULT = 1.5f;
 
@@ -236,6 +283,8 @@ namespace HealPlan
     //            (1 - OVERHEAL_MAX): the boost waits for a deficit that one big heal fills
     //            (user 2026-11-14: Inner Focus waits for a big gap, then one big heal). In an
     //            emergency also only when it lands in time; otherwise only for a lift or chain.
+    //            A free boost with spendNow: the heal of the most mana whose boosted amount fits
+    //            that way now. Free-only options (Option::freeOnly) only with a free boost.
     int PickBoosted(Target const& t, Assessment const& a, std::vector<Option> const& options, int picked,
                     Boost const& b);
     // Expected heal of `o` with the boost's crit chance.

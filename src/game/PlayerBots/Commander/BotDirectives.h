@@ -158,11 +158,31 @@ namespace Commander
         }
         // The last heal the rotation cast from an order: a chain of heals on one target goes on
         // while the next one starts within `gapMs` after the previous one ended.
-        void NoteOrderedHeal(ObjectGuid target, uint32 nowMs, uint32 busyMs)
+        void NoteOrderedHeal(ObjectGuid target, uint32 nowMs, uint32 busyMs, BotAction const& order)
         {
             m_lastHealTarget = target;
             m_lastHealMs = nowMs;
             m_lastHealBusyMs = busyMs;
+            m_lastHealSpellId = order.spell ? order.spell->Id : 0;
+            m_lastHealPreCast = order.preCast;
+            m_lastHealPullAccepted = order.pullAccepted;
+        }
+        // The heal order whose single-target heal of `spellId` on `target` is being cast now
+        // (CastWatch; started within twice its cast time: pushback lengthens it). False = the
+        // cast is not one (the rotation's own).
+        struct OrderedHeal
+        {
+            bool preCast = false;
+            bool pullAccepted = false;
+        };
+        bool OrderedHealOf(ObjectGuid target, uint32 spellId, uint32 nowMs, OrderedHeal& out) const
+        {
+            if (m_lastHealTarget.IsEmpty() || m_lastHealTarget != target || m_lastHealSpellId != spellId ||
+                WorldTimer::getMSTimeDiff(m_lastHealMs, nowMs) > 2 * m_lastHealBusyMs)
+                return false;
+            out.preCast = m_lastHealPreCast;
+            out.pullAccepted = m_lastHealPullAccepted;
+            return true;
         }
         bool IsHealChain(ObjectGuid target, uint32 nowMs, uint32 gapMs) const
         {
@@ -341,6 +361,9 @@ namespace Commander
         ObjectGuid m_lastHealTarget;
         uint32 m_lastHealMs = 0;
         uint32 m_lastHealBusyMs = 0;
+        uint32 m_lastHealSpellId = 0;
+        bool m_lastHealPreCast = false;
+        bool m_lastHealPullAccepted = false;
         uint32 m_lastDecisionMs = 0;
         std::string m_lastDecision;
         ExecutedAction m_lastExecuted;
