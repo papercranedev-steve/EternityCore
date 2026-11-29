@@ -4,6 +4,7 @@
 #include "Commander/Perception/Values/ManaWorth.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
 #include "Commander/Perception/Profiles/ProfileStore.h"
+#include "Commander/Perception/Profiles/SpellTags.h"
 #include "Commander/Perception/Profiles/Tags.h"
 #include "Commander/Perception/Values/SwitchCost.h"
 #include "Commander/Perception/Tanks.h"
@@ -78,6 +79,15 @@ namespace ControlValue
             return false;
         // Bit convention of Creature::IsImmuneToSpell(Effect): 1 << (mechanic - 1).
         return !a.mechanicMask || (a.mechanicMask & ~profile->mechanicImmuneMask) != 0;
+    }
+
+    bool Holds(SpellEntry const* spell, uint32 entry)
+    {
+        std::shared_ptr<CreatureProfile const> profile = sProfileStore.GetCreature(entry);
+        if (!spell || !profile)
+            return true;
+        // Same rule as an interrupt on a stun-immune boss (CastValue::CanStop).
+        return !SpellTags::IsStopImmune(spell, profile->mechanicImmuneMask, profile->schoolImmuneMask);
     }
 
     std::vector<EnemyFacts const*> Targets(WorldModel const& world, PartyMemberFacts const& member,

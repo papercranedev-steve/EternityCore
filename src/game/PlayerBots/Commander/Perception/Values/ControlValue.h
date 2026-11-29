@@ -63,6 +63,8 @@
 #include <string>
 #include <vector>
 
+class SpellEntry;
+
 namespace Commander
 {
 namespace ControlValue
@@ -98,6 +100,12 @@ namespace ControlValue
     // `a` can work on a creature of this entry and type: creature type, mechanic and school
     // immunity. Range, sight and combat state are not checked.
     bool Affects(ControlAbility const& a, uint32 entry, uint32 creatureTypeMask);
+
+    // A root, stun or slow `spell` (Frost Nova, Hammer of Justice, Hamstring) holds a creature
+    // of this entry: false when creature_template makes it immune to every mechanic of the
+    // spell or to its school (a root-immune boss: the Frost Nova only deals its damage).
+    // Unknown creature: true.
+    bool Holds(SpellEntry const* spell, uint32 entry);
 
     // The enemies of ours the spell would control: the target for a single target spell;
     // every acting enemy within the radius of `member` it affects for an area one.

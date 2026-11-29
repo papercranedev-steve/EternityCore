@@ -5,6 +5,7 @@
 #include "Commander/Perception/Values/ManaWorth.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
 #include "Commander/Perception/Values/ValueModel.h"
+#include "SpellMgr.h"
 #include <algorithm>
 #include <cstdio>
 
@@ -22,6 +23,9 @@ namespace FleeStopValue
         Worth w;
         FleeFacts const& f = e.flee;
         if (!f.predicted || f.focusedPoints <= 0.0f)
+            return w;
+        // A stun, root or slow it is immune to does nothing (a catch-up is cast on the bot).
+        if (a.speedPct <= 0.0f && !ControlValue::Holds(sSpellMgr.GetSpellEntry(a.spellId), e.entry))
             return w;
         if (a.holdSec > 0.0f)
             w.benefit = KillsInHold(world, e, a) ? f.focusedPoints : 0.0f;

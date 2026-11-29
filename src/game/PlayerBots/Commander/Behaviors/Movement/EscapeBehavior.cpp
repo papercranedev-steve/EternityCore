@@ -221,8 +221,9 @@ namespace Commander
                 if (!bot->CanTryToCastSpell(me, spell))
                     return false;
                 float const radius = SpellRadius(spell);
+                // An immune chaser (a root-immune boss) keeps hitting: not held.
                 for (Chaser const& c : chasers)
-                    if (!c.rooted && me->IsWithinDistInMap(c.unit, radius))
+                    if (!c.rooted && me->IsWithinDistInMap(c.unit, radius) && ControlValue::Holds(spell, c.facts->entry))
                         held.push_back(c);
             }
             else
@@ -230,7 +231,7 @@ namespace Commander
                 float best = 0.0f;
                 for (Chaser const& c : chasers)
                 {
-                    if (c.rooted || !bot->CanTryToCastSpell(c.unit, spell) ||
+                    if (c.rooted || !ControlValue::Holds(spell, c.facts->entry) || !bot->CanTryToCastSpell(c.unit, spell) ||
                         (spell->TargetCreatureType && !(c.unit->GetCreatureTypeMask() & spell->TargetCreatureType)))
                         continue;
                     float const saved = SavedWhileAway(world, { c }, self, hold);

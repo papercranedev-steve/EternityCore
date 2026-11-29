@@ -10,6 +10,7 @@
 #include "Commander/Perception/Spatial/PackResolver.h"
 #include "Commander/Perception/Tanks.h"
 #include "Commander/Perception/Values/AreaValue.h"
+#include "Commander/Perception/Values/ControlValue.h"
 #include "Commander/Perception/Values/ManaWorth.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "Commander/Perception/WorldModel.h"
@@ -65,6 +66,9 @@ namespace Commander
             EnemyFacts const* facts = nullptr;
             float inRadiusSec = 0.0f;
             float inMeleeSec = 0.0f;
+            // The Frost Nova holds it (ControlValue::Holds): a root-immune one (a boss) keeps
+            // coming and is never "within" its hold.
+            bool novaHolds = true;
         };
 
         // The time line (header "When").
@@ -83,7 +87,7 @@ namespace Commander
                 for (Runner const& r : runners)
                 {
                     EnemyFacts const& e = *r.facts;
-                    if (novaInSec >= 0.0f && t >= novaInSec && r.inRadiusSec <= t)
+                    if (novaInSec >= 0.0f && t >= novaInSec && r.novaHolds && r.inRadiusSec <= t)
                         held += Value::HitLoss(world, e, *self, holdSec) + Value::HarassLoss(world, e, *self, holdSec);
                     if (r.inMeleeSec < t)
                     {
@@ -156,6 +160,7 @@ namespace Commander
                 x.inRadiusSec = Runners::ReachSec(*r.facts, self->pos, radius + r.facts->boundingRadius - RB::RADIUS_MARGIN_YD,
                                                   area, centre);
                 x.inMeleeSec = Runners::ArriveSec(*r.facts, self->pos, area, centre);
+                x.novaHolds = ControlValue::Holds(nova, r.facts->entry);
                 line.runners.push_back(x);
             }
             // Header "Killed": the area phase's next spell for it kills them, no room to keep
@@ -487,11 +492,12 @@ namespace Commander
         if (line.Best(world, HORIZON_SEC, worth) > ACT_SEC)
             return;     // a better moment comes: go on (header "When")
 
-        // Within the Frost Nova's radius now, and what holding them is worth.
+        // Within the Frost Nova's radius now and held by it (an immune one is not: step 1 then
+        // does not hold "all of them"), and what holding them is worth.
         float held = 0.0f;
         uint32 within = 0;
         for (Runner const& r : line.runners)
-            if (r.inRadiusSec <= ACT_SEC)
+            if (r.novaHolds && r.inRadiusSec <= ACT_SEC)
             {
                 ++within;
                 held += Value::HitLoss(world, *r.facts, *line.self, line.holdSec) +
