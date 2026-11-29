@@ -394,10 +394,11 @@ local function status(p, state, text, id)
 end
 
 -- best premade template: same class, highest level <= level, preferring the role
-local function pickPremade(kind, class, level, role)
+-- ('roleOnly': of the role or none)
+local function pickPremade(kind, class, level, role, roleOnly)
     local best, bestScore
     for _, t in ipairs(premades(class)) do
-        if t.kind == kind and t.level <= level then
+        if t.kind == kind and t.level <= level and not (roleOnly and t.role ~= role) then
             local score = t.level * 10 + ((t.role == role) and 5 or 0)
             if not best or score > bestScore then best, bestScore = t, score end
         end
@@ -413,9 +414,18 @@ end
 -- were flagged in combat with no enemy at finish() and ended up with weapons only.
 -- 'gearStage' (scenario field gear, e.g. "leveling"): a random set of that gear stage (u:gear,
 -- Shared/GearStages) instead of the premade gear template, which is twink gear below 60.
+-- Spec: a bot's own role only. Below 60 the priest and warrior templates are damage twink specs
+-- (no holy or protection one), and taking them made every healer priest shadow and every tank
+-- warrior arms (user, 2026-11-30). Without one the bot keeps the talents it was made with
+-- (CombatBotBaseAI::LearnPremadeSpecForClass: toward its role's template up).
 local function applyPremades(u, level, role, gm, gearStage)
-    local spec = pickPremade("spec", u:class(), level, role)
-    if spec then u:premade("spec", spec.entry) end
+    local roleOnly = u:isbot() and role ~= "auto"
+    local spec = pickPremade("spec", u:class(), level, role, roleOnly)
+    if spec then
+        u:premade("spec", spec.entry)
+    elseif roleOnly then
+        spec = { level = level, role = role, kept = true }
+    end
     local gear
     if gearStage then
         u:combatstop()
@@ -446,7 +456,7 @@ local function premadeWarnings(u, role, spec, gear)
             out[#out + 1] = string.format("%s 的%s用了 %d 级 %s 模板", u:name(), kind, t.level, t.role)
         end
     end
-    check("天赋", spec)
+    if not (spec and spec.kept) then check("天赋", spec) end
     if not (gear and gear.stage) then check("装备", gear) end
     return out
 end

@@ -105,6 +105,37 @@ namespace FoodAndDrink
         return ItemSpell(proto, kind) && ItemUse::CanUse(player, proto);
     }
 
+    bool IsPlain(ItemPrototype const* proto, Kind kind)
+    {
+        SpellEntry const* spell = ItemSpell(proto, kind);
+        if (!spell || proto->RequiredReputationFaction)
+            return false;
+        // no other on-use spell (Dragonbreath Chili)
+        for (auto const& itemSpell : proto->Spells)
+            if (itemSpell.SpellId && itemSpell.SpellId != spell->Id)
+                return false;
+        // only restoring auras: a buff food's eating spell also triggers Well Fed (Monster
+        // Omelet 18234: effect 2 is SPELL_EFFECT_TRIGGER_SPELL)
+        for (uint32 i = 0; i < MAX_EFFECT_INDEX; ++i)
+        {
+            if (!spell->Effect[i])
+                continue;
+            if (spell->Effect[i] != SPELL_EFFECT_APPLY_AURA)
+                return false;
+            switch (spell->EffectApplyAuraName[i])
+            {
+                case SPELL_AURA_MOD_REGEN:
+                case SPELL_AURA_OBS_MOD_HEALTH:
+                case SPELL_AURA_MOD_POWER_REGEN:
+                case SPELL_AURA_OBS_MOD_MANA:
+                    break;
+                default:
+                    return false;
+            }
+        }
+        return true;
+    }
+
     bool Better(Player const* player, ItemPrototype const* a, ItemPrototype const* b, Kind kind)
     {
         float const rateA = RatePerSec(player, ItemSpell(a, kind), kind);

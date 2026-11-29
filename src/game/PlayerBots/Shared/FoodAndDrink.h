@@ -38,6 +38,10 @@ namespace BotShared
         // An item of that kind the player can eat / drink now (level, skill, reputation).
         bool IsUsable(Player const* player, ItemPrototype const* proto, Kind kind);
 
+        // Plain food / drink: anyone can have it (no reputation requirement) and it only restores
+        // (no Well Fed or other buff, no alcohol). Conjured food and water, the vendors' bread.
+        bool IsPlain(ItemPrototype const* proto, Kind kind);
+
         // Of two usable items of that kind, `a` is the better one: it restores faster, or the
         // same and is worth less (the cheaper one goes first).
         bool Better(Player const* player, ItemPrototype const* a, ItemPrototype const* b, Kind kind);

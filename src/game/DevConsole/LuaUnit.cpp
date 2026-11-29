@@ -50,6 +50,7 @@
 #include "Companions/Affinity/Gates.h"
 #include "Shared/Supplies.h"
 #include "Shared/Goods.h"
+#include "Shared/FoodAndDrink.h"
 #include "Shared/Crafting.h"
 #include "Shared/ClassTraining.h"
 #include "Shared/ClassQuestChains.h"
@@ -2198,17 +2199,31 @@ namespace DevConsole
 
     // The item to give for `goods`: the exact one, else the best one some vendor sells that the
     // player can use now (what a companion would buy, Shared/Vendor). 0 = none.
+    // Food and drink: plain ones only (FoodAndDrink::IsPlain: no reputation vendor's water, no
+    // Well Fed food), a mage's conjured ones included (user, 2026-11-30: a boss test's priest got
+    // water that needs reputation).
     static uint32 StockItemFor(Player const* p, BotShared::Goods::Spec const& goods)
     {
-        if (goods.kind == BotShared::Goods::Kind::Item)
+        namespace Goods = BotShared::Goods;
+        namespace FoodAndDrink = BotShared::FoodAndDrink;
+        if (goods.kind == Goods::Kind::Item)
             return goods.id;
+        bool const eaten = goods.kind == Goods::Kind::Food || goods.kind == Goods::Kind::Drink;
+        FoodAndDrink::Kind const eatKind = goods.kind == Goods::Kind::Food ? FoodAndDrink::Kind::Food : FoodAndDrink::Kind::Drink;
         ItemPrototype const* best = nullptr;
-        for (uint32 id : BotShared::Supplies::SoldByVendors())
+        auto consider = [&](ItemPrototype const* proto)
         {
-            ItemPrototype const* proto = sObjectMgr.GetItemPrototype(id);
-            if (proto && BotShared::Goods::Matches(p, goods, proto) && (!best || BotShared::Goods::Better(p, goods, proto, best)))
+            if (!proto || !Goods::Matches(p, goods, proto) || (eaten && !FoodAndDrink::IsPlain(proto, eatKind)))
+                return;
+            if (!best || Goods::Better(p, goods, proto, best))
                 best = proto;
-        }
+        };
+        for (uint32 id : BotShared::Supplies::SoldByVendors())
+            consider(sObjectMgr.GetItemPrototype(id));
+        if (eaten)
+            for (auto const& itr : sObjectMgr.GetItemPrototypeMap())
+                if (itr.second.Flags & ITEM_FLAG_CONJURED)
+                    consider(&itr.second);
         return best ? best->ItemId : 0;
     }
 

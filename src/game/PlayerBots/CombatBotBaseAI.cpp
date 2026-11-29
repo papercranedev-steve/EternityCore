@@ -2668,7 +2668,11 @@ void CombatBotBaseAI::LearnPremadeSpecForClass()
     // The highest template up to the bot's level, of its role if it has one. Before: without a
     // role (".partybot add rogue") and no template of exactly its level, a random one of all
     // lower levels (a level 55 rogue could get the level 19 spec).
-    auto pick = [this](bool above) -> PlayerPremadeSpecTemplate const*
+    // A role with no template up to the bot's level (healer priests and tank warriors only have
+    // the level 60 one, the 19-49 ones are damage twink specs) spends its points toward its own
+    // role's template up instead of taking another role's (user, 2026-11-30: every priest below
+    // 60 was shadow, every warrior tank arms).
+    auto pick = [this](bool above, bool anyRoleFallback) -> PlayerPremadeSpecTemplate const*
     {
         std::vector<PlayerPremadeSpecTemplate const*> vSpecs;
         for (const auto& itr : sObjectMgr.GetPlayerPremadeSpecTemplates())
@@ -2682,6 +2686,8 @@ void CombatBotBaseAI::LearnPremadeSpecForClass()
         {
             if (!anyRole && m_role == ROLE_INVALID)
                 continue;
+            if (anyRole && !anyRoleFallback)
+                break;
             std::vector<PlayerPremadeSpecTemplate const*> best;
             for (auto pSpec : vSpecs)
             {
@@ -2700,7 +2706,12 @@ void CombatBotBaseAI::LearnPremadeSpecForClass()
         return nullptr;
     };
 
-    if (PlayerPremadeSpecTemplate const* pSpec = pick(false))
+    PlayerPremadeSpecTemplate const* pSpec = pick(false, false);
+    PlayerPremadeSpecTemplate const* pRoleNext = pSpec ? nullptr : pick(true, false);
+    if (!pSpec && !pRoleNext)
+        pSpec = pick(false, true);
+
+    if (pSpec)
     {
         sObjectMgr.ApplyPremadeSpecTemplateToPlayer(pSpec->entry, me);
         if (m_role == ROLE_INVALID)
@@ -2709,12 +2720,18 @@ void CombatBotBaseAI::LearnPremadeSpecForClass()
         // Between two templates (a level 55 bot gets the level 49 one): the points left go the
         // way of the next template up, row by row, as far as they reach.
         if (me->GetFreeTalentPoints())
-            if (PlayerPremadeSpecTemplate const* pNext = pick(true))
+            if (PlayerPremadeSpecTemplate const* pNext = pick(true, true))
                 LearnTalentsTowards(*pNext);
     }
     else
     {
-        // Use gm command to learn spells on trainers and items.
+        // No template applied, so no spells from one either: the role's template up for the
+        // talents (random ones without), the trainer's spells and items by gm command.
+        if (pRoleNext)
+        {
+            me->ResetTalents(true);
+            LearnTalentsTowards(*pRoleNext);
+        }
         LearnRandomTalents();
         char trainerArgs[] = "";
         char itemArgs[] = "";
@@ -2725,16 +2742,27 @@ void CombatBotBaseAI::LearnPremadeSpecForClass()
 
 void CombatBotBaseAI::LearnTalentsTowards(PlayerPremadeSpecTemplate const& spec)
 {
-    // The template's talents (each spell is the talent's highest rank in it), top row first so
-    // every row's points are spent before the next row needs them.
+    // The template's talents (each spell is the talent's highest rank in it), its main tree (most
+    // points in the template) first, top row first in each tree so every row's points are spent
+    // before the next row needs them. Main tree first: a level 30 bot heading for holy-pve gets
+    // holy, not the first rows of discipline and holy half each.
     struct Step { TalentEntry const* talent; uint32 rank; };
     std::vector<Step> steps;
+    std::map<uint32, uint32> treePoints;
     for (uint32 spellId : spec.spells)
         if (TalentSpellPos const* pos = GetTalentSpellPos(spellId))
             if (TalentEntry const* talent = sTalentStore.LookupEntry(pos->talent_id))
+            {
                 steps.push_back({ talent, pos->rank });
-    std::stable_sort(steps.begin(), steps.end(), [](Step const& a, Step const& b)
+                treePoints[talent->TalentTab] += pos->rank + 1;
+            }
+    std::stable_sort(steps.begin(), steps.end(), [&treePoints](Step const& a, Step const& b)
     {
+        if (a.talent->TalentTab != b.talent->TalentTab)
+        {
+            uint32 const pa = treePoints[a.talent->TalentTab], pb = treePoints[b.talent->TalentTab];
+            return pa != pb ? pa > pb : a.talent->TalentTab < b.talent->TalentTab;
+        }
         return a.talent->Row < b.talent->Row;
     });
 
