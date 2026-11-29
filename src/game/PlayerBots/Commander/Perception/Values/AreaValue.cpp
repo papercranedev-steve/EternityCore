@@ -240,7 +240,10 @@ namespace AreaValue
         }
         out.invalid = "no target in the area";
         if (targets.empty())
+        {
+            out.noTarget = true;
             return out;
+        }
 
         // On the caster already (header "On the caster"): only while a tank is alive to take
         // them back (no tank: nobody else would, the spell's threat changes nothing).

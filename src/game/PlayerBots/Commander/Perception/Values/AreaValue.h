@@ -144,6 +144,7 @@ namespace Commander
         {
             bool valid = false;
             char const* invalid = nullptr;  // why not valid (the calculation trace)
+            bool noTarget = false;          // not valid: nobody in the area (a channel's ticks hit nothing)
             uint32 ticks = 0;               // judged
             float damage = 0.0f;            // of `ticks`
             float benefit = 0.0f;

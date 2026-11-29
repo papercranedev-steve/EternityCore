@@ -572,9 +572,11 @@ namespace Commander
                 if (m.isPet || !m.alive || m.charmed || ShieldValue::TypicalCastSec(m) <= 0.0f)
                     continue;
                 Unit* unit = me->GetMap()->GetUnit(m.guid);
-                // Weakened Soul gives shield immunity; one shield at a time.
+                // Weakened Soul gives shield immunity; one shield at a time. In sight (as the
+                // heal targets): out of it the shield failed every 0.6 s for 3 s
+                // (rivendare-20261129-151545).
                 if (!unit || unit->IsImmuneToMechanic(MECHANIC_SHIELD) || unit->HasAura(shield->Id) ||
-                    !bot->CanTryToCastSpell(unit, shield))
+                    (unit != me && !me->IsWithinLOSInMap(unit)) || !bot->CanTryToCastSpell(unit, shield))
                     continue;
                 ShieldValue::Result const v = ShieldValue::Of(world, m, absorb);
                 float const net = v.benefit - cost;
@@ -848,8 +850,11 @@ namespace Commander
             if (!m.alive || m.charmed)
                 continue;
             Unit* unit = me->GetMap()->GetUnit(m.guid);
-            // A steady healer heals before the hits: full targets too (HealPlan.h).
-            if (!unit || !bot->IsValidHealTarget(unit, healer.steady ? 101.0f : 100.0f))
+            // A steady healer heals before the hits: full targets too (HealPlan.h). As far as
+            // its heals reach (ChooseHeal checks each one's range): the 30 yd of the old
+            // rotations left a tank 37 yd off unhealed for 35 s while the healer stood out of
+            // Unholy Aura in its real 40 yd range (rivendare-20261129-151545).
+            if (!unit || !bot->IsValidHealTarget(unit, healer.steady ? 101.0f : 100.0f, CombatBotBaseAI::HEAL_SEARCH_YD))
                 continue;
 
             // Castable single-target heals; a HoT of the healer's own that is up is left out
@@ -906,7 +911,8 @@ namespace Commander
             if (!a.protect || !a.health)
                 continue;
             Unit* unit = me->GetMap()->GetUnit(a.guid);
-            if (!unit || !unit->IsAlive() || !bot->IsValidHealTarget(unit, healer.steady ? 101.0f : 100.0f))
+            if (!unit || !unit->IsAlive() ||
+                !bot->IsValidHealTarget(unit, healer.steady ? 101.0f : 100.0f, CombatBotBaseAI::HEAL_SEARCH_YD))
                 continue;
             HealChoice choice;
             bot->ChooseHeal(unit, choice, false);

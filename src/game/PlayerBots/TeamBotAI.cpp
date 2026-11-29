@@ -857,6 +857,8 @@ bool TeamBotAI::CastHealOrder()
         return false;
     if (DoCastWithStance(pTarget, action.spell) != SPELL_CAST_OK)
         return false;
+    // What finishing the cast is worth (Behaviors/CurrentAction.h reads the last executed one).
+    m_directives->NoteHealOrderCast(now);
     // A pure HoT starts no heal chain: the target is not topped up by it now, the next heal
     // waits for its deficit as usual. Nor does a party heal (Prayer of Healing, cast on the
     // healer itself).

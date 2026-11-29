@@ -1947,12 +1947,12 @@ bool CombatBotBaseAI::HealInjuredTarget(Unit* pTarget)
     return DoCastSpell(pTarget, choice.spell) == SPELL_CAST_OK;
 }
 
-bool CombatBotBaseAI::IsValidHealTarget(Unit const* pTarget, float healthPercent) const
+bool CombatBotBaseAI::IsValidHealTarget(Unit const* pTarget, float healthPercent, float maxYd) const
 {
     return (pTarget->GetHealthPercent() < healthPercent) &&
             me->IsValidHelpfulTarget(pTarget) &&
             me->IsWithinLOSInMap(pTarget) &&
-            me->IsWithinDist(pTarget, 30.0f);
+            me->IsWithinDist(pTarget, maxYd);
 }
 
 Unit* CombatBotBaseAI::SelectHealTarget(float selfHealPercent, float groupHealPercent) const

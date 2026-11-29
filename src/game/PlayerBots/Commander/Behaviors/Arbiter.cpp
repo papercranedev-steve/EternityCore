@@ -390,7 +390,7 @@ namespace Commander
             record.candidates.push_back(MakeRecord(Describe(bot, healOrders[i]), healOrders[i]));
             if (i == 0)
             {
-                directives.SetHealOrder(healOrders[i].action, healOrders[i].tier <= ProposalTier::Urgent,
+                directives.SetHealOrder(healOrders[i], healOrders[i].tier <= ProposalTier::Urgent,
                                         now, sCommanderMgr.GetBotUpdateInterval());
                 record.candidates.back().result = CandidateRecord::Result::OrderSet;
             }

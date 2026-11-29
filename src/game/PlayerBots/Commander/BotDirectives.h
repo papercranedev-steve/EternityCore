@@ -134,9 +134,10 @@ namespace Commander
             return s.durationMs && WorldTimer::getMSTimeDiff(s.startMs, nowMs) < s.durationMs;
         }
         // urgent: the order saves someone about to die (tier Urgent or above).
-        void SetHealOrder(BotAction const& action, bool urgent, uint32 nowMs, uint32 durationMs)
+        void SetHealOrder(Proposal const& order, bool urgent, uint32 nowMs, uint32 durationMs)
         {
-            m_healOrder = action;
+            m_healOrder = order.action;
+            m_healOrderExecuted = Executed(order, nowMs);
             m_healOrderUrgent = urgent;
             m_healOrderStartMs = nowMs;
             m_healOrderDurationMs = durationMs;
@@ -215,20 +216,22 @@ namespace Commander
         std::string const& GetLastDecision() const { return m_lastDecision; }
         uint32 GetLastDecisionMs() const { return m_lastDecisionMs; }
 
-        // `ownNet`: the proposal's net without what it paid for ending the bot's previous action
-        // (Proposal::interruptCost): the worth of this action itself.
+        // The arbiter executed `p` (its worth: Executed below).
         void NoteExecuted(Proposal const& p, uint32 nowMs)
         {
-            ExecutedAction a;
-            a.source = p.source;
-            a.type = p.action.type;
-            a.spell = p.action.spell;
-            a.timeMs = nowMs;
-            a.valued = p.valued;
-            a.net = p.valued ? p.benefit - (p.cost - p.interruptCost) : 0.0f;
+            ExecutedAction const a = Executed(p, nowMs);
             m_lastExecuted = a;
             if (a.type == BotActionType::MoveTo)
                 m_lastWalk = a;
+        }
+        // The heal step cast this tick's heal order (TeamBotAI::CastHealOrder): it is the last
+        // executed action, with the order's worth. Before 2026-11-29 a heal order never was, so
+        // its cast was worth only the cast time spent so far (CurrentAction "rotation") and a
+        // 1-point area step broke an emergency heal again and again (rivendare-20261129-151545).
+        void NoteHealOrderCast(uint32 nowMs)
+        {
+            m_lastExecuted = m_healOrderExecuted;
+            m_lastExecuted.timeMs = nowMs;
         }
         ExecutedAction const& GetLastExecuted() const { return m_lastExecuted; }
 
@@ -304,6 +307,23 @@ namespace Commander
                 m_castFailures.end());
         }
 
+        // `p` executed: its net without what it paid for ending the bot's previous action
+        // (Proposal::interruptCost), the worth of this action itself. A heal order's mana ranks
+        // it but does not drop it (Proposal::manaCost, the arbiter's drop rule), so it does not
+        // come off what finishing the heal is worth either (with it a heal netted <= 0).
+        static ExecutedAction Executed(Proposal const& p, uint32 nowMs)
+        {
+            ExecutedAction a;
+            a.source = p.source;
+            a.type = p.action.type;
+            a.spell = p.action.spell;
+            a.timeMs = nowMs;
+            a.valued = p.valued;
+            float const mana = p.kind == ProposalKind::HealOrder ? p.manaCost : 0.0f;
+            a.net = p.valued ? p.benefit - (p.cost - p.interruptCost - mana) : 0.0f;
+            return a;
+        }
+
         uint32 m_holdStartMs = 0;
         uint32 m_holdDurationMs = 0;
         char const* m_holdOwner = nullptr;
@@ -314,6 +334,7 @@ namespace Commander
         };
         std::array<TakeoverSlot, size_t(Takeover::Count)> m_takeovers{};
         BotAction m_healOrder;
+        ExecutedAction m_healOrderExecuted;     // the order as the last executed action, once cast
         bool m_healOrderUrgent = false;
         uint32 m_healOrderStartMs = 0;
         uint32 m_healOrderDurationMs = 0;

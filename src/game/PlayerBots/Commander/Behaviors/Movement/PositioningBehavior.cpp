@@ -542,6 +542,11 @@ namespace Commander
             bool outOfReach = false;
             if (!FindMove(bot, world, HazardZones::Get(world), ctx, gaveUp, step, zone, outOfReach))
                 return 0.0f;
+            // ... and one the arbiter keeps (benefit > cost): a healer's walk costs its healing,
+            // the step was dropped after each break, the heal started again and was broken 2 s
+            // later, so no heal landed on the dying tank for 7 s (rivendare-20261129-151545).
+            if (step.valued && step.benefit <= step.cost)
+                return 0.0f;
         }
         float benefit = waiting.points;
         bool const lethal = waiting.damage >= float(ctx.self->health);

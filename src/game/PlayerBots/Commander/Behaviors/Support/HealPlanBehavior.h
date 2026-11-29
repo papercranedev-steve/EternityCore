@@ -55,7 +55,8 @@
  * target misses its heal (or with two ticks left instead of a lift's cast). The lift of a target
  * whose HoT is about to be eaten waits for that deficit. A pure HoT starts no heal chain.
  *
- * Targets (alive, healable from here: line of sight, 30 yd), in this order:
+ * Targets (alive, healable from here: line of sight, a heal whose own range reaches them;
+ * until 2026-11-29 a flat 30 yd, short of the 40 yd heals), in this order:
  *  1. emergencies (being hit and at the reserve or dying within HealPlan::EMERGENCY_TTD_SEC),
  *     soonest death first;
  *  2. lifts and the target of a running chain, by time until they reach their reserve (members

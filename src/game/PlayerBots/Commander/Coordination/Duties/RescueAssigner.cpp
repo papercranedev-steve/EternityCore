@@ -83,6 +83,12 @@ namespace Commander
             // threat, area threat: still).
             if (plan.doctrine.Has(e.guid, STAMP_SELF_DESTRUCT))
                 continue;
+            // Doctrine NoHold (fodder, a trap swarm: TacticalDoctrine.h): the tank need not hold
+            // it, area spells and quick hitters kill it where it is (rivendare-20261129-151545:
+            // the tank walked off with Baron to win back a skeleton on the healer and pulled the
+            // boss's Unholy Aura onto the healer).
+            if (plan.doctrine.Has(e.guid, STAMP_NO_HOLD))
+                continue;
             // Doctrine (Stragglers.h): standing back and not hurting its victim enough for the
             // tank's going: the damage dealers' (user 2026-11-13).
             if (plan.doctrine.Has(e.guid, STAMP_DPS_ONLY))

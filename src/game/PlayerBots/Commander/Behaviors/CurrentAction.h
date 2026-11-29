@@ -11,7 +11,8 @@
  *             1. a module that values its own spell (IBehavior::ContinueValue: AreaDamageBehavior
  *                for its channel, the same tick plan as its channel watch);
  *             2. the arbiter's order it was cast for (BotDirectives::GetLastExecuted, same
- *                spell): the order's net, for a channel the share still to come (time left /
+ *                spell; a heal order too, once the heal step cast it, its mana not taken
+ *                off: NoteHealOrderCast): the order's net, for a channel the share still to come (time left /
  *                duration);
  *             3. otherwise (a rotation cast): a cast loses the time spent on it, a channel one
  *                global cooldown (the old CastBreak rule).

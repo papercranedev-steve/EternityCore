@@ -149,7 +149,11 @@ public:
     // the caster's next update, so until then the target shows no aura and a second buffer of
     // the same class would pick the same target. pMember may be a pet (no subgroup check).
     bool IsBuffPendingFromOther(Unit const* pMember, SpellEntry const* pSingleSpellEntry, SpellEntry const* pGroupSpellEntry) const;
-    bool IsValidHealTarget(Unit const* pTarget, float healthPercent = 100.0f) const;
+    // Below healthPercent, helpful, in sight and within maxYd (the old rotations' 30 yd).
+    bool IsValidHealTarget(Unit const* pTarget, float healthPercent = 100.0f, float maxYd = 30.0f) const;
+    // The longest heal range (40 yd heals; range talents): a heal search that checks each
+    // heal's own range afterwards (ChooseHeal -> CanTryToCastSpell) looks this far.
+    static constexpr float HEAL_SEARCH_YD = 45.0f;
     bool IsValidHostileTarget(Unit const* pTarget) const;
     // IsValidHostileTarget without "not under a control that breaks on damage" (PartyBotAI:
     // the bot sent to wake the last controlled enemy).

@@ -71,7 +71,17 @@ namespace Commander
             return SafeRoute::PathIsSafe(me, idle, spot, AB::MAX_PATH_DETOUR);
         }
 
-        // The bot's own area channel from now on: AreaValue on the ticks left (paid).
+        // Nothing left in the channel's area: its further ticks hit nobody (AreaValue "no
+        // target in the area"). Before 2026-11-29 that counted as "not judged" and the channel
+        // ran on: a Blizzard whose two skeletons died at its first tick channelled 6 s on the
+        // empty ground (rivendare-20261129-151545).
+        bool Empty(AreaValue::Result const& v)
+        {
+            return !v.valid && v.noTarget;
+        }
+
+        // The bot's own area channel from now on: AreaValue on the ticks left (paid). True when
+        // judged (Result::valid) or nothing is left in its area (Empty, net 0).
         bool RemainingChannel(TeamBotAI const* bot, WorldModel const& world, TeamPlan const& plan,
                               AreaValue::Result& out)
         {
@@ -112,7 +122,14 @@ namespace Commander
             r.forbidden = [&plan](EnemyFacts const& e) { return plan.AreaKeepsUnbroken(e); };
             r.noHold = [&plan](EnemyFacts const& e) { return plan.AreaFodder(e); };
             out = AreaValue::Evaluate(world, r);
-            return out.valid;
+            // Nobody in it now: judged where the enemies are two ticks on (a Blizzard put ahead
+            // of runners waits for them, AreaPlace::OnLead).
+            if (Empty(out))
+            {
+                r.inSec = std::min(2.0f * facts->periodSec, channel->GetCastedTime() / 1000.0f);
+                out = AreaValue::Evaluate(world, r);
+            }
+            return out.valid || Empty(out);
         }
 
         void ProposeAllyShield(TeamBotAI const* bot, WorldModel const& world, AreaCast const& a,
@@ -408,8 +425,9 @@ namespace Commander
         WorldModel const& world = commander->GetWorld();
         // Stop only when even the best number of further ticks loses points (the enemies it
         // turns, the tank sent away, the caster's own health under them).
+        // Nothing left in its area: stop too.
         AreaValue::Result v;
-        if (!RemainingChannel(bot, world, commander->GetPlan(), v) || v.net >= 0.0f)
+        if (!RemainingChannel(bot, world, commander->GetPlan(), v) || (!Empty(v) && v.net >= 0.0f))
             return false;
         uint32 const spellId = channel->m_spellInfo->Id;
         uint32 const leftMs = channel->GetCastedTime();
@@ -419,8 +437,11 @@ namespace Commander
         char what[64];
         snprintf(what, sizeof(what), "stop-channel spell%u", spellId);
         char reason[160];
-        snprintf(reason, sizeof(reason), "every further tick loses: %u ticks left (%.1f s), %u turning, turn loss %.1f, own health %.0f%%",
-            v.ticks, leftMs / 1000.0f, uint32(v.turning.size()), v.turnLoss, me->GetHealthPercent());
+        if (Empty(v))
+            snprintf(reason, sizeof(reason), "nothing left in its area: %.1f s left", leftMs / 1000.0f);
+        else
+            snprintf(reason, sizeof(reason), "every further tick loses: %u ticks left (%.1f s), %u turning, turn loss %.1f, own health %.0f%%",
+                v.ticks, leftMs / 1000.0f, uint32(v.turning.size()), v.turnLoss, me->GetHealthPercent());
         CandidateRecord r;
         r.source = "aoe";
         r.what = what;
