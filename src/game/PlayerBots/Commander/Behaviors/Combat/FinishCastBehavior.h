@@ -11,7 +11,8 @@
  *                     gave it instead (TargetDuty, DamageTargets "finishing"), else the
  *                     rotation on the same enemy, where Constraints::WastedCast refuses the cast
  *                     again: an Aimed Shot gives way to an Arcane Shot (auto shot goes on), a
- *                     Frostbolt with nothing else to do to waiting (mana kept).
+ *                     Frostbolt with nothing else to do to waiting (mana kept), or a Fire
+ *                     Blast when it kills (KillShotBehavior).
  * Starting such a cast is refused by Constraints::WastedCast. Proposes nothing.
  */
 

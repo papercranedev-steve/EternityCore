@@ -54,7 +54,7 @@ namespace Commander
         TargetDuty const* duty = plan.FindTargetFor(self);
         reason = duty && !duty->enemy.IsEmpty() && duty->enemy != wasted->guid
             ? "the others kill its target first: on to the next"
-            : "the others kill its target first: an instant spell instead";
+            : "the others kill its target first: stop, keep the mana";
         return Value::LostAction(world, *facts, float(castLeftMs) / 1000.0f);
     }
 

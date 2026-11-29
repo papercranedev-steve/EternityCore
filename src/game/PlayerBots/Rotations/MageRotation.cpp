@@ -19,8 +19,9 @@
  * Snap only to reset it (team rescue), Blink / Frost Nova / running from melee
  * (EscapeBehavior), Counterspell (InterruptBehavior), Polymorph (crowd control), Combustion,
  * Arcane Power, Presence of Mind + Pyroblast (BurstBehavior).
- * No Fire Blast (user 2026-11-14, strat-20261114-180150: "while moving" took the GCD just as
- * the area caster needed Frost Nova; how to use it is decided later).
+ * No Fire Blast here (user 2026-11-14, strat-20261114-180150: "while moving" took the GCD just
+ * as the area caster needed Frost Nova): since 2026-11-29 it is the Commander's kill shot
+ * (ClassKit::KillShot, KillShotBehavior: on what it kills).
  * Evocation is the Commander's call (ManaBudgetBehavior self restore), not the rotation's.
  * Scorch is not cast: without Improved Scorch it does less per cast than the filler.
  *

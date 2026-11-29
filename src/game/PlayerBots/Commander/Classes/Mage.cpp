@@ -102,6 +102,11 @@ namespace Commander
                 return m_bot.m_spells.mage.pConeofCold;
             }
 
+            SpellEntry const* KillShot() const override
+            {
+                return m_bot.m_spells.mage.pFireBlast;
+            }
+
             // Ice Block: immune, but the mage does nothing while it lasts.
             std::vector<SurvivalSpell> Survival() const override
             {

@@ -339,6 +339,10 @@ namespace Commander
         // Soul Shard; the item is the spell's SPELL_AURA_CHANNEL_DEATH_ITEM effect). Only
         // HarvestBehavior casts it, on an enemy about to die; the rotation does not.
         virtual SpellEntry const* DeathHarvest() const { return nullptr; }
+        // An instant single target damage spell on a cooldown, kept for killing what is almost
+        // dead (mage Fire Blast, user 2026-11-29): the finish of a fight, fodder, a weak add.
+        // Only KillShotBehavior casts it; the rotation does not.
+        virtual SpellEntry const* KillShot() const { return nullptr; }
         // A spell the pet casts on itself to stay out of the fight while its party aura still
         // helps (warlock Imp: Phase Shift, user 2026-11-15: the Imp does no damage, so it does
         // not die). While the pet knows it, the rotation keeps it on (ClassRotation::

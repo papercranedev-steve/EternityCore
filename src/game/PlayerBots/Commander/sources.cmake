@@ -529,6 +529,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Behaviors/Combat/BurstBehavior.cpp
   ${COMMANDER_DIR}/Behaviors/Combat/HarvestBehavior.h
   ${COMMANDER_DIR}/Behaviors/Combat/HarvestBehavior.cpp
+  ${COMMANDER_DIR}/Behaviors/Combat/KillShotBehavior.h
+  ${COMMANDER_DIR}/Behaviors/Combat/KillShotBehavior.cpp
   ${COMMANDER_DIR}/Perception/Values/BoostValue.h
   ${COMMANDER_DIR}/Perception/Values/BoostValue.cpp
   ${COMMANDER_DIR}/Perception/Values/FormExitCost.h
