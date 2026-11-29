@@ -25,6 +25,12 @@
  * MELEE_INTERCEPT_RANGE (ranged within PATROL_INTERCEPT_RANGE for patrol casters), ranked by the
  * lowest switch cost (Perception/Values/SwitchCost.h; the previous interceptor gets
  * INTERCEPT_STICKY_YARDS of walking off), and only if the intercept is worth more than the switch.
+ * A summon on a non-tank member or a protected ally (a loose enemy, the tank's rescue is the
+ * other way): each candidate is worth what its own kill saves the victim, the hits between its
+ * kill time (CastKillSec) and ONE_OFF_HORIZON_SEC; a kill that takes longer is worth nothing
+ * (since 2026-11-29, wyrmthalak-20261129-184601: before, the summon's whole 10 s of hits, so a
+ * mage "intercepted" a 13,920 health elite on the player, pulled it onto itself and kept the
+ * tank's Taunt away).
  * Until then: ranged first, then melee, nearest first.
  */
 

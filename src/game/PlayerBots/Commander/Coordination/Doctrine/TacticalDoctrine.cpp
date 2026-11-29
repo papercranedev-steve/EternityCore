@@ -409,9 +409,13 @@ namespace Commander
                 if (x.noMezWhy.empty())
                     x.noMezWhy = why;
             };
-            if (d.tactic == PileTactic::Area && (x.stamps & STAMP_IN_CLUSTER))
+            // Not the one the check holds out of the pile (TacticCheck.h, its Mez stays).
+            DoctrineHold const* outOfPile = prev.HoldOn(x.guid);
+            if (outOfPile && !outOfPile->outOfPile)
+                outOfPile = nullptr;
+            if (d.tactic == PileTactic::Area && (x.stamps & STAMP_IN_CLUSTER) && !outOfPile)
             {
-                noMez("area pile");
+                noMez(TacticCheck::AREA_PILE_WHY);
                 // Not woken on purpose: the area spells may take it (a player's sheep is kept).
                 if (e->control.spellId && e->control.breaksOnDamage)
                     if (PartyMemberFacts const* caster = world.FindMember(e->control.caster))

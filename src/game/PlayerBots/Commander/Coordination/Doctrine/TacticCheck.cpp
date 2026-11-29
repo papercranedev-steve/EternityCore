@@ -102,9 +102,17 @@ namespace TacticCheck
             EnemyFacts const* enemy = nullptr;
             ControlValue::Option option;
             float score = 0.0f;
+            bool outOfPile = false;     // a Mez on an enemy of the area pile (header)
             FightLoad::Input fight;
             FightLoad::Result result;
         };
+
+        // STAMP_NO_MEZ only because the Area tactic takes the pile (not fodder, cleanup, a
+        // player hitting it): TacticalDoctrine's noMez reasons.
+        bool OnlyAreaPileNoMez(DoctrineEnemy const& x)
+        {
+            return (x.stamps & STAMP_NO_MEZ) && x.noMezWhy == TacticCheck::AREA_PILE_WHY;
+        }
     }
 
     void Apply(WorldModel const& world, TeamPlan& plan, DoctrinePlan const& prev, DoctrinePlan& d, bool recheck)
@@ -151,9 +159,12 @@ namespace TacticCheck
                 {
                     Pick best;
                     float const scoreNow = FightLoad::Score(now);
-                    for (int pass = 0; pass < 2 && !best.enemy; ++pass)
+                    // Passes: (no area spells, area dealers) x (as stamped, then a Mez on an enemy
+                    // stamped NoMez only for the area pile: header "out of the pile").
+                    for (int pass = 0; pass < 4 && !best.enemy; ++pass)
                     {
-                        bool const areaDealers = pass == 1;
+                        bool const areaDealers = (pass & 1) != 0;
+                        bool const outOfPile = pass >= 2;
                         for (DoctrineEnemy const& x : d.enemies)
                         {
                             EnemyFacts const* e = world.FindEnemy(x.guid);
@@ -161,7 +172,10 @@ namespace TacticCheck
                                 (x.stamps & (STAMP_SWARM | STAMP_SELF_DESTRUCT | STAMP_PLAYER_TARGET | STAMP_OFF_TANK)) ||
                                 Tier(x.tier) == Tier::Fodder)
                                 continue;
-                            bool const noMez = (x.stamps & STAMP_NO_MEZ) != 0;
+                            bool const areaPileOnly = OnlyAreaPileNoMez(x);
+                            if (outOfPile && !areaPileOnly)
+                                continue;
+                            bool const noMez = (x.stamps & STAMP_NO_MEZ) != 0 && !outOfPile;
                             for (ControlValue::Option const& o : ControlValue::OptionsFor(world, e->entry, e->creatureTypeMask))
                             {
                                 PartyMemberFacts const* b = world.FindMember(o.bot);
@@ -175,6 +189,7 @@ namespace TacticCheck
                                 Pick p;
                                 p.enemy = e;
                                 p.option = o;
+                                p.outOfPile = outOfPile && o.kind != ControlKind::Hold;
                                 p.fight = fight;
                                 Hold(p.fight, e->guid, o.kind, o.durationSec);
                                 p.result = FightLoad::Run(p.fight, nullptr);
@@ -191,13 +206,25 @@ namespace TacticCheck
                     h.bot = best.option.bot;
                     h.spellId = best.option.spellId;
                     h.kind = best.option.kind;
+                    h.outOfPile = best.outOfPile;
                     h.points = std::max(0.0f, FightLoad::Loss(world, now, penalty) - FightLoad::Loss(world, best.result, penalty));
                     char buf[200];
-                    snprintf(buf, sizeof(buf), "%s holds %s with %s", BotName(plan, h.bot).c_str(),
-                        EnemyName(best.enemy->entry).c_str(), SpellName(h.spellId).c_str());
+                    snprintf(buf, sizeof(buf), "%s holds %s with %s%s", BotName(plan, h.bot).c_str(),
+                        EnemyName(best.enemy->entry).c_str(), SpellName(h.spellId).c_str(),
+                        h.outOfPile ? " (out of the area pile)" : "");
                     h.why = buf;
                     added.push_back(buf);
                     d.holds.push_back(h);
+                    // Out of the area pile: the area spells keep off it (TeamPlan::AreaKeepsUnbroken,
+                    // no STAMP_AREA_MAY_WAKE), the control duty may hold it (TacticalDoctrine keeps
+                    // the stamp off while this hold stays).
+                    if (best.outOfPile)
+                        for (DoctrineEnemy& x : d.enemies)
+                            if (x.guid == h.enemy)
+                            {
+                                x.stamps &= ~uint32(STAMP_NO_MEZ | STAMP_AREA_MAY_WAKE);
+                                x.noMezWhy.clear();
+                            }
                     fight = std::move(best.fight);
                     now = best.result;
                 }

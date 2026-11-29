@@ -44,7 +44,8 @@
  *   Area: HoldPile (its targets by the threat risk too; an enemy on the area caster is an Urgent
  *   rescue, two or more of them make a group threat Urgent: Challenging Shout).
  * Stamps:
- *   NoMez      Area tactic and InCluster; Tier Fodder; Cleanup (every enemy); a player hits it.
+ *   NoMez      Area tactic and InCluster (not one TacticCheck holds out of the pile:
+ *              DoctrineHold::outOfPile); Tier Fodder; Cleanup (every enemy); a player hits it.
  *   Committed  not NoMez, held by a bot's control that breaks on damage or takes one target at a
  *              time (ControlAbility::holding), and another enemy is still free: that bot renews
  *              it and does not move it.

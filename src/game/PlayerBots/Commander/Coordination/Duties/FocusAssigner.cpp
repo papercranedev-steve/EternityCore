@@ -130,7 +130,31 @@ namespace Commander
             // Killed to stop its cast (CastKill): a candidate must kill it alone within this
             // many seconds. 0 = no time limit.
             float killBeforeSec = 0.0f;
+            // A loose summon: each candidate is worth what its own kill saves its victim
+            // (SavedByKill), one of these set.
+            PartyMemberFacts const* victimMember = nullptr;
+            AllyFacts const* victimAlly = nullptr;
         };
+
+        // What `m` killing the loose summon `n` saves its victim: the hits between m's kill
+        // (FocusAssigner::CastKillSec, alone) and ONE_OFF_HORIZON_SEC; nothing when the kill
+        // takes longer (wyrmthalak-20261129-184601: the mage was sent to kill a 13,920 health
+        // Spirestone Warlord on the player, worth its 10 s of hits; it pulled the Warlord onto
+        // itself and that "handled" enemy kept the tank's Taunt away for 15 s).
+        float SavedByKill(WorldModel const& world, InterceptNeed const& n, PartyMemberFacts const& m, float walkYd)
+        {
+            float const horizon = FocusAssigner::ONE_OFF_HORIZON_SEC;
+            float const killSec = FocusAssigner::CastKillSec(m, *n.enemy, walkYd);
+            if (killSec >= horizon)
+                return 0.0f;
+            if (n.victimMember)
+                return Value::HitLoss(world, *n.enemy, *n.victimMember, horizon) -
+                       Value::HitLoss(world, *n.enemy, *n.victimMember, killSec);
+            if (n.victimAlly)
+                return Value::HitLoss(world, *n.enemy, *n.victimAlly, horizon) -
+                       Value::HitLoss(world, *n.enemy, *n.victimAlly, killSec);
+            return 0.0f;
+        }
 
         // A caster standing in a patrol's path that no lure brings out, or one that brings
         // more and stands there (PatrolAssigner, same refresh: it runs in the situation stage).
@@ -210,6 +234,7 @@ namespace Commander
             {
                 out.reason = "summon on non-tank";
                 out.loose = true;
+                out.victimMember = victim;
                 float const horizon = std::min(FocusAssigner::ONE_OFF_HORIZON_SEC, Value::EnemyTimeToDie(world, e));
                 out.points = Value::HitLoss(world, e, *victim, horizon);
                 out.urgent = Value::SurviveAllSec(world, e, *victim) < horizon;
@@ -224,6 +249,7 @@ namespace Commander
                 {
                     out.reason = "summon on a protected ally";
                     out.loose = true;
+                    out.victimAlly = ally;
                     out.distanceToVictim = PackResolver::Distance(e.pos, ally->pos);
                     float const horizon = std::min(FocusAssigner::ONE_OFF_HORIZON_SEC, Value::EnemyTimeToDie(world, e));
                     out.points = Value::HitLoss(world, e, *ally, horizon);
@@ -278,6 +304,7 @@ namespace Commander
                 need.reason = n.reason;
                 need.detail = n.urgent ? FocusAssigner::DETAIL_URGENT : uint8(0);
 
+                float bestSaved = 0.0f;
                 for (PartyMemberFacts const& m : world.party)
                 {
                     if (!m.isBot || m.isPet || !m.CanAct())
@@ -301,8 +328,9 @@ namespace Commander
                     if (n.killBeforeSec > 0.0f &&
                         FocusAssigner::CastKillSec(m, e, distance - e.boundingRadius - reach) > n.killBeforeSec)
                         continue;
+                    float const worth = n.loose ? SavedByKill(world, n, m, distance - e.boundingRadius - reach) : n.points;
                     float const cost = SwitchCost::Of(world, m, e, reach);
-                    if (n.points <= cost)
+                    if (worth <= cost)
                         continue;
                     float sticky = 0.0f;
                     if (m.guid == previousBot)
@@ -310,9 +338,20 @@ namespace Commander
                     DutyCandidate c;
                     c.bot = m.guid;
                     c.rank = sticky - cost;
-                    c.value = n.points + c.rank;
+                    c.value = worth + c.rank;
                     c.valued = true;
                     need.candidates.push_back(c);
+                    if (n.loose)
+                        bestSaved = std::max(bestSaved, worth);
+                }
+                // A loose summon: worth what the best kill saves (the tank's rescue is the other
+                // way to take it off its victim, DutyKeyKind::EnemyHandled). No kill in time: no
+                // need, the rescue alone.
+                if (n.loose)
+                {
+                    if (need.candidates.empty())
+                        continue;
+                    need.points = bestSaved;
                 }
                 out.push_back(std::move(need));
             }

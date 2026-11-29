@@ -21,6 +21,13 @@
  *             (stun, banish: damage does not end it);
  *   who       bots without area spells first; the area dealers only when none of those helps
  *             (user 2026-11-13);
+ *   out of the pile  nothing of the above helps: a Mez on an enemy stamped NoMez only for the
+ *             area pile (AREA_PILE_WHY), the same two passes (user 2026-11-29,
+ *             wyrmthalak-20261129-184601: two adds came in at the boss's half health, the Area
+ *             tactic stamped them NoMez, the tank was to die in 72 s and the mage's Polymorph
+ *             was refused; no area spell paid either). Its stamp is taken off and the hold is
+ *             DoctrineHold::outOfPile: TacticalDoctrine does not stamp it for the area pile
+ *             while the hold stays, the area spells keep off it (TeamPlan::AreaKeepsUnbroken).
  *   held      a Hold kind: its duration; a Mez (renewed by its controller while the doctrine
  *             holds it): until the rest of the fight is over; then it joins (sameFight).
  *   Nothing raises the score: "not bearable, no control left" (said once), the fight goes on.
@@ -37,6 +44,9 @@ namespace Commander
 {
 namespace TacticCheck
 {
+    // DoctrineEnemy::noMezWhy of the Area tactic's pile (TacticalDoctrine stamps).
+    constexpr char const* AREA_PILE_WHY = "area pile";
+
     // `recheck`: a reselect event this refresh (header).
     void Apply(WorldModel const& world, TeamPlan& plan, DoctrinePlan const& prev, DoctrinePlan& d, bool recheck);
 }

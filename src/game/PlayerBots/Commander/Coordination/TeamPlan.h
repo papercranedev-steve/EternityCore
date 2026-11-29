@@ -1452,6 +1452,7 @@ namespace Commander
         ObjectGuid bot;
         uint32 spellId = 0;
         bool planned = false;       // the pull's choice for a patrol (PullPlan::holdPatrol), not the fight's check
+        bool outOfPile = false;     // a Mez taking it out of the Area tactic's pile (TacticCheck.h)
         ControlKind kind = ControlKind::Mez;
         float points = 0.0f;        // what holding it saves (FightLoad::Loss as is - held)
         std::string why;
