@@ -947,6 +947,23 @@ namespace WorldModelBuilder
                 e.victim = victimRef->getUnitGuid();
                 e.victimThreat = victimRef->getThreat();
             }
+            // Forced onto a taunter (Taunt, Mocking Blow, Challenging Shout auras): it hits the
+            // taunter while the threat list's victim stays the top row (ThreatManager::tauntApply
+            // gives the taunter equal temporary threat only). The taunter is the victim, with
+            // the threat it keeps once the aura fades: until 2026-11-29 the model saw the boss
+            // still on the mage, the brain spent Taunt on it under Challenging Shout (it copies
+            // the taunter's own lent threat: nothing lasting) and the mage never held fire
+            // (gordok-20261129-182718).
+            if (Unit const* forced = creature->GetVictim())
+                if (forced->GetObjectGuid() != e.victim &&
+                    creature->HasAuraTypeByCaster(SPELL_AURA_MOD_TAUNT, forced->GetObjectGuid()))
+                    for (HostileReference* ref : tm.getThreatList())
+                        if (ref->getUnitGuid() == forced->GetObjectGuid())
+                        {
+                            e.victim = ref->getUnitGuid();
+                            e.victimThreat = std::max(0.0f, ref->getThreat() - ref->getTempThreatModifyer());
+                            break;
+                        }
 
             // Where it faces (EnemyFacts::facing, boss doc G4).
             e.facing = creature->GetOrientation();
@@ -2374,6 +2391,20 @@ namespace WorldModelBuilder
                             {
                                 f.fillerCastMs = uint32(filler->GetCastTime(member));
                                 f.fillerSpeed = filler->speed;
+                                if (Unit* victim = member->GetVictim())
+                                {
+                                    // SpellCaster::SpellCriticalDamageBonus without dropping
+                                    // spell mod charges: +50% for spells, +100% for weapon
+                                    // ones, talents (Ice Shards) on top.
+                                    float const hit = DamageSpells::EstimateDirect(member, victim, filler);
+                                    bool const weapon = filler->DmgClass == SPELL_DAMAGE_CLASS_MELEE ||
+                                                        filler->DmgClass == SPELL_DAMAGE_CLASS_RANGED;
+                                    float bonus = weapon ? hit : hit / 2.0f;
+                                    member->ApplySpellMod(filler->Id, SPELLMOD_CRIT_DAMAGE_BONUS, bonus, nullptr, false);
+                                    float const crit = hit + bonus;
+                                    f.fillerCritThreat = member->ApplyTotalThreatModifier(
+                                        crit * sSpellMgr.GetSpellThreatMultiplier(filler), filler->GetSpellSchoolMask());
+                                }
                             }
                         }
                         FillAreaPotential(ai, f);

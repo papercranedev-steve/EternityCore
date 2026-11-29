@@ -35,19 +35,34 @@ namespace ThreatRoom
         {
             return Settling(world, enemy) ? std::max(tickSec, NEW_ENEMY_LEAD_SEC) : tickSec;
         }
+
+        // Header "Cast lump" and "Pending hit".
+        float Lump(PartyMemberFacts const* m)
+        {
+            return m ? m->fillerCritThreat : 0.0f;
+        }
+
+        float Pending(PartyMemberFacts const* m, EnemyFacts const& enemy)
+        {
+            return m && m->pendingHit.target == enemy.guid ? m->pendingHit.threat : 0.0f;
+        }
     }
 
     float Stop(WorldModel const& world, ObjectGuid who, EnemyFacts const& enemy, float tickSec)
     {
+        PartyMemberFacts const* m = world.FindMember(who);
         float const share = STOP_SHARE * enemy.victimThreat;
-        return std::max(share, OwnRate(world, who, enemy) * CoverSec(world, enemy, tickSec));
+        float const next = std::max(OwnRate(world, who, enemy) * CoverSec(world, enemy, tickSec), Lump(m));
+        return std::max(share, next) + Pending(m, enemy);
     }
 
     float Enter(WorldModel const& world, ObjectGuid who, EnemyFacts const& enemy, float tickSec)
     {
+        PartyMemberFacts const* m = world.FindMember(who);
         float const share = ENTER_SHARE * enemy.victimThreat;
         float const sec = std::max(ENTER_TICKS * tickSec, CoverSec(world, enemy, tickSec) + tickSec);
-        return std::max(share, OwnRate(world, who, enemy) * sec);
+        float const next = std::max(OwnRate(world, who, enemy) * sec, Lump(m) * ENTER_LUMP_FACTOR);
+        return std::max(share, next) + Pending(m, enemy);
     }
 }
 }

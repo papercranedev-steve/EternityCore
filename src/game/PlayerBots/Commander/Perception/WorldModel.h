@@ -658,6 +658,11 @@ namespace Commander
         // (yards per second, 0 = hits at once). FinishForecast::FillerLandMs.
         uint32 fillerCastMs = 0;
         float fillerSpeed = 0.0f;
+        // Those bots: the threat one filler cast adds on its victim when it crits (direct damage,
+        // the caster's threat modifiers), 0 without a victim. It lands at once at the end of the
+        // cast: ThreatRoom's stop rule keeps that much room (gordok-20261129-182718: a Frostbolt
+        // crit for 1392 took the King off the tank, the rule kept room for 0.1 s of threat).
+        float fillerCritThreat = 0.0f;
         // Combo points (rogue, cat druid) and the enemy they are on: lost when it switches target.
         uint8 comboPoints = 0;
         ObjectGuid comboTarget;
