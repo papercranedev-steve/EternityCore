@@ -959,7 +959,8 @@ function scenario.command(leader, args)
         if not s then return say(leader, "用法：.scenario setspot <场景id>（例如 strat）") end
         local p = leader:pos()
         if p.map ~= s.entry.map then return say(leader, "你不在这个场景的地图里") end
-        if not leader:alive() or leader:incombat() then return say(leader, "活着且不在战斗中才能记录站位") end
+        -- in combat is fine: a bad spot that lands under the boss pulls at once and must be fixable
+        if not leader:alive() then return say(leader, "活着才能记录站位") end
         scenario.spots[s.spotOf or s.id] = { map = p.map, x = p.x, y = p.y, z = p.z + 0.5, o = p.o }
         saveSpots()
         say(leader, string.format("%s 的站位已保存（%.1f, %.1f, %.1f），下次点这个场景会传到这里", s.title, p.x, p.y, p.z))
