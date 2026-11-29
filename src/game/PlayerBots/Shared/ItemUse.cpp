@@ -65,6 +65,14 @@ namespace BotShared
             return spellSlot < MAX_ITEM_PROTO_SPELLS ? sSpellMgr.GetSpellEntry(item->GetProto()->Spells[spellSlot].SpellId) : nullptr;
         }
 
+        bool CanUse(Player const* player, ItemPrototype const* proto)
+        {
+            if (!player || !proto || player->CanUseItem(proto) != EQUIP_ERR_OK)
+                return false;
+            return !proto->RequiredReputationFaction ||
+                   uint32(player->GetReputationRank(proto->RequiredReputationFaction)) >= proto->RequiredReputationRank;
+        }
+
         bool BagItemsBlocked(Player const* player)
         {
             return player->IsShapeShifted();

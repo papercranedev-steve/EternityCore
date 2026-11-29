@@ -56,6 +56,7 @@
 #include "Shared/Professions.h"
 #include "Shared/Gathering.h"
 #include "Shared/SkillUpCost.h"
+#include "Shared/ItemUse.h"
 #include "Companions/ClassQuests/ClassQuestFlow.h"
 #include "Life/Errands/TownTrip.h"
 #include "Life/Errands/Trip/Approach.h"
@@ -2285,12 +2286,12 @@ namespace DevConsole
         return 1;
     }
 
-    // u:canuse(entry) -> bool: the player may use the item now (level, class, skill)
+    // u:canuse(entry) -> bool: the player may use the item now (level, class, skill, reputation)
     static int U_canuse(lua_State* L)
     {
         Player* p = CheckPlayer(L, 1);
         ItemPrototype const* proto = sObjectMgr.GetItemPrototype(uint32(luaL_checkinteger(L, 2)));
-        lua_pushboolean(L, proto && p->CanUseItem(proto) == EQUIP_ERR_OK);
+        lua_pushboolean(L, BotShared::ItemUse::CanUse(p, proto));
         return 1;
     }
 

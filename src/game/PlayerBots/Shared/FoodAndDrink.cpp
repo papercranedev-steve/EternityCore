@@ -1,5 +1,6 @@
 #include "Shared/FoodAndDrink.h"
 #include "Shared/Inventory.h"
+#include "Shared/ItemUse.h"
 #include "Player.h"
 #include "Item.h"
 #include "ItemPrototype.h"
@@ -101,7 +102,7 @@ namespace FoodAndDrink
 
     bool IsUsable(Player const* player, ItemPrototype const* proto, Kind kind)
     {
-        return ItemSpell(proto, kind) && player->CanUseItem(proto) == EQUIP_ERR_OK;
+        return ItemSpell(proto, kind) && ItemUse::CanUse(player, proto);
     }
 
     bool Better(Player const* player, ItemPrototype const* a, ItemPrototype const* b, Kind kind)

@@ -14,6 +14,7 @@
 
 class Item;
 class Player;
+struct ItemPrototype;
 class SpellCastTargets;
 class SpellEntry;
 
@@ -23,6 +24,12 @@ namespace BotShared
     {
         // The on-use spell of `itemId`'s first stack in the bags (backpack first), nullptr: none.
         SpellEntry const* OnUseSpell(Player const* player, uint32 itemId);
+
+        // The player may use an item of `proto` (class, race, skill, level, reputation): what
+        // Player::CanUseItem(Item*) checks besides the item's own binding. The prototype overload
+        // skips the reputation; a priest stocked Blessed Sunfruit Juice (Argent Dawn revered),
+        // its use was refused and she sat down to drink every 100 ms without drinking.
+        bool CanUse(Player const* player, ItemPrototype const* proto);
 
         // Bag items are refused now: shapeshifted (HandleUseItemOpcode, patch 1.10: a form uses
         // equipped items only; Unit::IsShapeShifted, moonkin not counted). A druid tank's

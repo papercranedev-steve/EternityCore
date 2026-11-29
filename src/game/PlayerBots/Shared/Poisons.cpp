@@ -1,6 +1,7 @@
 #include "Shared/Poisons.h"
 #include "Shared/Crafting.h"
 #include "Shared/Inventory.h"
+#include "Shared/ItemUse.h"
 #include "Player.h"
 #include "Item.h"
 #include "ItemPrototype.h"
@@ -45,7 +46,7 @@ namespace Poisons
         {
             if (spell->SpellName[0].find(DAMAGE_POISONS[k]) == std::string::npos)
                 continue;
-            if (player->CanUseItem(proto) != EQUIP_ERR_OK)
+            if (!ItemUse::CanUse(player, proto))
                 return 0;
             return (kinds - k) * KIND_STEP + proto->ItemLevel;
         }

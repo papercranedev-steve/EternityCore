@@ -1579,7 +1579,7 @@ namespace WorldModelBuilder
                 a.gcd = c.spell->StartRecoveryTime > 0;
                 // (not in a form: BotShared::ItemUse::BagItemsBlocked)
                 a.ready = f.CanAct() && !BotShared::ItemUse::BagItemsBlocked(me) &&
-                          me->IsSpellReady(c.spell, c.proto) && me->CanUseItem(c.proto) == EQUIP_ERR_OK;
+                          me->IsSpellReady(c.spell, c.proto) && BotShared::ItemUse::CanUse(me, c.proto);
                 f.survival.push_back(a);
             }
         }
@@ -1660,7 +1660,7 @@ namespace WorldModelBuilder
                 a.cooldownMs = c.cooldownMs;
                 a.category = c.category;
                 a.ready = f.CanAct() && !BotShared::ItemUse::BagItemsBlocked(me) &&
-                          me->IsSpellReady(c.spell, c.proto) && me->CanUseItem(c.proto) == EQUIP_ERR_OK;
+                          me->IsSpellReady(c.spell, c.proto) && BotShared::ItemUse::CanUse(me, c.proto);
                 f.manaItems.push_back(a);
             }
         }

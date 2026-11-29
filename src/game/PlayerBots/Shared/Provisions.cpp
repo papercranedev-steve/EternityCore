@@ -3,6 +3,7 @@
 #include "Shared/FoodAndDrink.h"
 #include "Shared/Goods.h"
 #include "Shared/Inventory.h"
+#include "Shared/ItemUse.h"
 #include "Shared/Supplies.h"
 #include "Item.h"
 #include "ItemPrototype.h"
@@ -37,7 +38,7 @@ namespace Provisions
             if (!proto || !(proto->Flags & ITEM_FLAG_CONJURED))
                 return false;
             if (kind == Kind::Healthstone)
-                return IsHealthstone(proto->ItemId) && taker->CanUseItem(proto) == EQUIP_ERR_OK;
+                return IsHealthstone(proto->ItemId) && ItemUse::CanUse(taker, proto);
             return Goods::Matches(taker, SpecOf(kind), proto);
         }
 

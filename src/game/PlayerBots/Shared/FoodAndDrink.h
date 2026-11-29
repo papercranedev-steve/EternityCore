@@ -35,7 +35,7 @@ namespace BotShared
         // The item's on-use eating / drinking spell of that kind, or null.
         SpellEntry const* ItemSpell(ItemPrototype const* proto, Kind kind);
 
-        // An item of that kind the player can eat / drink now (level, skill).
+        // An item of that kind the player can eat / drink now (level, skill, reputation).
         bool IsUsable(Player const* player, ItemPrototype const* proto, Kind kind);
 
         // Of two usable items of that kind, `a` is the better one: it restores faster, or the

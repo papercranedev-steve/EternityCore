@@ -2,6 +2,7 @@
 #include "Shared/GearUpgrade.h"
 #include "Shared/GivenItems.h"
 #include "Shared/Inventory.h"
+#include "Shared/ItemUse.h"
 #include "Shared/MarketValue.h"
 #include "Shared/Supplies.h"
 #include "Shared/Goods.h"
@@ -26,7 +27,7 @@ namespace BagSorting
         // A health or mana potion / gem the player can use (Commander/Classes/ItemKit drinks them).
         bool RestoresHealthOrMana(Player const* player, ItemPrototype const* proto)
         {
-            if (proto->Class != ITEM_CLASS_CONSUMABLE || player->CanUseItem(proto) != EQUIP_ERR_OK)
+            if (proto->Class != ITEM_CLASS_CONSUMABLE || !ItemUse::CanUse(player, proto))
                 return false;
             for (auto const& s : proto->Spells)
             {

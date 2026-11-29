@@ -2,6 +2,7 @@
 #include "Shared/GearFit.h"
 #include "Shared/GearSources.h"
 #include "Shared/Inventory.h"
+#include "Shared/ItemUse.h"
 #include "Player.h"
 #include "Item.h"
 #include "ItemPrototype.h"
@@ -60,7 +61,7 @@ namespace GearUpgrade
         {
             if (!proto || (proto->Class != ITEM_CLASS_WEAPON && proto->Class != ITEM_CLASS_ARMOR))
                 return false;
-            if (player->CanUseItem(proto) != EQUIP_ERR_OK)
+            if (!ItemUse::CanUse(player, proto))
                 return false;
             // Tools (Mining Pick, Skinning Knife) stay in the bags (Supplies counts them there), and
             // fishing poles and the like are not worn either (GearSources::IsOddity).
@@ -280,7 +281,7 @@ namespace GearUpgrade
     {
         if (!player || !proto || proto->Class != ITEM_CLASS_CONTAINER || proto->SubClass != ITEM_SUBCLASS_CONTAINER)
             return false;
-        if (player->CanUseItem(proto) != EQUIP_ERR_OK)
+        if (!ItemUse::CanUse(player, proto))
             return false;
 
         for (uint8 slot = INVENTORY_SLOT_BAG_START; slot < INVENTORY_SLOT_BAG_END; ++slot)
