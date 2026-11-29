@@ -134,7 +134,8 @@ namespace Commander
             std::vector<OtherDamage> others;
             // The spell starts this many seconds from now (the caster walks to `from` first):
             // enemies are judged where Runners::PosAfter puts them then, those on the caster
-            // running at `from` (header "Later"). 0 = where they are now.
+            // running at `from` (header "Later"); the kill value counts the life they have left
+            // then (an expiry, EnemyFacts::expiresInSec, comes inSec sooner). 0 = where they are now.
             float inSec = 0.0f;
             // Points per second the enemy costs while alive (the brain's FocusScore::harmRate),
             // for the kill value (header "Kill value"); null = no kill value.

@@ -4,8 +4,8 @@
  * ground spell ahead of the first of them (AreaCentre::AheadOf) and starts the spell only when
  * it pays before that one is on the caster.
  *
- * Runner: acting, not crowd controlled, not rooted, melee on, health left, its victim is the
- * member; gap = to its edge, nearest first. Rooted ones (Frost Nova) stand: the area phase
+ * Runner: acting, not crowd controlled, not rooted, melee on, health left, it runs at the
+ * member (TargetOf: its victim, or the member a boss module plans it to turn to); gap = to its edge, nearest first. Rooted ones (Frost Nova) stand: the area phase
  * covers them as a pile (doc 3.2 case three: all of them in the area, not only the first).
  * ArriveSec: seconds until it is in melee reach (its bounding radius + AreaValue::MELEE_REACH)
  * of `at`, walking straight at its speed now. With a ground spell `spell` at `centre` starting
@@ -30,6 +30,10 @@ namespace Runners
         float gapYd = 0.0f;
     };
 
+    // Whom `e` runs at: the member a boss module plans it to turn to (EnemyFacts::heading),
+    // else its victim.
+    inline ObjectGuid TargetOf(EnemyFacts const& e) { return e.heading.IsEmpty() ? e.victim : e.heading; }
+
     // Nearest first (header). `at`: where the member is (or will cast from).
     std::vector<Runner> Of(WorldModel const& world, ObjectGuid member, Position3 const& at);
 
@@ -39,7 +43,7 @@ namespace Runners
     // ArriveSec to within `reach` of `at` (centre to centre), e.g. a Frost Nova's radius.
     float ReachSec(EnemyFacts const& e, Position3 const& at, float reach, AreaSpellFacts const* spell, Position3 const& centre);
 
-    // Where `e` is `sec` seconds from now, running at its victim (user 2026-11-29: the adds a
+    // Where `e` is `sec` seconds from now, running at TargetOf (user 2026-11-29: the adds a
     // spell around the caster is aimed at are on their way to whoever they hit). It stands
     // where it is when it is not acting, crowd controlled, rooted, melee off (a caster
     // standing back), has no victim, or its victim is not a member or ally; a cast it reads

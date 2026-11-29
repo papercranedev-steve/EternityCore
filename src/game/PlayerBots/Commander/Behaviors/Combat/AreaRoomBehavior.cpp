@@ -166,6 +166,12 @@ namespace Commander
                     line.runners.erase(std::remove_if(line.runners.begin(), line.runners.end(),
                                                       [mine](Runner const& r) { return mine->Kills(r.facts->guid); }),
                                        line.runners.end());
+            // Its area spell waits for them to come (AreaWait::Coming): no room from them either.
+            if (AreaWaitPlan const* w = plan.area.WaitOf(self->guid))
+                if (w->wait == AreaWait::Coming)
+                    line.runners.erase(std::remove_if(line.runners.begin(), line.runners.end(), [w](Runner const& r)
+                        { return std::find(w->coming.begin(), w->coming.end(), r.facts->guid) != w->coming.end(); }),
+                                       line.runners.end());
             return true;
         }
 

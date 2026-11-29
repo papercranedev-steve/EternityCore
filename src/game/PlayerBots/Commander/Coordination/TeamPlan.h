@@ -1126,6 +1126,7 @@ namespace Commander
         None,
         Tank,       // the tank tops up the enemies the spell would turn
         Shield,     // the caster's shield comes off cooldown
+        Coming,     // the enemies running at the members near it come (AreaWaitPlan::coming)
     };
 
     // One caster's area spell in the phase (AreaPhase.h): which spell, where, from where, what first.
@@ -1191,6 +1192,10 @@ namespace Commander
         float sec = 0.0f;
         float gain = 0.0f;
         float shortfall = 0.0f;      // Tank: the threat the tank lacks on them in total
+        // Coming: the enemies it waits for (AreaRoomBehavior keeps no room from them; a cast
+        // that ends before `sec` is not held, Constraints::LongCastHeld).
+        std::vector<ObjectGuid> coming;
+        static constexpr float CAST_MARGIN_SEC = 0.3f;
         uint32 sinceMs = 0;
         uint32 progressMs = 0;       // Tank: last time shortfall shrank (AreaPhase::TANK_STALL_MS)
     };

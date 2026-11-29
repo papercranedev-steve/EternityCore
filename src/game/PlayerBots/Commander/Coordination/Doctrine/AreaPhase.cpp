@@ -7,6 +7,7 @@
 #include "Commander/Coordination/Duties/FocusAssigner.h"
 #include "Commander/Perception/Spatial/PositionField.h"
 #include "Commander/Coordination/TeamPlan.h"
+#include "Commander/Perception/Values/StandLoss.h"
 #include "Commander/Perception/Forecast/ThreatGap.h"
 #include "Commander/Perception/Forecast/ThreatRunway.h"
 #include "Commander/Perception/Values/AreaValue.h"
@@ -120,7 +121,56 @@ namespace Commander
             ObjectGuid centre;
             ObjectGuid aim;                 // a cone: the enemy it is turned to
             std::vector<Position3> spots;   // move: AreaSpot's cells, best first
+            // Header 2 "Coming": cast this much later, once they came (0 = now), and who.
+            float waitSec = 0.0f;
+            std::vector<ObjectGuid> coming;
         };
+
+        // Header 2 "Coming": an enemy running at a member near the caster (StandLoss::GUARD_YD,
+        // the caster too) and when it gets there.
+        struct Comer
+        {
+            EnemyFacts const* facts = nullptr;
+            PartyMemberFacts const* to = nullptr;
+            float arriveSec = 0.0f;
+        };
+
+        std::vector<Comer> ComingAt(WorldModel const& world, PartyMemberFacts const& caster)
+        {
+            std::vector<Comer> out;
+            for (EnemyFacts const& e : world.enemies)
+            {
+                if (!e.acting || e.crowdControlled || e.rooted || !e.meleeEnabled || !e.health || e.onAllyOnly)
+                    continue;
+                PartyMemberFacts const* to = world.FindMember(Runners::TargetOf(e));
+                if (!to || PackResolver::Distance(to->pos, caster.pos) > StandLoss::GUARD_YD)
+                    continue;
+                float const sec = Runners::ArriveSec(e, to->pos, nullptr, to->pos);
+                if (sec < AreaPhaseAssigner::COMING_MIN_SEC || sec > AreaPhaseAssigner::COMING_MAX_SEC)
+                    continue;
+                out.push_back({ &e, to, sec });
+            }
+            std::sort(out.begin(), out.end(), [](Comer const& a, Comer const& b) { return a.arriveSec < b.arriveSec; });
+            return out;
+        }
+
+        // The waits judged (header 2 "Coming"): when each comes, at most COMING_WAITS of them
+        // (the first, the last and evenly between).
+        std::vector<float> ComingWaits(std::vector<Comer> const& coming)
+        {
+            std::vector<float> all;
+            for (Comer const& c : coming)
+                if (all.empty() || c.arriveSec - all.back() >= AreaPhaseAssigner::COMING_STEP_SEC)
+                    all.push_back(c.arriveSec);
+                else
+                    all.back() = c.arriveSec;
+            if (all.size() <= AreaPhaseAssigner::COMING_WAITS)
+                return all;
+            std::vector<float> out;
+            for (uint32 i = 0; i < AreaPhaseAssigner::COMING_WAITS; ++i)
+                out.push_back(all[i * (all.size() - 1) / (AreaPhaseAssigner::COMING_WAITS - 1)]);
+            return out;
+        }
 
         // The orientation (0 .. 2 pi) from `from` to `to`.
         float FacingTo(Position3 const& from, Position3 const& to)
@@ -473,10 +523,11 @@ namespace Commander
                 data += Trace::Format(",\"net\":%.2f,\"benefit\":%.2f,\"cost\":%.2f,\"turnLoss\":%.2f,\"mana\":%.2f,\"power\":%.2f,"
                                       "\"kill\":%.2f,\"killed\":%u,"
                                       "\"targets\":%u,\"turning\":%u,\"shieldGain\":%.2f,\"move\":%s,\"moveCost\":%.2f,"
-                                      "\"netHere\":%.2f,\"score\":%.2f,\"busySec\":%.1f,\"rate\":%.2f",
+                                      "\"netHere\":%.2f,\"score\":%.2f,\"busySec\":%.1f,\"rate\":%.2f,\"waitSec\":%.1f",
                     v.net, v.benefit, v.cost, v.turnLoss, v.mana, v.power, v.killValue, uint32(v.killed.size()),
                     uint32(v.targets.size()), uint32(v.turning.size()),
-                    c->shieldGain, c->move ? "true" : "false", c->moveCost, c->netHere, c->score, v.busySec, c->rate);
+                    c->shieldGain, c->move ? "true" : "false", c->moveCost, c->netHere, c->score, v.busySec, c->rate,
+                    c->waitSec);
             }
             Trace::Emit("areacand", label, data + "}");
         }
@@ -656,6 +707,63 @@ namespace Commander
                     }
                 }
             }
+
+            // Header 2 "Coming": the same spells once the enemies running at the members near it
+            // came (around the caster, or a ground spell on the member most of them run at),
+            // its usual output meanwhile counted as done (a late kill, not time stood idle).
+            std::vector<Comer> const coming = ComingAt(world, m);
+            if (coming.empty())
+                return found;
+            PartyMemberFacts const* pile = nullptr;
+            uint32 pileCount = 0;
+            for (Comer const& a : coming)
+            {
+                uint32 const n = uint32(std::count_if(coming.begin(), coming.end(), [&a](Comer const& b) { return b.to == a.to; }));
+                if (n > pileCount)
+                {
+                    pile = a.to;
+                    pileCount = n;
+                }
+            }
+            float const contribution = Value::ContributionPerSec(world, m);
+            for (float const sec : ComingWaits(coming))
+            {
+                for (AreaSpellFacts const& spell : m.areaSpells)
+                {
+                    bool const cone = !spell.onTarget && spell.coneArc > 0.0f;
+                    bool const ground = spell.onTarget && spell.channel;
+                    if (!spell.ready || cone || (ground && plan.fightSpot.moving))
+                        continue;
+                    Candidate c;
+                    c.request.caster = &m;
+                    c.request.spell = &spell;
+                    c.request.from = m.pos;
+                    c.request.centre = spell.onTarget ? pile->pos : m.pos;
+                    c.request.inSec = sec;
+                    c.request.turn.busyTanks = busy;
+                    c.request.forbidden = forbidden;
+                    c.request.noHold = NoHoldOf(plan);
+                    c.request.others = planned.damage;
+                    c.request.harm = harm;
+                    if (spell.onTarget && PackResolver::Distance(m.pos, c.request.centre) > spell.range)
+                        continue;
+                    c.value = AreaValue::Evaluate(world, c.request);
+                    if (!c.value.valid || c.value.net <= 0.0f || Tags::NeutralNear(world, c.request.centre, spell.radius))
+                        continue;
+                    c.waitSec = sec;
+                    for (Comer const& a : coming)
+                        if (a.arriveSec <= sec)
+                            c.coming.push_back(a.facts->guid);
+                    c.score = c.value.net;
+                    c.rate = (c.score + contribution * sec) / std::max(Value::GCD_SEC, c.value.busySec + sec);
+                    TraceCandidate(m, spell, nullptr, "pays once they came", &c);
+                    if (!found || c.rate > best.rate)
+                    {
+                        best = c;
+                        found = true;
+                    }
+                }
+            }
             return found;
         }
     }
@@ -790,6 +898,24 @@ namespace Commander
                 break;
 
             PartyMemberFacts const& m = *best.request.caster;
+            // Header 2 "Coming": its best is the spell once they came.
+            if (best.waitSec > 0.0f)
+            {
+                AreaWaitPlan const* before = prev.WaitOf(m.guid);
+                bool const same = before && before->wait == AreaWait::Coming;
+                AreaWaitPlan w;
+                w.wait = AreaWait::Coming;
+                w.caster = m.guid;
+                w.sec = best.waitSec;
+                w.gain = best.value.net;
+                w.coming = best.coming;
+                w.sinceMs = same ? before->sinceMs : world.refreshedAtMs;
+                a.waits.push_back(w);
+                if (!same)
+                    plan.notes.push_back(Text("Area spell waits ~%.1f s: %u enemies are on their way to it.",
+                                              best.waitSec, uint32(best.coming.size())));
+                continue;
+            }
             if (Waits(world, plan.doctrine, best, planned, prev, a, plan.notes))
             {
                 // Meanwhile it walks to where it will cast from.
@@ -840,7 +966,12 @@ namespace Commander
         {
             if (a.waits.empty())
                 return "none: no area spell pays";
-            return a.waits.front().wait == AreaWait::Tank ? "waits: the tank first" : "waits: the shield first";
+            switch (a.waits.front().wait)
+            {
+                case AreaWait::Tank:    return "waits: the tank first";
+                case AreaWait::Coming:  return "waits: the enemies on their way";
+                default:                return "waits: the shield first";
+            }
         }
         switch (a.casts.back().step)
         {

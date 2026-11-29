@@ -21,7 +21,7 @@ namespace Runners
         std::vector<Runner> out;
         for (EnemyFacts const& e : world.enemies)
         {
-            if (!e.acting || e.crowdControlled || e.rooted || !e.meleeEnabled || !e.health || e.victim != member)
+            if (!e.acting || e.crowdControlled || e.rooted || !e.meleeEnabled || !e.health || TargetOf(e) != member)
                 continue;
             out.push_back({ &e, std::max(0.0f, Distance2d(e.pos, at) - e.boundingRadius) });
         }
@@ -55,15 +55,16 @@ namespace Runners
     Position3 PosAfter(WorldModel const& world, EnemyFacts const& e, float sec, ObjectGuid mover,
                        Position3 const& moverAt)
     {
+        ObjectGuid const target = TargetOf(e);
         if (sec <= 0.0f || !e.acting || e.crowdControlled || e.rooted || !e.meleeEnabled || !e.health ||
-            e.victim.IsEmpty() || e.speed <= 0.0f)
+            target.IsEmpty() || e.speed <= 0.0f)
             return e.pos;
         Position3 to;
-        if (!mover.IsEmpty() && e.victim == mover)
+        if (!mover.IsEmpty() && target == mover)
             to = moverAt;
-        else if (PartyMemberFacts const* m = world.FindMember(e.victim))
+        else if (PartyMemberFacts const* m = world.FindMember(target))
             to = m->pos;
-        else if (AllyFacts const* a = world.FindAlly(e.victim))
+        else if (AllyFacts const* a = world.FindAlly(target))
             to = a->pos;
         else
             return e.pos;

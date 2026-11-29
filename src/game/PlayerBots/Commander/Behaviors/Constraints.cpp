@@ -167,6 +167,11 @@ namespace Commander
                 return nullptr;
             if (AreaDamageBehavior::Judges(bot, spell))
                 return nullptr;
+            // Waiting for enemies on their way (AreaWait::Coming): a cast done before they came.
+            if (AreaWaitPlan const* w = plan.area.WaitOf(bot->me->GetObjectGuid()))
+                if (w->wait == AreaWait::Coming && !spell->IsChanneledSpell() &&
+                    float(spell->GetCastTime(bot->me)) / 1000.0f + AreaWaitPlan::CAST_MARGIN_SEC <= w->sec)
+                    return nullptr;
             return "reserved for the area spell";
         }
 

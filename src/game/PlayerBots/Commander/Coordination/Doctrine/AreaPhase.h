@@ -44,6 +44,15 @@
  *             max(0, net with - net without - LostAction(GCD) - ManaWorth(its mana)).
  *    The best positive net wins (the caster's spell of the last refresh gets STICKY_POINTS);
  *    its caster is done, the others go round again until none pays.
+ *    Coming (Rivendare script doc 3.2, user 2026-11-29): enemies running at the members within
+ *    StandLoss::GUARD_YD of the caster (Runners::TargetOf: a boss module's EnemyFacts::heading
+ *    too) are judged where they will be once they came (AreaValue::Request::inSec = when each
+ *    arrives, COMING_*): the spell around the caster, a ground spell on the member most of them
+ *    run at. Its rate counts the wait as busy time filled with its usual output (score +
+ *    Value::ContributionPerSec x wait) / (busy + wait): a late kill, not time stood idle. Its
+ *    best one later: an AreaWait::Coming (no prep, no shield step); meanwhile its rotation's
+ *    casts that end before the wait do (Constraints::LongCastHeld) and AreaRoomBehavior keeps
+ *    no room from the enemies it waits for.
  * 3. Or that caster waits (2026-11-12, doc .kiro/docs/2026-11-11-aoe-threat.md 4.3 / 4.4;
  *    AreaPlan::waits, no spell for it): when starting later is worth more than now, a wait of `sec`
  *    costing net(later) x sec / the spell's length:
@@ -107,6 +116,13 @@ namespace Commander
         // Reservation (header): kept this long after the last refresh that named the caster
         // (one global cooldown: a refresh or a few without a phase do not free it).
         static constexpr uint32 RESERVE_HOLD_MS = 1500;
+        // Header 2 "Coming": enemies arriving in COMING_MIN_SEC .. COMING_MAX_SEC count; waits
+        // closer than COMING_STEP_SEC are one, at most COMING_WAITS judged (a cast of the
+        // rotation that ends AreaWaitPlan::CAST_MARGIN_SEC before the wait is over is not held).
+        static constexpr float COMING_MIN_SEC = 0.5f;
+        static constexpr float COMING_MAX_SEC = 8.0f;
+        static constexpr float COMING_STEP_SEC = 0.5f;
+        static constexpr uint32 COMING_WAITS = 4;
 
         // Same id as AreaDamageBehavior: `.partybot ai module aoe off` switches both.
         char const* GetId() const override { return "aoe"; }

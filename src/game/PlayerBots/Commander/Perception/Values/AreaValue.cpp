@@ -322,7 +322,8 @@ namespace AreaValue
                     otherPerSec += o.perSec;
             float const otherPerTick = otherPerSec * spell.periodSec;
             float const harm = KillHarm(r, *t.facts);
-            float const life = harm > 0.0f ? LifeSec(*t.facts, self.guid, otherPerSec) : 0.0f;
+            // (a spell starting later, Request::inSec: what is left of its life then)
+            float const life = harm > 0.0f ? std::max(0.0f, LifeSec(*t.facts, self.guid, otherPerSec) - r.inSec) : 0.0f;
             // healthAfter[n - 1]: its health after n ticks (theirs, then mine, each tick).
             std::vector<float> healthAfter(count, 0.0f);
             float hp = health;
