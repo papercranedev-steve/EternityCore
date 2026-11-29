@@ -151,6 +151,9 @@ namespace Commander
         ObjectGuid boss;
         Position3 tankAt;
         Position3 rangedAt;
+        // What fighting away from tankAt loses (the module's estimate): the fight spot's
+        // benefit of taking the boss back there, against the tank's walk.
+        float points = 0.0f;
         static constexpr float RANGED_FREE_YD = 6.0f;
         // The tank this near tankAt holds the boss there (the fight is not moved; a move ends
         // within FightSpotAssigner::ARRIVED_DISTANCE, 4 yd).

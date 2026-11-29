@@ -161,8 +161,15 @@ namespace Commander
     {
         if (!m_scripted)
             return;
-        if (EnemyFacts const* baron = EncounterHelpers::FindEnemyByEntry(world, NPC_RIVENDARE))
-            out = Places(baron->guid);
+        EnemyFacts const* baron = EncounterHelpers::FindEnemyByEntry(world, NPC_RIVENDARE);
+        if (!baron)
+            return;
+        out = Places(baron->guid);
+        // Away from the corner the ranged and healers stand in his aura or out of reach: their
+        // output over PLACE_LOSS_SEC.
+        for (PartyMemberFacts const& m : world.party)
+            if (m.isBot && !m.isPet && m.alive && (m.role == ROLE_RANGE_DPS || m.HealsTeam()))
+                out.points += Value::ContributionPerSec(world, m) * PLACE_LOSS_SEC;
     }
 
     void StratholmeRivendare::Refresh(TeamBotAI* bot, WorldModel const& world)
@@ -187,6 +194,10 @@ namespace Commander
 
     void StratholmeRivendare::DecidePlay(WorldModel const& world)
     {
+        // (a wiped party: nothing to decide; rivendare-20261129-190529 noted it again at 92 s)
+        if (std::none_of(world.party.begin(), world.party.end(),
+                         [](PartyMemberFacts const& m) { return m.alive && !m.isPet; }))
+            return;
         bool const fits = Fits(world);
         if (!m_decided)
         {

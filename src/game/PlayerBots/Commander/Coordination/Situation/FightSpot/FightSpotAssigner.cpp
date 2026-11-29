@@ -7,7 +7,9 @@
 #include "Commander/Perception/Profiles/ProfileStore.h"
 #include "Commander/Perception/Profiles/CreatureProfile.h"
 #include "Commander/Perception/Tanks.h"
+#include "Commander/Perception/Values/SpotCost.h"
 #include "Timer.h"
+#include <algorithm>
 #include <cfloat>
 #include <cstdarg>
 #include <cstdio>
@@ -16,6 +18,9 @@ namespace Commander
 {
     namespace
     {
+        // The tank walking the boss to the module's place (backwards, Backpedal.h): its pace.
+        float const LAYOUT_WALK_YD_PER_SEC = 4.5f;
+
         std::string NameOf(uint32 entry)
         {
             std::shared_ptr<CreatureProfile const> profile = sProfileStore.GetCreature(entry);
@@ -247,8 +252,10 @@ namespace Commander
             m.patrol.Clear();
             m.from = tank->pos;
             m.spots = { layout->tankAt };
-            m.benefit = 0.0f;
-            m.cost = 0.0f;
+            // (a move worth nothing is dropped by the arbiter: rivendare-20261129-190529, the
+            // tank never left the gate)
+            m.cost = SpotCost::Walk(world, *tank, PackResolver::Distance(tank->pos, layout->tankAt) / LAYOUT_WALK_YD_PER_SEC);
+            m.benefit = std::max(layout->points, m.cost + 1.0f);
             m.why = "the boss module's place";
             m.sinceMs = world.refreshedAtMs;
             m.chosen = -1;

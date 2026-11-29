@@ -7,8 +7,8 @@
  * The door and where the fight starts come from the boss module (BossPrep::seal): a door shut by
  * a script is not in the map data, and the pull distance may be the boss's aura, not his aggro
  * range (Rivendare's Unholy Aura hits everyone within 30 yd every 2 s; the door is 28 yd from
- * him; out of combat the aura does not start him: rivendare-20261129-164407, two bots stood
- * 22 yd from him for 5 s).
+ * him; a pulse on someone in reach usually starts him, rivendare-20261129-190529, though
+ * -164407 had two bots 22 yd from him for 5 s without it).
  *
  * Geometry only: the room is the boss's side of a line through the door, square to the wall's
  * normal (`inX`, `inY`, given by the module) or else to the way from the door to the boss.

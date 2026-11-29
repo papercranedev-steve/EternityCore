@@ -5,8 +5,9 @@
  * Script: EventAI (creature_ai_scripts 1044001): his aggro sets TYPE_BARON IN_PROGRESS, and
  * instance_stratholme.cpp shuts the gate GO_ZIGGURAT5 (175796) at (4032.69, -3364.54), 28 yd
  * from him; DONE (his death) or FAIL (evade) opens it again. His Unholy Aura (17467) hits
- * everyone within 30 yd (17466's radius) every 2 s once he fights; out of combat it starts
- * nothing (rivendare-20261129-164407: two bots stood 22 yd from him for 5 s).
+ * everyone within 30 yd (17466's radius) every 2 s; a pulse usually starts him as the party
+ * walks in (rivendare-20261129-190529: 5 yd past the gate; -164407 had two bots 22 yd from him
+ * for 5 s without it), so the fight's places come from Layout, not only from the pull.
  *
  * Before the pull (BeforePull): a sealed room (BossPrep::seal, Perception/Spatial/SealedRoom.h)
  * from the gate (the south wall's normal, GATE_DEPTH_YD), him and the aura's radius. The generic
@@ -98,6 +99,9 @@ namespace Commander
         // A skeleton's hits on the member it is on, over this long: what taking it away saves
         // (the kill need's and the pull heal's points, with its Death Pact points).
         static constexpr float HITS_SEC = 6.0f;
+        // Fighting away from the corner: the ranged's and healers' output over this long is lost
+        // (BossLayout::points; the tank's walk back is weighed against it).
+        static constexpr float PLACE_LOSS_SEC = 10.0f;
 
         char const* GetId() const override { return "rivendare"; }
         bool Matches(WorldModel const& world, uint32 mapId) const override;
