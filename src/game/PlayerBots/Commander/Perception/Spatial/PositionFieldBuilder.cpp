@@ -7,6 +7,7 @@
 #include "Commander/Coordination/TeamPlan.h"
 #include "Commander/Trace/Trace.h"
 #include "Creature.h"
+#include "GameObject.h"
 #include "Map.h"
 #include "MoveMap.h"
 #include "MoveMapSharedDefines.h"
@@ -21,6 +22,7 @@
 #include <cmath>
 #include <deque>
 #include <list>
+#include <unordered_set>
 
 namespace Commander
 {
@@ -60,6 +62,29 @@ namespace Commander
             Position3 m_center;
             float m_range;
         };
+
+        // Doors that are shut now (GO_STATE_READY), within `range` of a participant.
+        class ClosedDoorCheck
+        {
+        public:
+            ClosedDoorCheck(std::vector<Position3> const& seeds, float range) : m_seeds(seeds), m_range(range) {}
+            bool operator()(GameObject* go)
+            {
+                if (go->GetGoType() != GAMEOBJECT_TYPE_DOOR || go->GetGoState() != GO_STATE_READY || !go->IsInWorld())
+                    return false;
+                for (Position3 const& p : m_seeds)
+                    if (go->GetDistance2d(p.x, p.y) <= m_range)
+                        return true;
+                return false;
+            }
+
+        private:
+            std::vector<Position3> const& m_seeds;
+            float m_range;
+        };
+
+        // Knee and chest height of a walker (header step 2, closed doors).
+        float const DOOR_LINE_HEIGHTS[] = { 0.5f, 1.5f };
 
         // Distance and height only (the safe side of AggroRange::CoversWandering).
         bool CoversByDistance(Position3 const& from, float range, bool flies, Position3 const& at)
@@ -172,6 +197,24 @@ namespace Commander
             field.m_blockIndex[o.second] = uint32(field.m_blocks.size());
             field.m_blocks.push_back(b);
             m_ground[o.second].usedMs = nowMs;
+        }
+
+        // Closed doors around the participants (header step 2).
+        m_closedDoors.clear();
+        m_doorCut.clear();
+        {
+            std::list<GameObject*> doors;
+            ClosedDoorCheck check(seeds, DOOR_SCAN_YD);
+            MaNGOS::GameObjectListSearcher<ClosedDoorCheck> searcher(doors, check);
+            Cell::VisitGridObjects(seeds[0].x, seeds[0].y, map, searcher, DOOR_SCAN_YD);
+            for (GameObject* go : doors)
+            {
+                Position3 p;
+                p.x = go->GetPositionX();
+                p.y = go->GetPositionY();
+                p.z = go->GetPositionZ();
+                m_closedDoors.push_back(p);
+            }
         }
 
         // 2-4.
@@ -322,6 +365,37 @@ namespace Commander
                    std::fabs(h - to.pt[1]) <= LINK_HEIGHT_TOLERANCE;
         };
 
+        // A closed door's model across the link from (ax, ay) in direction d (header step 2):
+        // checked once per build and link, kept in m_doorCut both ways.
+        std::unordered_set<uint64> doorChecked;
+        auto const doorCuts = [&](int32 ax, int32 ay, float az, int32 nx, int32 ny, float nz, uint8 d) -> bool
+        {
+            if (m_closedDoors.empty())
+                return false;
+            uint64 const key = Key(ax, ay) * FIELD_DIRS + d;
+            if (doorChecked.count(key))
+                return m_doorCut.count(key) != 0;
+            uint64 const back = Key(nx, ny) * FIELD_DIRS + Opposite(d);
+            doorChecked.insert(key);
+            doorChecked.insert(back);
+            Position3 a = field.CenterOf(ax, ay), n = field.CenterOf(nx, ny);
+            a.z = az;
+            n.z = nz;
+            bool byDoor = false;
+            for (Position3 const& door : m_closedDoors)
+                byDoor = byDoor || SafeRoute::Distance2d(a, door) <= DOOR_NEAR_YD || SafeRoute::Distance2d(n, door) <= DOOR_NEAR_YD;
+            if (!byDoor)
+                return false;
+            for (float const h : DOOR_LINE_HEIGHTS)
+                if (!map->CheckDynamicTreeLoS(a.x, a.y, a.z + h, n.x, n.y, n.z + h, true))
+                {
+                    m_doorCut.insert(key);
+                    m_doorCut.insert(back);
+                    return true;
+                }
+            return false;
+        };
+
         std::vector<uint8> reached(field.m_blocks.size() * CELLS, 0);
         std::deque<std::pair<int32, int32>> open;
         for (Position3 const& p : seeds)
@@ -396,7 +470,7 @@ namespace Commander
                         n->links |= 1 << Opposite(d);
                     }
                 }
-                if ((a->links & (1 << d)) && !reached[ni])
+                if ((a->links & (1 << d)) && !reached[ni] && !doorCuts(ax, ay, a->z, nx, ny, n->z, d))
                 {
                     reached[ni] = 1;
                     open.emplace_back(nx, ny);
@@ -413,6 +487,15 @@ namespace Commander
                 FieldCell& c = block.cells[i];
                 c.z = g.cells[i].z;
                 c.links = g.cells[i].links;
+                // (the links a closed door cuts this build: the grid walks too)
+                if (!m_doorCut.empty())
+                {
+                    int32 const cx = block.bx * PositionField::BLOCK_CELLS + i % PositionField::BLOCK_CELLS;
+                    int32 const cy = block.by * PositionField::BLOCK_CELLS + i / PositionField::BLOCK_CELLS;
+                    for (uint8 d = 0; d < FIELD_DIRS; ++d)
+                        if (m_doorCut.count(Key(cx, cy) * FIELD_DIRS + d))
+                            c.links &= uint8(~(1 << d));
+                }
                 c.standable = reached[b * CELLS + i] != 0;
             }
         }

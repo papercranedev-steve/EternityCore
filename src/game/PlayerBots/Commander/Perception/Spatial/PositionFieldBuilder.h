@@ -14,6 +14,12 @@
  *     pays for its area once. At most MAX_NAV_QUERIES per build: the flood continues over what
  *     is known and the rest comes in the next builds. A participant standing more than
  *     SEARCH_HALF_HEIGHT off its cell's kept height (another floor) gets its cell found again.
+ *     Closed doors (2026-11-29, rivendare-20261129-143918: the navmesh does not know Baron
+ *     Rivendare's gate, the fight spot sent the tank to a cell through it, he stood in the
+ *     gate's model for 230 s and nobody could hit anybody): every build, links between cells
+ *     within DOOR_NEAR_YD of a closed door (GAMEOBJECT_TYPE_DOOR, GO_STATE_READY) whose line at
+ *     DOOR_LINE_HEIGHTS crosses a gameobject model (Map::CheckDynamicTreeLoS, as the swing
+ *     check Unit::CanAutoAttackTarget) are cut for this build: the flood and the grid walks.
  *  3. Idle layer: idle creatures within reach of the field (AggroRange::IsIdleAggressor
  *     against any member; reach = the farthest over the members + SafeRoute::IDLE_MARGIN),
  *     nearest MAX_IDLE. Coverage of a creature standing still or wandering is kept per cell
@@ -37,6 +43,7 @@
 #include "Commander/Perception/Spatial/PositionField.h"
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 class Map;
@@ -59,6 +66,10 @@ namespace Commander
         // Navmesh raycast end and the neighbour's ground agree within this.
         static constexpr float LINK_HEIGHT_TOLERANCE = 1.0f;
         static constexpr uint32 GROUND_KEEP_MS = 10 * 60 * 1000;
+        // Closed doors: links with an end this near one are checked against gameobject models,
+        // at these heights above the ground (knee, chest).
+        static constexpr float DOOR_NEAR_YD = 8.0f;
+        static constexpr float DOOR_SCAN_YD = 100.0f;
         static constexpr size_t MAX_KEPT_BLOCKS = 4000;
         static constexpr float IDLE_MOVED_YD = 1.0f;
 
@@ -110,6 +121,11 @@ namespace Commander
         std::unordered_map<uint64, GroundBlock> m_ground;
         std::vector<IdleCover> m_idleCovers;
         std::vector<uint64> m_groundChanged;   // blocks with a cell found again on another floor (FloodGround)
+        // This build: closed doors near the field (GAMEOBJECT_TYPE_DOOR in GO_STATE_READY), and
+        // the links their models cut (cell key x FIELD_DIRS + dir, both ways). Not kept: a door
+        // opens and shuts (Rivendare's gate at his pull).
+        std::vector<Position3> m_closedDoors;
+        std::unordered_set<uint64> m_doorCut;
         std::shared_ptr<SightCache> m_sight;   // kept across builds, handed to every field
         std::shared_ptr<PositionField> m_field;
         uint32 m_maxBuildMicros = 0;

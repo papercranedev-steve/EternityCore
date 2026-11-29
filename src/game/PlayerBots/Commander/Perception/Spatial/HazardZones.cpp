@@ -332,7 +332,10 @@ namespace HazardZones
             else if (z.damage > 0.0f)
             {
                 z.roles |= HAZARD_HEALER | HAZARD_RANGED;
-                if (s.kind == HazardKind::Pulse || z.periodic)
+                // A pulse wider than MELEE_PULSE_MAX_YD: a melee outside it cannot hit its enemy,
+                // stepping out only stops its damage (rivendare-20261129-143918: the rogue ran
+                // to the healers 36 yd from Baron Rivendare, twice, for 10-15 s each).
+                if ((s.kind == HazardKind::Pulse && s.rawRadius <= MELEE_PULSE_MAX_YD) || z.periodic)
                     z.roles |= HAZARD_MELEE;
             }
             // A cone: melee too (behind or beside it is out of a front cone, beside it out of a

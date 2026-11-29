@@ -63,7 +63,7 @@
  * Who is in danger (roles bit mask)
  *  - control (silence, fear, stun, ... SpellProfile::controls): healers and ranged damage.
  *    Melee ignore control areas (a warrior does not mind a silence, and leaving melee costs more).
- *  - damage: healers and ranged; melee only for Pulse areas and Burst spells whose damage is
+ *  - damage: healers and ranged; melee only for Pulse areas (up to MELEE_PULSE_MAX_YD) and Burst spells whose damage is
  *    mostly a periodic aura (Melt Ore: 7 fire per second for 20 s). Direct bursts such as
  *    Fireball Volley hit melee wherever they stand inside the 20 yd, nothing to gain.
  *  - tanks never: they hold the enemy where it is. Except an ability sheet row with
@@ -162,6 +162,10 @@ namespace Commander
     namespace HazardZones
     {
         static constexpr float RADIUS_MARGIN = 1.0f;
+        // A damaging Pulse is dangerous to melee only up to this radius (2026-11-29): from
+        // outside a wider one a melee cannot reach its enemy (Rivendare's Unholy Aura, 30 yd),
+        // stepping out only stops its damage. Fire Shields (5-8 yd) and the like still count.
+        static constexpr float MELEE_PULSE_MAX_YD = 12.0f;
         // Range zones only for spell ranges in [MIN, MAX]: melee range control cannot be
         // avoided by a healer anyway, and 40+ yd covers every sensible healing spot.
         static constexpr float RANGE_ZONE_MIN = 8.0f;
