@@ -858,6 +858,18 @@ namespace Commander
         uint32 riseMana = 0;
         // Bots: casts the arbiter tried and could not execute, recently (CastFailureFacts).
         std::vector<CastFailureFacts> castFailures;
+        // Bots, the hands' reports of what does not work out (user 2026-11-29: report upwards,
+        // the layer above deals with it):
+        //  - its ordered chase on chaseStallVictim stands where it cannot hit it, for
+        //    chaseStallMs (TeamBotAI::ChaseStallMs; 0 = not stalled). The melee stance walks.
+        //  - its casts on sightFailTarget keep failing on line of sight: sightFailCount casts
+        //    over sightFailingMs (CombatBotBaseAI::LosFailRun, the rotation's casts too). Empty
+        //    = none going on.
+        uint32 chaseStallMs = 0;
+        ObjectGuid chaseStallVictim;
+        ObjectGuid sightFailTarget;
+        uint32 sightFailCount = 0;
+        uint32 sightFailingMs = 0;
 
         bool CanAct() const { return alive && !controlled; }
         // A bot that heals the team: a healer, or given the heal function (nobody else heals).

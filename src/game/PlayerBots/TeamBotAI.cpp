@@ -19,6 +19,7 @@
 #include "Corpse.h"
 #include "CreatureAI.h"
 #include "MotionMaster.h"
+#include "MoveSpline.h"
 #include "ObjectMgr.h"
 #include "PlayerBotMgr.h"
 #include "Opcodes.h"
@@ -369,6 +370,8 @@ bool TeamBotAI::UpdateFrameHands(uint32 diff)
     Commander::TrailFollow::Update(this, m_trailFollow);
     // Commander drop to the ground after a teleport (the point may be in the air).
     Commander::Landing::Update(this, m_landing);
+    // Commander melee stance's chase: does it stand where it cannot hit (ChaseStallMs).
+    WatchChase();
 
     // Warrior stance swap (DoCastWithStance): cast the spell as soon as the stance is up, every
     // frame, so the bot stays in the other stance for one spell update instead of a bot interval.
@@ -515,6 +518,51 @@ bool TeamBotAI::GetChaseAngle(Unit const* pVictim, float& angle, float* gap) con
     if (gap)
         *gap = ordered ? m_chaseGap : DEFAULT_CHASE_GAP;
     return true;
+}
+
+void TeamBotAI::WatchChase()
+{
+    Unit* victim = me->GetVictim();
+    uint32 const now = WorldTimer::getMSTime();
+    bool still = m_initialized && me->IsInWorld() && !me->IsBeingTeleported() && me->IsAlive() &&
+                 victim && victim->IsAlive() && !m_chaseVictim.IsEmpty() &&
+                 m_chaseVictim == victim->GetObjectGuid() &&
+                 me->GetMotionMaster()->GetCurrentMovementGeneratorType() == CHASE_MOTION_TYPE &&
+                 me->movespline->Finalized() && !me->HasUnitState(UNIT_STATE_CAN_NOT_MOVE) &&
+                 !IsKnockedBack() && !IsBackpedaling() && !IsJumpCasting();
+    if (still)
+    {
+        uint32 fails = 0, failingMs = 0;
+        bool const blind = LosFailRun(victim->GetObjectGuid(), now, fails, failingMs) &&
+                           fails >= CHASE_STALL_LOS_FAILS;
+        still = blind || !me->CanReachWithMeleeAutoAttack(victim);
+    }
+    if (!still)
+    {
+        m_chaseStill.sinceMs = 0;
+        return;
+    }
+    float const dx = me->GetPositionX() - m_chaseStill.x;
+    float const dy = me->GetPositionY() - m_chaseStill.y;
+    float const dz = me->GetPositionZ() - m_chaseStill.z;
+    if (!m_chaseStill.sinceMs || m_chaseStill.victim != victim->GetObjectGuid() ||
+        dx * dx + dy * dy + dz * dz > CHASE_STALL_MOVED_YD * CHASE_STALL_MOVED_YD)
+    {
+        // (a time of 0 means none)
+        m_chaseStill.sinceMs = now ? now : 1;
+        m_chaseStill.victim = victim->GetObjectGuid();
+        m_chaseStill.x = me->GetPositionX();
+        m_chaseStill.y = me->GetPositionY();
+        m_chaseStill.z = me->GetPositionZ();
+    }
+}
+
+uint32 TeamBotAI::ChaseStallMs(uint32 nowMs, ObjectGuid& victim) const
+{
+    if (!m_chaseStill.sinceMs)
+        return 0;
+    victim = m_chaseStill.victim;
+    return WorldTimer::getMSTimeDiff(m_chaseStill.sinceMs, nowMs);
 }
 
 void TeamBotAI::StopTakenOverMovement()

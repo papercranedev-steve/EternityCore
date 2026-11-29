@@ -65,6 +65,17 @@
  * (SafeRoute::ScanRadiusFor, up to MAX_WAIT_SCAN_YD). Before, a 1.8x cap: a rogue knocked off
  * a platform had only the ramp walk back and stood still.
  *
+ * Stalled chase (since 2026-11-29, wyrmthalak-20261129-231325; user: the hands report what
+ * does not work out, the layer above deals with it): the original chase (MoveChase) stood 31 s
+ * on a pillar top a knockback threw a rogue onto, 50 Backstabs failed on line of sight, and it
+ * walked only once the boss moved; the module saw "already chasing" and proposed nothing. Now
+ * the hands report it (PartyMemberFacts::chaseStallMs: the ordered chase on this enemy, no
+ * spline, not moved, out of melee reach or its casts on it failing on line of sight). After
+ * CHASE_STALL_MS: a MoveTo (pathfinding point walk, as the tank's) to the chase spot of the
+ * angle and gap it would chase at, at least STALL_WALK_MIN_YD away (3D), held for the walk;
+ * value as an out-of-reach chase; trace "stance". When the hold ends the chase starts again
+ * from where it got to.
+ *
  * Not while: the retreat runs, rooted, the bot cannot act, out of combat and told to wait by
  * the pull (PullPlan::HoldsWaiting), or a movement hold is on (a MoveTo of the position module
  * or its own walk: then Hold so the rotation does not stop the walk). The map checks run for
@@ -107,6 +118,11 @@ namespace Commander
         static constexpr float CHAIN_REACH_MARGIN_YD = 1.0f;
         // Steps back when this much nearer than that spot.
         static constexpr float CHAIN_STEP_SLACK_YD = 1.0f;
+        // Stalled chase (header): reported this long, a walk to the spot at least this far
+        // (nearer, the walk would end where it stands), held at least this long.
+        static constexpr uint32 CHASE_STALL_MS = 1000;
+        static constexpr float STALL_WALK_MIN_YD = 1.5f;
+        static constexpr uint32 STALL_WALK_MIN_HOLD_MS = 1500;
 
         char const* GetId() const override { return "meleestance"; }
         bool AppliesTo(TeamBotAI const* bot) const override;

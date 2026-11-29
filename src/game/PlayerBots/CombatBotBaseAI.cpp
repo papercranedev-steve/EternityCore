@@ -2961,6 +2961,16 @@ bool CombatBotBaseAI::LosFailedRecently(Unit const* pTarget) const
     return dx * dx + dy * dy < LOS_RETRY_MOVED_YD * LOS_RETRY_MOVED_YD;
 }
 
+bool CombatBotBaseAI::LosFailRun(ObjectGuid target, uint32 nowMs, uint32& count, uint32& failingMs) const
+{
+    if (!m_losFailCount || target.IsEmpty() || target != m_losFailTarget ||
+        WorldTimer::getMSTimeDiff(m_losFailMs, nowMs) > LOS_RUN_GAP_MS)
+        return false;
+    count = m_losFailCount;
+    failingMs = WorldTimer::getMSTimeDiff(m_losFailFirstMs, m_losFailMs);
+    return true;
+}
+
 SpellCastResult CombatBotBaseAI::DoCastSpellAt(float x, float y, float z, SpellEntry const* pSpellEntry)
 {
     if (m_preventCasting)
@@ -3053,14 +3063,27 @@ SpellCastResult CombatBotBaseAI::DoCastSpell(Unit* pTarget, SpellEntry const* pS
     me->SetTargetGuid(pTarget->GetObjectGuid());
     auto result = me->CastSpell(pTarget, pSpellEntry, false);
     if (result == SPELL_CAST_OK)
+    {
         NoteCastOk(pSpellEntry);
+        // (it sees the target again: the run of sight failures on it ends)
+        if (pTarget->GetObjectGuid() == m_losFailTarget)
+            m_losFailCount = 0;
+    }
 
     //printf("cast %s result %u\n", pSpellEntry->SpellName[0].c_str(), result);
 
     if (result == SPELL_FAILED_LINE_OF_SIGHT && pTarget != me)
     {
+        uint32 const now = WorldTimer::getMSTime();
+        if (pTarget->GetObjectGuid() != m_losFailTarget || !m_losFailCount ||
+            WorldTimer::getMSTimeDiff(m_losFailMs, now) > LOS_RUN_GAP_MS)
+        {
+            m_losFailFirstMs = now;
+            m_losFailCount = 0;
+        }
+        ++m_losFailCount;
         m_losFailTarget = pTarget->GetObjectGuid();
-        m_losFailMs = WorldTimer::getMSTime();
+        m_losFailMs = now;
         m_losFailX = me->GetPositionX();
         m_losFailY = me->GetPositionY();
     }

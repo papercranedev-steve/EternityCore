@@ -248,6 +248,39 @@ namespace Commander
                 return true;
             }
 
+            // Header "stalled chase": the hands report the chase stands where it cannot hit
+            // (TeamBotAI::ChaseStallMs). Walk to its spot instead, as the tank leaves a ledge.
+            if (chasing && self.chaseStallMs >= MS::CHASE_STALL_MS &&
+                self.chaseStallVictim == enemy->GetObjectGuid())
+            {
+                Position3 const to = SpotAt(me, enemy, angle, gap);
+                float const dz = me->GetPositionZ() - to.z;
+                float const d2 = Distance2d(PositionOf(me), to);
+                float const walk = std::sqrt(d2 * d2 + dz * dz);
+                if (walk >= MS::STALL_WALK_MIN_YD)
+                {
+                    float const speed = std::max(1.0f, me->GetSpeed(MOVE_RUN));
+                    Proposal p = Make(ProposalTier::Assigned, BotActionType::MoveTo,
+                                      "the chase stands where it cannot hit: walk to its spot");
+                    p.action.target = enemy->GetObjectGuid();
+                    p.action.x = to.x;
+                    p.action.y = to.y;
+                    p.action.z = to.z;
+                    p.action.holdMs = std::max(MS::STALL_WALK_MIN_HOLD_MS,
+                        uint32(walk * MS::PATH_FACTOR / speed * 1000.0f) + MS::HOLD_EXTRA_MS);
+                    float const horizon = std::max(1.0f, std::min(MS::HORIZON_SEC, Value::FightRemainingSec(world)));
+                    p.SetValue(Value::LostAction(world, self, horizon), 0.0f);
+                    out.push_back(p);
+                    if (Trace::On())
+                        Trace::Emit("stance", Trace::Format("%s: chase stood %.1f s where it cannot hit %s, walk %.1f yd to its spot",
+                                                            me->GetName(), self.chaseStallMs / 1000.0f, enemy->GetName(), walk),
+                            Trace::Format("{\"bot\":\"%s\",\"enemy\":\"%s\",\"stallMs\":%u,\"sightFails\":%u,\"walk\":%.1f}",
+                                Trace::Guid(me->GetObjectGuid()).c_str(), Trace::Guid(enemy->GetObjectGuid()).c_str(),
+                                self.chaseStallMs, self.sightFailTarget == enemy->GetObjectGuid() ? self.sightFailCount : 0u, walk));
+                    return true;
+                }
+            }
+
             float currentGap = MS::SPOT_GAP;
             if (chasing && bot->GetChaseAngle(enemy, current, &currentGap) &&
                 std::fabs(current - angle) < 0.01f && std::fabs(currentGap - gap) < 0.05f)
@@ -414,7 +447,7 @@ namespace Commander
             char const* owner = bot->Directives().GetMovementOwner(now);
             if (owner && !strcmp(owner, GetId()) && me->IsMoving())
             {
-                Proposal hold = Make(ProposalTier::Assigned, BotActionType::KeepWalking, "walking to the tank, keep walking");
+                Proposal hold = Make(ProposalTier::Assigned, BotActionType::KeepWalking, "own walk under way, keep walking");
                 hold.score = 0.0f;
                 out.push_back(hold);
             }

@@ -757,6 +757,15 @@ public:
     float m_losFailX = 0.0f;
     float m_losFailY = 0.0f;
     bool LosFailedRecently(Unit const* pTarget) const;
+    // The run of those failures on `m_losFailTarget`, for the hands' report upwards (TeamBotAI
+    // ChaseStallMs, PartyMemberFacts::sightFail*): when it began and how many casts failed. A
+    // cast on that target that goes out ends it; a failure on another target starts a new one.
+    uint32 m_losFailFirstMs = 0;
+    uint32 m_losFailCount = 0;
+    // The run on `target` still going at `nowMs` (its last failure within LOS_RUN_GAP_MS):
+    // false when there is none. `count` failures over `failingMs`.
+    static constexpr uint32 LOS_RUN_GAP_MS = 2000;
+    bool LosFailRun(ObjectGuid target, uint32 nowMs, uint32& count, uint32& failingMs) const;
 
     ObjectGuid m_demonSpellsLearnedFor;     // LearnDemonSpells
     ObjectGuid m_hunterPetTrainedFor;       // TrainHunterPet

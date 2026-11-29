@@ -406,6 +406,15 @@ public:
     // The angle (and gap) of the chase this bot runs (OrderChase or the original one), or false
     // when it does not chase `pVictim`.
     bool GetChaseAngle(Unit const* pVictim, float& angle, float* gap = nullptr) const;
+    // The hands' report on an ordered chase that does not move (wyrmthalak-20261129-231325: a
+    // rogue knocked onto a pillar top stood 31 s, the chase walked only once the boss moved):
+    // the chase of OrderChase runs on its victim, no spline, not moved CHASE_STALL_MOVED_YD,
+    // and it cannot hit it (out of melee reach, or its casts on it keep failing on line of
+    // sight: CombatBotBaseAI::LosFailRun). For how long (0 = not stalled) and on whom: the
+    // eyes' PartyMemberFacts::chaseStall*, the melee stance walks to its spot instead.
+    uint32 ChaseStallMs(uint32 nowMs, ObjectGuid& victim) const;
+    static constexpr float CHASE_STALL_MOVED_YD = 0.5f;
+    static constexpr uint32 CHASE_STALL_LOS_FAILS = 2;
     // What the bot eats and drinks: bots with free supplies the aura spells PB_SPELL_FOOD /
     // PB_SPELL_DRINK (no item), companions the best food / drink in their bags
     // (Shared/FoodAndDrink; out of it they do not rest for it, they bought it in town:
@@ -597,6 +606,15 @@ public:
     mutable bool m_healerDamageManaLow = false;
     float m_chaseAngle = 0.0f;
     float m_chaseGap = DEFAULT_CHASE_GAP;
+    // ChaseStallMs: since when the ordered chase stands (0 = it does not), where, on whom.
+    // WatchChase, every frame in UpdateFrameHands.
+    struct ChaseStill
+    {
+        ObjectGuid victim;
+        uint32 sinceMs = 0;
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+    } m_chaseStill;
+    void WatchChase();
     // Commander mid-cast heal check (Commander/Behaviors/Combat/CastWatch.h), every frame in UpdateAI.
     Commander::CastWatchState m_castWatch;
     // Last area channel check (Commander/Behaviors/Combat/AreaDamageBehavior.h WatchChannel).

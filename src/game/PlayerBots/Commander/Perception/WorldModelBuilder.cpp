@@ -1133,6 +1133,20 @@ namespace WorldModelBuilder
             }
         }
 
+        // The hands' reports of a chase that stands and of casts that cannot see their target.
+        void FillStalls(TeamBotAI const* ai, PartyMemberFacts& f)
+        {
+            uint32 const now = WorldTimer::getMSTime();
+            f.chaseStallMs = ai->ChaseStallMs(now, f.chaseStallVictim);
+            uint32 count = 0, failingMs = 0;
+            if (ai->LosFailRun(ai->m_losFailTarget, now, count, failingMs))
+            {
+                f.sightFailTarget = ai->m_losFailTarget;
+                f.sightFailCount = count;
+                f.sightFailingMs = failingMs;
+            }
+        }
+
         void FillDispels(TeamBotAI const* ai, PartyMemberFacts& f)
         {
             Player* me = ai->me;
@@ -2351,6 +2365,7 @@ namespace WorldModelBuilder
                     {
                         FillInterrupts(ai, f);
                         FillCastFailures(ai, f);
+                        FillStalls(ai, f);
                         FillDispels(ai, f);
                         FillPurges(ai, f);
                         FillControls(ai, f);
