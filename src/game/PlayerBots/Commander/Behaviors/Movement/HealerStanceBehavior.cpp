@@ -145,6 +145,63 @@ namespace Commander
             return StandLoss::HealerStay(world, *ctx.self, w, ctx.enemies, p);
         }
 
+        // Points of the areas dangerous to healers that cover `p` over the stay's horizon
+        // (SpotCost::Hazard; the death penalty when they would kill it).
+        float AreaLoss(Context const& ctx, WorldModel const& world, std::vector<HazardZone> const& zones,
+                       Weights const& w, Position3 const& p)
+        {
+            return SpotCost::Hazard(world, *ctx.self, HAZARD_HEALER, zones, p, w.horizon).points;
+        }
+
+        // The walk to the anchor (`walk`: its path points from here) cut at the first sample, every
+        // STOP_STEP_YD, within `rangeYd` (2D) of the anchor, outside `endIdle`, in the heal's
+        // line of the anchor (at most MAX_STOP_SIGHT_CHECKS lines): the first such sample out of
+        // the enemies' melee (DANGER_ENEMY_GAP), else the first one. None: the anchor itself.
+        Position3 StopOnWalk(Context const& ctx, std::vector<Position3> const& walk,
+                             SafeRoute::IdleCreatures const& endIdle, float rangeYd, bool& stops)
+        {
+            stops = false;
+            Position3 firstInMelee;
+            bool haveInMelee = false;
+            uint32 checks = 0;
+            for (size_t i = 1; i < walk.size() && checks < HS::MAX_STOP_SIGHT_CHECKS; ++i)
+            {
+                Position3 const& a = walk[i - 1];
+                Position3 const& b = walk[i];
+                float const len = Distance2d(a, b);
+                uint32 const steps = std::max(1u, uint32(std::ceil(len / HS::STOP_STEP_YD)));
+                for (uint32 k = 1; k <= steps && checks < HS::MAX_STOP_SIGHT_CHECKS; ++k)
+                {
+                    float const t = float(k) / float(steps);
+                    Position3 p;
+                    p.x = a.x + (b.x - a.x) * t;
+                    p.y = a.y + (b.y - a.y) * t;
+                    p.z = a.z + (b.z - a.z) * t;
+                    if (Distance2d(p, ctx.anchor) > rangeYd || endIdle.Near(p))
+                        continue;
+                    ++checks;
+                    if (!Los(ctx.me, p, ctx.anchor))
+                        continue;
+                    if (MinGap(ctx, p) >= HS::DANGER_ENEMY_GAP)
+                    {
+                        stops = true;
+                        return p;
+                    }
+                    if (!haveInMelee)
+                    {
+                        firstInMelee = p;
+                        haveInMelee = true;
+                    }
+                }
+            }
+            if (haveInMelee)
+            {
+                stops = true;
+                return firstInMelee;
+            }
+            return ctx.anchor;
+        }
+
         void SortSpots(Context const& ctx, WorldModel const& world, Weights const& w, std::vector<Spot>& spots)
         {
             std::stable_sort(spots.begin(), spots.end(), [](Spot const& x, Spot const& y) { return x.Key() < y.Key(); });
@@ -159,19 +216,22 @@ namespace Commander
         // way before the stay ends and cells the healer cannot walk to.
         std::vector<Spot> Candidates(Context const& ctx, WorldModel const& world, std::vector<HazardZone> const& zones,
                                      Weights const& w, std::vector<Position3> const& points,
-                                     std::vector<FieldSpots::Spot> const& cells)
+                                     std::vector<FieldSpots::Spot> const& cells, bool allowAreas)
         {
             PositionField const& field = *world.field;
             std::vector<Spot> spots;
             for (FieldSpots::Spot const& c : cells)
             {
-                if (StandLoss::Blocked(zones, HAZARD_HEALER, c.pos))
+                // The areas pass (header "Where"): cells in areas too, their hits priced.
+                if (!allowAreas && StandLoss::Blocked(zones, HAZARD_HEALER, c.pos))
                     continue;
                 Spot s;
                 s.pos = c.pos;
                 s.walkSec = c.WalkEstimate(HS::PATH_FACTOR) / w.speed;
                 s.sight = SightMargin::LossAt(world, *ctx.self, field, points, s.pos);
                 s.stay = StayLoss(ctx, world, w, s.pos) + s.sight;
+                if (allowAreas)
+                    s.stay += AreaLoss(ctx, world, zones, w, s.pos);
                 s.loss = w.walkFactor * SpotCost::Walk(world, *ctx.self, s.walkSec) + s.stay;
                 s.viewed = field.SeesEstimate(ctx.anchor, s.pos);
                 s.taken = c.taken;
@@ -439,12 +499,27 @@ namespace Commander
         char const* anchorWhy = "";
         std::string anchorBlocker;
         std::unique_ptr<SafeRoute::IdleCreatures> idleTight;
-        for (bool const tight : { false, true })
+        // The areas pass (header "Where", user 2026-11-29): when no cell is out of the areas
+        // dangerous to healers (Rivendare's aura fills the room by the door), a cell in them,
+        // their hits priced, before the walk to the tank. Here is priced the same way then.
+        bool const anyArea = !ctx.prepare && std::any_of(zones.begin(), zones.end(),
+            [](HazardZone const& z) { return z.DangerousTo(HAZARD_HEALER); });
+        float const areaHere = anyArea ? AreaLoss(ctx, world, zones, weights, ctx.here) : 0.0f;
+        bool hereWins = false;      // a cell pass stopped: none beats here by the margin
+        enum class Pass : uint8 { Clean, Tight, Areas };
+        // Cells first, every pass; the walk to the tank only after all of them (below).
+        for (Pass const pass : { Pass::Clean, Pass::Tight, Pass::Areas })
         {
-            if (tight && !mayTighten)
-                break;
+            if ((pass == Pass::Tight && !mayTighten) || (pass == Pass::Areas && !anyArea))
+                continue;
+            // Here is out of the areas and the clean cells did not beat it: nothing to look for in them.
+            if (pass == Pass::Areas && hereWins && areaHere <= 0.0f)
+                continue;
+            bool const tight = pass == Pass::Tight;
+            bool const areas = pass == Pass::Areas;
+            float const stayHereNow = stayHere + (areas ? areaHere : 0.0f);
             // This healer's own idle scan on the pass's line (scanned again only for the hard line).
-            if (tight)
+            if (tight && !idleTight)
                 idleTight.reset(new SafeRoute::IdleCreatures(me, nullptr, SafeRoute::TIGHT_MARGIN));
             SafeRoute::IdleCreatures const& own = tight ? *idleTight : idle;
             // The walk out of an idle creature's reach starts inside it. In the fight, a circle
@@ -471,7 +546,7 @@ namespace Commander
                 // In the fight: circles covering the tank's spot as the fight there (FieldSpots.h).
                 q.hasFight = !ctx.prepare;
                 q.fightAt = ctx.anchor;
-                spots = Candidates(ctx, world, zones, weights, points, FieldSpots::Collect(world, *ctx.self, q));
+                spots = Candidates(ctx, world, zones, weights, points, FieldSpots::Collect(world, *ctx.self, q), areas);
             }
             found += spots.size();
 
@@ -481,10 +556,11 @@ namespace Commander
             uint32 checks = 0;
             for (Spot const& s : spots)
             {
-                if (hereValid && stayHere - s.loss <= margin)
+                if (hereValid && stayHereNow - s.loss <= margin)
                 {
                     if (s.viewed)
                         continue;   // (further down an estimate in sight may still pay)
+                    hereWins = true;
                     break;
                 }
                 if (endIdle.Near(s.pos))
@@ -534,14 +610,30 @@ namespace Commander
                     sight->MarkPathFailed(me, s.pos, tight);
                     continue;
                 }
-                propose(s.pos, stayHere - s.stay);
-                if (tight)
+                propose(s.pos, stayHereNow - s.stay);
+                if (areas && !unsafe && !danger)
+                    out.back().reason = "no spot out of the areas: the best one in them";
+                else if (tight)
                     out.back().reason = "tank out of reach, spot on the hard line";
                 else if (anchorOk && !unsafe && !danger &&
                          sightHere - s.sight > (stayHere - sightHere) - (s.stay - s.sight))
                     out.back().reason = "a better healing spot (sees the tank only narrowly)";
                 return;
             }
+        }
+
+        // No cell in any pass: the walk towards the anchor, on the preferred line, then the hard one.
+        for (bool const tight : { false, true })
+        {
+            if (tight && !mayTighten)
+                break;
+            if (tight && !idleTight)
+                idleTight.reset(new SafeRoute::IdleCreatures(me, nullptr, SafeRoute::TIGHT_MARGIN));
+            SafeRoute::IdleCreatures const& own = tight ? *idleTight : idle;
+            SafeRoute::IdleCreatures pathIdle = unsafe ? own.LeavingFrom(here) : own;
+            if (!ctx.prepare)
+                pathIdle = pathIdle.ArrivingAt(ctx.anchor);
+            SafeRoute::IdleCreatures const endIdle = ctx.prepare ? own : own.ArrivingAt(ctx.anchor);
 
             // No spot: walk to the anchor itself while it is out of reach (what following did) or
             // the healer stands in an idle creature's reach, unless the anchor stands in one too or
@@ -555,8 +647,9 @@ namespace Commander
             if (anchorIdle)
                 anchorWhy = tight ? "tank in idle reach (hard line)" : "tank in idle reach";
             SafeRoute::Verdict anchorVerdict;
+            std::vector<Position3> walk;
             bool const anchorPath = wantsAnchor && !anchorIdle &&
-                SafeRoute::PathIsSafe(me, pathIdle, ctx.anchor, MAX_PATH_DETOUR, nullptr, nullptr, &anchorVerdict);
+                SafeRoute::PathIsSafe(me, pathIdle, ctx.anchor, MAX_PATH_DETOUR, nullptr, nullptr, &anchorVerdict, &walk);
             if (wantsAnchor && !anchorIdle && !anchorPath)
             {
                 // (the join gamble below may walk to the tank past this one: JoinGamble.h)
@@ -572,12 +665,20 @@ namespace Commander
             }
             if (anchorPath)
             {
+                // In the fight it stops at the first point of the walk that is in heal range
+                // (STOP_SLACK_YD inside) and sees the tank, out of the enemies' melee if one is
+                // (user 2026-11-29: standing on the tank is the very last place). None: the tank.
+                bool stops = false;
+                Position3 const to = ctx.prepare ? ctx.anchor :
+                    StopOnWalk(ctx, walk, endIdle, healRange - STOP_SLACK_YD, stops);
                 Proposal p;
                 if (unsafe)
-                    MakeUnsafeProposal(ctx, ctx.anchor, "an idle creature would attack here", p);
+                    MakeUnsafeProposal(ctx, to, "an idle creature would attack here", p);
                 else
-                    MakeProposal(ctx, world, ctx.anchor, anchorOk, anyInjured, 0.0f,
+                    MakeProposal(ctx, world, to, anchorOk, anyInjured, 0.0f,
                                  ctx.prepare ? "planned fight spot, no free spot around it: go there" :
+                                 stops ? (tight ? "tank out of reach, no free spot: walk into heal range on the hard line"
+                                                : "tank out of reach, no free spot: walk into heal range") :
                                  tight ? "tank out of reach, no free spot: go to the tank on the hard line"
                                        : "tank out of reach, no free spot: go to the tank", p);
                 out.push_back(p);

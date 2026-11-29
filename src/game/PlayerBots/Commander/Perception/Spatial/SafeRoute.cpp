@@ -194,10 +194,12 @@ namespace SafeRoute
     }
 
     bool PathIsSafe(Player* me, IdleCreatures const& idle, Position3 const& to, float maxDetour, float* length,
-                    Position3* end, Verdict* verdict)
+                    Position3* end, Verdict* verdict, std::vector<Position3>* points)
     {
         if (verdict)
             *verdict = Verdict();
+        if (points)
+            points->clear();
         Position3 const here = PositionOf(me);
         if (end)
             *end = to;
@@ -212,6 +214,11 @@ namespace SafeRoute
                 *length = Distance2d(here, to);
             if (!me->GetMap()->isInLineOfSight(here.x, here.y, here.z + 2.0f, to.x, to.y, to.z + 2.0f))
                 return Fail(verdict, "no sight");
+            if (points)
+            {
+                points->push_back(here);
+                points->push_back(to);
+            }
             return true;
         }
         if (length)
@@ -234,6 +241,15 @@ namespace SafeRoute
                 verdict->blocker = blocker;
             return Fail(verdict, "idle creature");
         }
+        if (points)
+            for (auto const& v : path.getPath())
+            {
+                Position3 p;
+                p.x = v.x;
+                p.y = v.y;
+                p.z = v.z;
+                points->push_back(p);
+            }
         return true;
     }
 

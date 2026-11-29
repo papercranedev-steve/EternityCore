@@ -94,8 +94,18 @@
  * sight as the spell checks it (collision height to target + 1 yd; before 2026-11-14 eye to
  * eye at 2 yd). (The rings started straight behind the anchor; that only broke ties of the
  * order and is gone.)
- * Nothing found and the anchor out of reach, or the healer in an idle creature's reach: walk
- * to the anchor itself if it stands outside every idle reach and that path is safe.
+ * Cell passes (user 2026-11-29: standing on the tank is the very last place), each only when
+ * the one before found nothing: the preferred idle line; the hard line (SafeRoute::TIGHT_MARGIN,
+ * the anchor out of reach or sight); the areas pass (some area dangerous to healers is up, and
+ * here is in one or no clean cell beat here): cells inside those areas too, each with its hits
+ * over the horizon (SpotCost::Hazard; here gets the same term), e.g. 15-20 yd from the tank in
+ * a room-wide aura instead of in its cleave.
+ * Nothing found and the anchor out of reach, or the healer in an idle creature's reach: the walk
+ * to the anchor (it stands outside every idle reach and that path is safe), preferred line
+ * first. In the fight it stops at the first point of that walk within HEAL_RANGE -
+ * STOP_SLACK_YD of the anchor that sees it and lies outside idle reach, the first one out of
+ * the enemies' melee if any (StopOnWalk); none: the anchor itself (a closed place: right
+ * next to the tank). Until 2026-11-29 the walk to the anchor came before the hard line's cells.
  *
  * Value (points): benefit - cost.
  *  benefit = SpotCost::OutOfReach(healer) when the anchor is out of reach (the healer cannot do
@@ -141,6 +151,11 @@ namespace Commander
         // Real line of sight checks not in the sight cache yet, per tick.
         static constexpr uint32 MAX_SIGHT_CHECKS = 48;
         static constexpr float MAX_PATH_DETOUR = 1.8f;
+        // The last resort's walk to the tank stops this far inside heal range (the tank shifts a
+        // little), at samples this far apart, with at most this many line of sight checks.
+        static constexpr float STOP_SLACK_YD = 3.0f;
+        static constexpr float STOP_STEP_YD = 2.0f;
+        static constexpr uint32 MAX_STOP_SIGHT_CHECKS = 8;
 
         // Closer than this to an enemy's edge (in its melee, cleave and most area spells):
         // the move is Urgent (2026-11-10; the tier only, not where to go).

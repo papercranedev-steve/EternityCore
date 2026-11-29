@@ -125,8 +125,11 @@ namespace Commander
             char const* why = "";               // "" safe, "no path", "no sight", "does not reach", "detour", "idle creature"
             Creature const* blocker = nullptr;  // "idle creature": the first one a sample came into
         };
+        // `points`, if given: the walk's points (the navmesh path, or here and `to` without one),
+        // set when it is safe.
         bool PathIsSafe(Player* me, IdleCreatures const& idle, Position3 const& to, float maxDetour,
-                        float* length = nullptr, Position3* end = nullptr, Verdict* verdict = nullptr);
+                        float* length = nullptr, Position3* end = nullptr, Verdict* verdict = nullptr,
+                        std::vector<Position3>* points = nullptr);
 
         // The walk from `me` to `to` along the navmesh path (the straight line when there is no
         // complete path) is outside `idle`. No reachability or detour rule: for a walk that
