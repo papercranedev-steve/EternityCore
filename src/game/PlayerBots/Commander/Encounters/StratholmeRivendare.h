@@ -21,13 +21,13 @@
  *  - Places (BossLayout, before the pull and in the fight): the tank takes him to the north-west
  *    corner (TANK_AT), the ranged and healers stand at the east wall (RANGED_AT), out of the
  *    aura. The layout is also said to the party (voice.boss.rivendare.plan, BossPrep::planKey).
- *  - His skeletons (Raise Dead, 6 every 15 s from fixed points, his pets: the first player they
- *    see within ~18-20 yd, else his victim; then threat, any threat turns them):
- *      melee leave them (STAMP_NO_MELEE, ShapeDoctrine); one whose victim is a melee bot is
- *      that bot's to kill (a kill need, OfferDuties: its hits keep it there anyway);
- *      the tank is stamped MEMBER_PULL_HEAL while skeletons hit it: the healer's heal or shield
- *      turns them to the healer (HealPlanBehavior "Pull heal"); those get EnemyFacts::heading =
- *      that healer (AddFacts), so the area phase waits for them there (AreaWait::Coming);
+ *  - His skeletons (Raise Dead, 6 every 15 s from fixed points, his guardians): they rise with
+ *    everyone on his threat list at zero threat (spell_rivendare_raise_dead, stratholme.cpp, as
+ *    on retail), so the first heal on anyone turns the whole wave to the healer; the aura keeps
+ *    the healer healing, so no pull heal is planned:
+ *      melee leave them (STAMP_NO_MELEE, ShapeDoctrine);
+ *      every one gets EnemyFacts::heading = the healer nearest the ranged's place (AddFacts),
+ *      so the area phase waits for them there (AreaWait::Coming);
  *      a hunter (EncounterHelpers::QuickRanged) gets kill needs on the skeletons hitting the
  *      tank or a healer at once, the ones it can shoot first, its pet with it;
  *      FocusAssigner's intercepts of them are taken off the melee bots (OfferDuties).
@@ -99,7 +99,7 @@ namespace Commander
         // Its victim within this of RANGED_AT counts as at the ranged.
         static constexpr float AT_RANGED_YD = 12.0f;
         // A skeleton's hits on the member it is on, over this long: what taking it away saves
-        // (the kill need's and the pull heal's points, with its Death Pact points).
+        // (the hunter's kill need's points, with its Death Pact points).
         static constexpr float HITS_SEC = 6.0f;
         // Fighting away from the corner: the ranged's and healers' output over this long is lost
         // (BossLayout::points; the tank's walk back is weighed against it).

@@ -41,11 +41,6 @@ namespace Commander
             return e.entry == StratholmeRivendare::NPC_MINDLESS_SKELETON && e.health;
         }
 
-        bool MeleeBot(PartyMemberFacts const& m)
-        {
-            return m.isBot && !m.isPet && m.role == ROLE_MELEE_DPS;
-        }
-
         // Header "the fixed play": what taking `e` off `victim` saves.
         float SkeletonPoints(WorldModel const& world, EnemyFacts const& e, PartyMemberFacts const& victim)
         {
@@ -113,7 +108,7 @@ namespace Commander
         return healer && area;
     }
 
-    // The healer bot the skeletons on the tank are brought to: the one nearest the ranged's place.
+    // The healer the skeletons run to (header): the one nearest the ranged's place.
     PartyMemberFacts const* StratholmeRivendare::PullHealer(WorldModel const& world)
     {
         Position3 at;
@@ -222,16 +217,12 @@ namespace Commander
     {
         DecidePlay(world);
 
-        // Header "the fixed play": the skeletons on the tank go to the healer it heals.
+        // Header "the fixed play": the first heal turns every skeleton to the healer.
         if (m_scripted)
-        {
-            PartyMemberFacts const* tank = Tanks::Main(world, false);
-            PartyMemberFacts const* healer = PullHealer(world);
-            if (tank && healer)
+            if (PartyMemberFacts const* healer = PullHealer(world))
                 for (EnemyFacts& e : world.enemies)
-                    if (IsSkeleton(e) && e.victim == tank->guid && !LeftToMelee(world, e))
+                    if (IsSkeleton(e) && !LeftToMelee(world, e))
                         e.heading = healer->guid;
-        }
 
         // Death Pact (header).
         if (!m_pactInMs)
@@ -282,30 +273,9 @@ namespace Commander
     {
         if (!m_scripted)
             return;
-        PartyMemberFacts const* tank = Tanks::Main(world, false);
-        float onTankPoints = 0.0f;
-        uint32 onTank = 0;
         for (EnemyFacts const& e : world.enemies)
-        {
-            if (!IsSkeleton(e) || LeftToMelee(world, e))
-                continue;
-            plan.doctrine.Enemy(e.guid).stamps |= STAMP_NO_MELEE;
-            if (tank && e.victim == tank->guid)
-            {
-                onTankPoints += SkeletonPoints(world, e, *tank);
-                ++onTank;
-            }
-        }
-        // The healer turns them off the tank to itself (header).
-        if (onTank)
-        {
-            DoctrineMember dm;
-            dm.guid = tank->guid;
-            dm.stamps = MEMBER_PULL_HEAL;
-            dm.pullPoints = onTankPoints / float(onTank);
-            dm.why = "rivendare: a heal brings the skeletons on the tank to the ranged";
-            plan.doctrine.members.push_back(dm);
-        }
+            if (IsSkeleton(e) && !LeftToMelee(world, e))
+                plan.doctrine.Enemy(e.guid).stamps |= STAMP_NO_MELEE;
     }
 
     void StratholmeRivendare::OfferDuties(WorldModel const& world, TeamPlan const& plan,
@@ -339,18 +309,10 @@ namespace Commander
             PartyMemberFacts const* victim = world.FindMember(e.victim);
             if (!victim)
                 continue;
-            float const points = SkeletonPoints(world, e, *victim);
-            // It went for a melee bot first: that bot kills it (its hits keep it there anyway).
-            if (MeleeBot(*victim))
-            {
-                ObjectGuid const own = victim->guid;
-                EncounterHelpers::AddKillNeed(world, e, points, "rivendare: the skeleton on me", victim->pos,
-                    [own](PartyMemberFacts const& m) { return m.guid == own; }, needs);
-                continue;
-            }
             // On the tank or a healer: a quick ranged bot (the hunter) kills it at once.
             if (Tanks::IsTank(*victim) || victim->HealsTeam())
-                EncounterHelpers::AddKillNeed(world, e, points, "rivendare: a skeleton on the tank or healer",
+                EncounterHelpers::AddKillNeed(world, e, SkeletonPoints(world, e, *victim),
+                                              "rivendare: a skeleton on the tank or healer",
                                               victim->pos, &EncounterHelpers::QuickRanged, needs);
         }
     }
