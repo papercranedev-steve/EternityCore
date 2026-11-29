@@ -8,9 +8,10 @@
  * nothing to a bot tank). Unit::KnockBack hands a bot to its AI (PlayerAI::MoveKnockedBack), and
  * this flies it as a client would, the way JumpCast moves a jump:
  *   Order: stop every other walk (spline, Backpedal, TrailFollow, JumpCast), a movement hold
- *   for the flight, MSG_MOVE_JUMP with MOVEFLAG_JUMPING and the knockback as the jump info
- *   (direction, horizontal speed, z speed sent negative as a client does) so the clients around
- *   draw the arc; the orientation is kept (it flies backwards, facing the caster).
+ *   for the flight, MOVEFLAG_JUMPING with the knockback as the jump info (direction,
+ *   horizontal speed, z speed sent negative as a client does) and MSG_MOVE_KNOCK_BACK to the
+ *   clients around, as they get it for a client's knockback, so they draw the flight (a plain
+ *   MSG_MOVE_JUMP showed none); the orientation is kept (it flies backwards, facing the caster).
  *   Update, every frame: Player::SetPosition at x0 + v t along the direction and
  *   z0 + vz t - g t^2 / 2. A wall (vmaps and dynamic objects between the last and the new point,
  *   at half its height) stops the horizontal part where it hits; it falls on from there. Down

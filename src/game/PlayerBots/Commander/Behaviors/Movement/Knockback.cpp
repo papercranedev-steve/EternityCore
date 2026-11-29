@@ -97,7 +97,23 @@ namespace Knockback
         me->m_movementInfo.jump.sinAngle = vsin;
         me->m_movementInfo.jump.xyspeed = state.speedXY;
         me->SetPosition(state.start.x, state.start.y, state.start.z, state.facing);
-        me->SendMovementPacket(MSG_MOVE_JUMP, false);
+        // What the clients around get when a client acks its knockback
+        // (MovementPacketSender::SendKnockBackToObservers; HermesProxy turns it into
+        // SMSG_MOVE_UPDATE_KNOCK_BACK). A plain MSG_MOVE_JUMP without a move direction flag
+        // showed no flight on the 1.14 client: the bot appeared where it landed (user 2026-11-29).
+        me->m_movementInfo.SetAsServerSide();
+        WorldPacket data(MSG_MOVE_KNOCK_BACK);
+#if SUPPORTED_CLIENT_BUILD > CLIENT_BUILD_1_8_4
+        data << me->GetPackGUID();
+#else
+        data << me->GetGUID();
+#endif
+        data << me->m_movementInfo;
+        data << vcos;
+        data << vsin;
+        data << state.speedXY;
+        data << -speedZ;
+        me->SendMovementMessageToSet(std::move(data), false);
         sLog.Out(LOG_BASIC, LOG_LVL_DETAIL, "[PartyBot Commander] %s knocked back: %.1f yd/s, %.1f up",
                  me->GetName(), speedXY, speedZ);
     }
