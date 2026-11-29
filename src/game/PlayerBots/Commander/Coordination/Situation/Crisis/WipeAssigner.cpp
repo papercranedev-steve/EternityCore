@@ -3,6 +3,7 @@
 #include "Commander/Coordination/TeamPlan.h"
 #include "Commander/Perception/Forecast/FightLoad.h"
 #include "Timer.h"
+#include <algorithm>
 #include <cstdio>
 
 namespace Commander
@@ -42,6 +43,23 @@ namespace Commander
         bool Has(std::vector<ObjectGuid> const& v, ObjectGuid g)
         {
             return std::find(v.begin(), v.end(), g) != v.end();
+        }
+
+        bool DropReady(PartyMemberFacts const& m, uint32 spellId)
+        {
+            return std::any_of(m.threatDrops.begin(), m.threatDrops.end(),
+                [spellId](ThreatDropAbility const& d) { return d.spellId == spellId && d.ready; });
+        }
+
+        // Dropped out: no enemy of the fight has it on its threat list (Vanish's sanctuary,
+        // Feign Death take it off every list).
+        bool OffEveryList(WorldModel const& world, ObjectGuid guid)
+        {
+            for (EnemyFacts const& e : world.enemies)
+                for (ThreatEntry const& t : e.threat)
+                    if (t.guid == guid && t.onList)
+                        return false;
+            return true;
         }
 
         // Header "stone": who gets the Soulstone, empty = nobody fits. The out-of-combat
@@ -146,7 +164,10 @@ namespace Commander
                 }
         }
 
-        // Hiders: kept once hidden (their drop is on cooldown then), new ones with one ready.
+        // Hiders: kept while hidden (their drop is on cooldown then) or their drop is still
+        // ready (not cast yet), new ones with one ready. One whose drop went but who is back on a
+        // threat list (the stealth broke) fights on: proposing a drop on cooldown every tick left
+        // the rogue standing for 35 s (gordok-20261129-182718).
         std::vector<WipeHider> hiders;
         for (PartyMemberFacts const& m : world.party)
         {
@@ -155,7 +176,7 @@ namespace Commander
             if (w.Hides(m.guid))
             {
                 for (WipeHider const& h : w.hiders)
-                    if (h.bot == m.guid)
+                    if (h.bot == m.guid && (DropReady(m, h.spellId) || OffEveryList(world, m.guid)))
                         hiders.push_back(h);
                 continue;
             }

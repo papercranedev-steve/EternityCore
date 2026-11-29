@@ -24,6 +24,10 @@ namespace Commander
 
         char const* GetId() const override { return "wipe"; }
         bool AppliesTo(TeamBotAI const* bot) const override;
+        // Takeover::Stealth for a hider: Vanish ends the bot's combat and victim, and the rogue
+        // rotation's out-of-combat step cancelled the Stealth it gives the same tick
+        // (ClassRotation::DropUnwantedStealth, gordok-20261129-182718).
+        bool TakesOver(Takeover what, TeamBotAI const* bot, WorldModel const& world, TeamPlan const& plan) const override;
         void Propose(TeamBotAI const* bot, WorldModel const& world,
                      TeamPlan const& plan, std::vector<Proposal>& out) const override;
     };

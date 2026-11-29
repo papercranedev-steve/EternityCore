@@ -11,6 +11,12 @@ namespace Commander
         return bot->GetRole() != ROLE_INVALID;
     }
 
+    bool WipeBehavior::TakesOver(Takeover what, TeamBotAI const* bot, WorldModel const& /*world*/,
+                                 TeamPlan const& plan) const
+    {
+        return what == Takeover::Stealth && plan.wipe.active && plan.wipe.Hides(bot->me->GetObjectGuid());
+    }
+
     void WipeBehavior::Propose(TeamBotAI const* bot, WorldModel const& /*world*/,
                                TeamPlan const& plan, std::vector<Proposal>& out) const
     {

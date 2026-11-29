@@ -19,7 +19,9 @@
  *             Duties/SoulstoneAssigner::TargetRank); WipeBehavior.
  *   hiders    bots that are not revivers with a "wipe" threat drop ready (Feign Death, Vanish:
  *             ThreatDropAbility::wipe) drop out of the fight and stay out until it is over
- *             (WipeBehavior holds them; no target, no heal).
+ *             (WipeBehavior holds them; no target, no heal). A hider stays one while its drop
+ *             is still ready or it is off every threat list; back on one (the stealth broke)
+ *             with the drop spent, it fights on.
  * The leader gets one note per change: what is lost, who rises, "don't release".
  * Pure.
  */
