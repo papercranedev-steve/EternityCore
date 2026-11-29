@@ -116,6 +116,18 @@ namespace EncounterHelpers
     void AddKillNeed(WorldModel const& world, EnemyFacts const& e, float points, char const* reason,
                      Position3 const& tieTo, ObjectGuid skip, std::vector<DutyNeed>& needs)
     {
+        AddKillNeed(world, e, points, reason, tieTo, [skip](PartyMemberFacts const& m) { return m.guid != skip; }, needs);
+    }
+
+    bool QuickRanged(PartyMemberFacts const& m)
+    {
+        return m.isBot && !m.isPet && m.role == ROLE_RANGE_DPS && m.fillerCastMs <= uint32(Value::GCD_SEC * 1000.0f);
+    }
+
+    void AddKillNeed(WorldModel const& world, EnemyFacts const& e, float points, char const* reason,
+                     Position3 const& tieTo, std::function<bool(PartyMemberFacts const&)> const& who,
+                     std::vector<DutyNeed>& needs)
+    {
         DutyKey const handled{ DutyKeyKind::EnemyHandled, e.guid };
         DutyNeed need;
         need.kind = DutyKind::Intercept;
@@ -128,7 +140,7 @@ namespace EncounterHelpers
         need.tieMs = uint32(PackResolver::Distance(e.pos, tieTo) * 1000.0f);
         for (PartyMemberFacts const& m : world.party)
         {
-            if (!m.isBot || !m.DealsDamage() || !m.CanAct() || m.guid == skip)
+            if (!m.isBot || m.isPet || !m.DealsDamage() || !m.CanAct() || (who && !who(m)))
                 continue;
             bool const ranged = m.role != ROLE_MELEE_DPS && m.role != ROLE_TANK;
             float const range = ranged ? FocusAssigner::INTERCEPT_RANGE : FocusAssigner::MELEE_INTERCEPT_RANGE;
@@ -138,6 +150,10 @@ namespace EncounterHelpers
             DutyCandidate c;
             c.bot = m.guid;
             c.rank = (ranged ? KILL_NEED_RANGED_FIRST : 0.0f) - d;
+            // (inside its dead zone it melees it: worth less, one it can shoot first)
+            bool const deadZone = m.minAttackRangeYd > 0.0f && d - e.boundingRadius < m.minAttackRangeYd;
+            c.valued = true;
+            c.value = deadZone ? points * KILL_NEED_DEAD_ZONE_SHARE : points;
             need.candidates.push_back(c);
         }
         if (!need.candidates.empty())

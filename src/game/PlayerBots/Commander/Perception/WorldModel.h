@@ -763,6 +763,9 @@ namespace Commander
         // and the shortest range of its direct heals (healer bots, HealRate::rangeYd); 0 = unknown.
         // The stance modules stand that far only out of a lasting aura (StandLoss::HealRange).
         float attackRangeYd = 0.0f;
+        // Bots: its main attack's dead zone from the victim's edge (ClassKit::MinAttackRange,
+        // the hunter's Auto Shot); 0 = none.
+        float minAttackRangeYd = 0.0f;
         float healRangeYd = 0.0f;
         // Healer bots: healing per second it still does while it walks, with its best heal that
         // needs no standing still (HealCapacity::MovingHps: an instant direct heal per global

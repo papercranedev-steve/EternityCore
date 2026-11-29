@@ -173,6 +173,9 @@ namespace Commander
         char const* voiceKey = "";
         SealedRoom seal;                        // active: the room shuts at the pull
         BossLayout layout;                      // active: where his fight is fought
+        // PlayerBots/i18n key of the fight's plan for the party, said with the sealed room's
+        // gather line (SEAL_WARN_YD); empty = none.
+        char const* planKey = "";
         static constexpr float WARN_YD = 40.0f;
         static constexpr uint32 WARN_AGAIN_MS = 2 * 60 * 1000;
         // Sealed room: "the door shuts, we go in together" when the leader comes this near the door.

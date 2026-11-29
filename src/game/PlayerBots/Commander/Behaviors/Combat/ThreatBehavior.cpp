@@ -844,6 +844,30 @@ namespace Commander
         if (!tank && PetTaunt::HasAutocast(pet))
             return;
 
+        // The owner was sent to kill fodder the tank need not hold (an intercept on a doctrine
+        // NO_HOLD enemy: Rivendare's skeletons, user 2026-11-29): the pet on it too, no threat
+        // rule (as DamageTargets::ThreatAllows). Other intercepts (a bomb) are not the pet's.
+        if (InterceptDuty const* kill = plan.FindInterceptFor(me->GetObjectGuid()))
+        {
+            EnemyFacts const* e = world.FindEnemy(kill->enemy);
+            if (e && e->acting && e->health && !e->crowdControlled && plan.doctrine.Has(e->guid, STAMP_NO_HOLD) &&
+                plan.MayEngage(ObjectGuid(), e->guid))
+            {
+                Unit const* victim = pet->GetVictim();
+                if (victim && victim->GetObjectGuid() == e->guid)
+                    return;
+                if (!pet->IsNonMeleeSpellCasted(false))
+                {
+                    float const tickSec = sCommanderMgr.GetBotUpdateInterval() / 1000.0f;
+                    Proposal p = MakeProposal(ProposalTier::Assigned, BotActionType::PetAttack, e->guid);
+                    p.reason = "owner kills fodder: the pet too";
+                    p.SetValue(std::max({ 1.0f, kill->points, Value::LostAction(world, *petFacts, 2.0f * tickSec) }), 0.0f);
+                    out.push_back(p);
+                    return;
+                }
+            }
+        }
+
         PartyMemberFacts const* tankBot = Tanks::Main(world, true);
 
         // Idle pet in combat: its victim died by another's hand (PetAI picks a next target only

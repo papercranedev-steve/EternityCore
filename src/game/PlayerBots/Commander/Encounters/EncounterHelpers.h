@@ -8,6 +8,7 @@
 #include "Common.h"
 #include "Commander/CommanderTypes.h"
 #include "Commander/Coordination/DutyAllocator.h"
+#include <functional>
 #include <vector>
 
 namespace Commander
@@ -59,7 +60,17 @@ namespace Commander
         // intercept of the same enemy from sending a second bot. No candidate: no need.
         void AddKillNeed(WorldModel const& world, EnemyFacts const& e, float points, char const* reason,
                          Position3 const& tieTo, ObjectGuid skip, std::vector<DutyNeed>& needs);
+        // The same, only bots `who` accepts. A bot whose main attack has a dead zone
+        // (PartyMemberFacts::minAttackRangeYd, the hunter) and stands inside it of `e` answers
+        // for KILL_NEED_DEAD_ZONE_SHARE of the points (it melees it): one it can shoot first.
+        void AddKillNeed(WorldModel const& world, EnemyFacts const& e, float points, char const* reason,
+                         Position3 const& tieTo, std::function<bool(PartyMemberFacts const&)> const& who,
+                         std::vector<DutyNeed>& needs);
         static constexpr float KILL_NEED_RANGED_FIRST = 1000.0f;
+        static constexpr float KILL_NEED_DEAD_ZONE_SHARE = 0.5f;
+        // A ranged bot whose main attack is quick (no filler slower than a global cooldown: a
+        // hunter, not a mage's Frostbolt): it kills fodder one by one (DamageTargets' rule).
+        bool QuickRanged(PartyMemberFacts const& m);
 
         // An event in waves (boss doc G5): when anyone last fought (an enemy of ours or of an
         // ally, an ally in combat, a member in combat). The modules' "no sitting down between

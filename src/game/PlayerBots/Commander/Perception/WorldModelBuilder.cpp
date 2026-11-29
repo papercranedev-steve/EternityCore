@@ -2367,6 +2367,7 @@ namespace WorldModelBuilder
                         f.fillerManaPerSec = FillerManaPerSec(ai);
                         FillFillerPower(ai, f);
                         f.attackRangeYd = ai->Kit().MaxAttackRange();
+                        f.minAttackRangeYd = ai->Kit().MinAttackRange();
                         if (SpellEntry const* filler = ai->Kit().Filler())
                         {
                             if (!filler->IsChanneledSpell() && filler->GetCastTime(member) > 0)

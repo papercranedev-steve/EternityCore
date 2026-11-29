@@ -269,6 +269,15 @@ namespace Commander
                 e.once = "bossseal:" + std::to_string(prep.boss.GetCounter());
                 e.onceMs = BossPrep::WARN_AGAIN_MS;
                 m_plan.voice.push_back(std::move(e));
+                if (prep.planKey[0])
+                {
+                    VoiceEvent plan;
+                    plan.key = prep.planKey;
+                    plan.tier = VoiceTier::Essential;
+                    plan.once = "bossplan:" + std::to_string(prep.boss.GetCounter());
+                    plan.onceMs = BossPrep::WARN_AGAIN_MS;
+                    m_plan.voice.push_back(std::move(plan));
+                }
             }
             if (prep.clearFirst.empty() || !prep.voiceKey[0] ||
                 PackResolver::Distance(leader->pos, prep.bossPos) > BossPrep::WARN_YD)
