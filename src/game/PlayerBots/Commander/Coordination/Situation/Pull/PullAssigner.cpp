@@ -363,6 +363,8 @@ namespace Commander
                         uint32 const extraMs = RETURN_TIMEOUT_MS;
                         float const walkMs = PackResolver::Distance(tank->pos, pull.spot) / RETURN_BACK_SPEED * 1000.0f;
                         pull.returnTimeoutMs = std::min(maxMs, uint32(walkMs * RETURN_TIME_FACTOR) + extraMs);
+                        pull.returnProgressAt = tank->pos;
+                        pull.returnProgressMs = now;
                     }
                 }
                 // Someone else started another fight before the opener: the tank must not go on
@@ -408,10 +410,23 @@ namespace Commander
                 return;
             }
             case PullPhase::Return:
-                if (PackResolver::Distance(tank->pos, pull.spot) <= RETURN_ARRIVED ||
+            {
+                // Standing while controlled or casting is not being stuck.
+                if (tank->controlled || tank->casting ||
+                    PackResolver::Distance(tank->pos, pull.returnProgressAt) >= RETURN_PROGRESS_YD)
+                {
+                    pull.returnProgressAt = tank->pos;
+                    pull.returnProgressMs = now;
+                }
+                bool const stuck = WorldTimer::getMSTimeDiff(pull.returnProgressMs, now) > RETURN_STUCK_MS;
+                if (stuck)
+                    plan.notes.push_back(Format("%s gets no further back to the fight spot (%.0f yd left, no way on): fighting here.",
+                        NameIn(pull, world, pull.tank).c_str(), PackResolver::Distance(tank->pos, pull.spot)));
+                if (stuck || PackResolver::Distance(tank->pos, pull.spot) <= RETURN_ARRIVED ||
                     elapsed > std::max<uint32>(pull.returnTimeoutMs, uint32(RETURN_TIMEOUT_MS)))
                     enter(PullPhase::Settle);
                 return;
+            }
             case PullPhase::Settle:
                 // Ranged pull fought in place: the tank stays where it shot until the pack came.
                 // Settle's own time starts then (the waits below count from then too).

@@ -352,6 +352,11 @@ namespace Commander
         static constexpr float RETURN_TIME_FACTOR = 1.5f;  // path detours, pauses for casts
         static constexpr uint32 SETTLE_MS = 2500;      // shortest Settle (holds: PullOpening.h)
         static constexpr float RETURN_ARRIVED = 4.0f;
+        // Return also ends when the tank got no RETURN_PROGRESS_YD further for RETURN_STUCK_MS
+        // while free to walk (not controlled, not casting): the walk finds no way on (a door
+        // shut, rivendare-20261129-204355). The fight spot module moves the fight afterwards.
+        static constexpr uint32 RETURN_STUCK_MS = 2500;
+        static constexpr float RETURN_PROGRESS_YD = 1.5f;
         // Line of sight pull: Settle lasts until every caster is within LOS_CASTER_ARRIVED of the
         // tank (or dead, crowd controlled, out of the fight), at most this long after the point
         // was found. Long enough for one cast to finish plus a 1.2 s spell list try after it.

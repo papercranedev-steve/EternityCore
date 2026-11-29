@@ -434,6 +434,9 @@ namespace Commander
         // decided by PullPlanner::Plan from the party's edge and the add risk (Perception/Forecast/PullOdds.h).
         bool returnToSpot = false;
         uint32 returnTimeoutMs = 0;         // Return ends by then; set when Return starts (walk length)
+        // Return: where the tank last got further and when (PullAssigner::RETURN_STUCK_MS).
+        Position3 returnProgressAt;
+        uint32 returnProgressMs = 0;
         uint32 phaseSinceMs = 0;
         // The pull target's position when planned: the enemies come from there (the stance
         // modules place healers and ranged on the far side of the fight spot).
