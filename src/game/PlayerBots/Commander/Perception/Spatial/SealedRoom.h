@@ -37,6 +37,9 @@ namespace Commander
         float inY = 0.0f;
         // Half the doorway's depth: within this of the door line a point may be on either side.
         float depthYd = 0.0f;
+        // The room reaches past the door line beside the door (its corners): outside is only the
+        // way out, within this of the door's line across; 0 = everything before the line.
+        float outsideHalfWidthYd = 0.0f;
 
         // Everyone stands within this of the door, outside and out of pullYd, before the boss
         // is asked about and pulled: from there all cross within the first 2 s.
@@ -66,8 +69,12 @@ namespace Commander
         bool Inside(Position3 const& p) const { return PastDoor(p) > 0.0f; }
         // Past the doorway: inside whatever the room's shape beside the door.
         bool SurelyInside(Position3 const& p) const { return PastDoor(p) > depthYd; }
-        // Before the doorway: outside whatever the room's shape beside the door.
-        bool SurelyOutside(Position3 const& p) const { return PastDoor(p) < -depthYd; }
+        // Before the doorway, and in the way out when the room is wider than it (outsideHalfWidthYd):
+        // outside whatever the room's shape beside the door.
+        bool SurelyOutside(Position3 const& p) const
+        {
+            return PastDoor(p) < -depthYd && (outsideHalfWidthYd <= 0.0f || std::fabs(Across(p)) <= outsideHalfWidthYd);
+        }
         // The leader went in (ENTERED_YD past the doorway).
         bool Entered(Position3 const& p) const { return PastDoor(p) > depthYd + ENTERED_YD; }
 

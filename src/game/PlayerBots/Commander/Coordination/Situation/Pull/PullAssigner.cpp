@@ -325,7 +325,18 @@ namespace Commander
                     // (an ally's fight nearby, e.g. a guard, is not ours)
                     if (!e.onAllyOnly && IsUnexpected(e, pull))
                         unexpected.push_back(e.guid);
-                if (fightStarted)
+                // Brought back: only once the target is on the tank. Started by someone else first
+                // (Rivendare's aura as the party walked in, rivendare-20261129-191909), the tank
+                // walked backwards to the spot without ever hitting him and he ran at the healer:
+                // it goes on to the target first (its attack order stays), at most until the
+                // Approach timeout.
+                EnemyFacts const* pulled = world.FindEnemy(pull.target);
+                bool const onTank = pulled && pulled->victim == pull.tank;
+                if (fightStarted && pull.returnToSpot && !onTank && elapsed <= APPROACH_TIMEOUT_MS)
+                {
+                    // (keeps walking to it: PullBehavior's Approach attack)
+                }
+                else if (fightStarted)
                 {
                     plan.readyWaiver = ReadyWaiver();   // (it was for this fight)
                     // Enemies nobody expected are in this fight too: the pack-coming wait and

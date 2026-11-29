@@ -912,8 +912,8 @@ namespace Commander
                 w.sinceMs = same ? before->sinceMs : world.refreshedAtMs;
                 a.waits.push_back(w);
                 if (!same)
-                    plan.notes.push_back(Text("Area spell waits ~%.1f s: %u enemies are on their way to it.",
-                                              best.waitSec, uint32(best.coming.size())));
+                    plan.notes.push_back(Text("Area spell waits ~%.1f s: %.0f enemies are on their way to it.",
+                                              best.waitSec, float(best.coming.size())));
                 continue;
             }
             if (Waits(world, plan.doctrine, best, planned, prev, a, plan.notes))

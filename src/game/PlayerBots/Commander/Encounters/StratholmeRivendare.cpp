@@ -71,6 +71,10 @@ namespace Commander
         room.inX = 0.0f;
         room.inY = 1.0f;
         room.depthYd = GATE_DEPTH_YD;
+        // The room's south-west and south-east reach 7 yd south of the gate's line (units stood
+        // at y -3372 inside; rivendare-20261129-191909: the mage at (4018.6, -3365.8) was
+        // counted as shut out).
+        room.outsideHalfWidthYd = GATE_OUTSIDE_HALF_WIDTH_YD;
         return room;
     }
 
