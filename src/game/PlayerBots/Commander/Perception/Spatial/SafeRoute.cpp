@@ -62,8 +62,24 @@ namespace SafeRoute
         Scan(me, me->GetMap(), center, margin, scanRadius);
     }
 
+    float ScanRadiusFor(Position3 const& center, Position3 const& from, Position3 const& to, float pathYd)
+    {
+        Position3 mid;
+        mid.x = (from.x + to.x) * 0.5f;
+        mid.y = (from.y + to.y) * 0.5f;
+        mid.z = (from.z + to.z) * 0.5f;
+        return Distance2d(center, mid) + std::max(pathYd, Distance2d(from, to)) * 0.5f + SCAN_REACH_YD;
+    }
+
+    bool IdleCreatures::Covers(Position3 const& from, Position3 const& to, float pathYd) const
+    {
+        return ScanRadiusFor(m_center, from, to, pathYd) <= m_radius;
+    }
+
     void IdleCreatures::Scan(Player* me, Map* map, Position3 const& center, float margin, float scanRadius)
     {
+        m_center = center;
+        m_radius = scanRadius;
         std::list<Creature*> found;
         IdleAggressorCheck check(me, center, scanRadius);
         MaNGOS::CreatureListSearcher<IdleAggressorCheck> searcher(found, check);

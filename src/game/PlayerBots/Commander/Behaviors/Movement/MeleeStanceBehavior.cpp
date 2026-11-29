@@ -306,19 +306,52 @@ namespace Commander
             FieldSpots::PreferFree(spots, walk, [](FieldSpots::Spot const& s) { return s.taken; });
 
             uint32 checks = 0;
+            char const* lastWhy = spots.empty() ? "no field cell" : "";
             for (FieldSpots::Spot const& s : spots)
             {
                 if (checks >= MS::MAX_GEOMETRY_CHECKS)
                     break;
                 // This bot's own idle scan at the end (the field uses the party's farthest reach).
                 if (idle.Near(s.pos))
+                {
+                    lastWhy = "idle creature at the spot";
                     continue;
+                }
                 ++checks;
-                if (!SafeRoute::PathIsSafe(me, pathIdle, s.pos, MS::MAX_PATH_DETOUR))
+                // Any length (header "detour"); a path the scan does not hold: again with a scan
+                // as wide as it needs.
+                float pathYd = 0.0f;
+                SafeRoute::Verdict verdict;
+                bool safe = SafeRoute::PathIsSafe(me, pathIdle, s.pos, SafeRoute::ANY_DETOUR, &pathYd, nullptr, &verdict);
+                if (safe && !pathIdle.Covers(here, s.pos, pathYd))
+                {
+                    float const need = SafeRoute::ScanRadiusFor(mid, here, s.pos, pathYd);
+                    if (need > MS::MAX_WAIT_SCAN_YD)
+                    {
+                        safe = false;
+                        verdict.why = "too long to check";
+                    }
+                    else
+                    {
+                        SafeRoute::IdleCreatures const wide(me, mid, need);
+                        safe = !wide.Near(s.pos);
+                        if (!safe)
+                            verdict.why = "idle creature at the spot";
+                        else
+                        {
+                            SafeRoute::IdleCreatures const widePath = wide.Near(here) ? wide.LeavingFrom(here) : wide;
+                            safe = SafeRoute::PathIsSafe(me, widePath, s.pos, SafeRoute::ANY_DETOUR, &pathYd, nullptr, &verdict);
+                        }
+                    }
+                }
+                if (!safe)
+                {
+                    lastWhy = verdict.why;
                     continue;
+                }
 
                 float const speed = std::max(1.0f, me->GetSpeed(MOVE_RUN));
-                float const walkSec = s.WalkEstimate(MS::PATH_FACTOR) / speed;
+                float const walkSec = std::max(s.WalkEstimate(MS::PATH_FACTOR), pathYd * MS::PATH_FACTOR) / speed;
                 Proposal p = Make(ProposalTier::Assigned, BotActionType::MoveTo,
                                   "no enemy it can walk to: wait near the tank");
                 p.action.x = s.pos.x;
@@ -330,6 +363,13 @@ namespace Commander
                 out.push_back(p);
                 return;
             }
+            // No enemy to walk to and no way to the tank: the only record of why it stands.
+            if (Trace::On())
+                Trace::Emit("stance", Trace::Format("%s: no way to an enemy or to the tank (melee), %.0f yd off: %s",
+                                                    me->GetName(), distance, lastWhy),
+                    Trace::Format("{\"bot\":\"%s\",\"anchor\":\"%s\",\"dist\":%.1f,\"cells\":%u,\"checked\":%u,\"why\":\"%s\"}",
+                        Trace::Guid(me->GetObjectGuid()).c_str(), Trace::Guid(anchor->guid).c_str(), distance,
+                        uint32(spots.size()), checks, lastWhy));
         }
     }
 

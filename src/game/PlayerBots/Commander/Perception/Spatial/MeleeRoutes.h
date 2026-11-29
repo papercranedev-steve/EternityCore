@@ -9,11 +9,19 @@
  *
  * Pairs: every alive melee damage or tank bot with every enemy of WorldModel::enemies and
  * ::targeted within RANGE_YD, farther than REACH_YD from its edge (in reach nothing is walked).
- * A route is safe when SafeRoute::PathIsSafe passes (path found and reaching the enemy, at most
- * MAX_DETOUR times the straight line, every sample outside every idle creature's aggro range
- * + margin, wander circles included). The enemy and the creatures of its pack are left out:
- * they come anyway (an enemy the player just attacked is still idle). Idle creatures are
- * scanned once per bot around it, out to the farthest enemy checked + SCAN_EXTRA_YD.
+ * A route is safe when SafeRoute::PathIsSafe passes (path found and reaching the enemy, every
+ * sample outside every idle creature's aggro range + margin, wander circles included). The
+ * enemy and the creatures of its pack are left out: they come anyway (an enemy the player just
+ * attacked is still idle). Idle creatures are scanned once per bot around it, out to the
+ * farthest enemy checked + SCAN_EXTRA_YD.
+ * Detour (since 2026-11-29, wyrmthalak-20261129-213019): no cap on the path against the
+ * straight line. The old 3x cap kept the path inside that scan; it also refused the only way
+ * back: a rogue knocked off Wyrmthalak's platform had an 82 yd ramp walk for 19 yd straight
+ * and stood 10 s below. A path the scan does not hold (IdleCreatures::Covers) is checked again
+ * with a scan as wide as the path needs (SafeRoute::ScanRadiusFor), up to MAX_SCAN_YD; longer
+ * is not safe ("too long to check"). Whether a long walk is worth it is the brain's: the walk
+ * is priced by its path length (RouteFact::pathYd, RouteRisk::WalkYd, SwitchCost).
+ * Known limit: patrols are not checked along the walk (only idle creatures where they are).
  * Ends inside a circle (since 2026-11-08, strat-20261108-232105: a fight held 20-30 yd from
  * other packs is inside their margin + wander circles, so no melee bot ever walked in): a
  * creature whose circle covers the bot's spot (it stands there, nothing came) or the spot of
@@ -54,7 +62,6 @@ namespace Commander
         // Same as TargetRules.h JOIN_FIGHT_YD: no bot is sent farther.
         static constexpr float RANGE_YD = 100.0f;
         static constexpr float REACH_YD = 5.0f;         // DamageTargets / TankTargets MELEE_REACH
-        static constexpr float MAX_DETOUR = 3.0f;       // a walk around a pack is still a walk
         static constexpr float MOVED_YD = 4.0f;
         static constexpr uint32 MAX_AGE_MS = 3000;
         static constexpr uint32 MAX_CHECKS_PER_REFRESH = 6;

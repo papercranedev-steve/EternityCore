@@ -129,35 +129,70 @@ namespace Commander
         {
             ObjectGuid bot;
             float margin = 0.0f;
+            float radius = 0.0f;
             std::unique_ptr<SafeRoute::IdleCreatures> idle;
         };
         std::vector<Scan> scans;
-        auto const scanOf = [&](Player* me, Pair const* p, float margin) -> SafeRoute::IdleCreatures const&
+        // At least `minRadius` (a long path: header "detour"); a narrower scan is replaced.
+        auto const scanOf = [&](Player* me, Pair const* p, float margin, float minRadius) -> SafeRoute::IdleCreatures const&
         {
-            for (Scan const& s : scans)
+            Scan* found = nullptr;
+            for (Scan& s : scans)
                 if (s.bot == p->bot->guid && s.margin == margin)
-                    return *s.idle;
+                    found = &s;
+            if (found && found->radius >= minRadius)
+                return *found->idle;
             float farthest = 0.0f;
             for (Pair const* q : due)
                 if (q->bot == p->bot)
                     farthest = std::max(farthest, q->distance);
-            float const radius = std::min(MAX_SCAN_YD, farthest + SCAN_EXTRA_YD);
-            Scan s;
-            s.bot = p->bot->guid;
-            s.margin = margin;
-            s.idle.reset(new SafeRoute::IdleCreatures(me, p->bot->pos, radius, margin));
-            scans.push_back(std::move(s));
-            return *scans.back().idle;
+            float const radius = std::min(MAX_SCAN_YD, std::max(farthest + SCAN_EXTRA_YD, minRadius));
+            if (!found)
+            {
+                scans.emplace_back();
+                found = &scans.back();
+            }
+            found->bot = p->bot->guid;
+            found->margin = margin;
+            found->radius = radius;
+            found->idle.reset(new SafeRoute::IdleCreatures(me, p->bot->pos, radius, margin));
+            return *found->idle;
         };
         // The walk's idle set for one margin (header: LeavingFrom, the pack, ArrivingAt).
-        auto const pathIdleOf = [&](Player* me, Pair const* p, float margin)
+        auto const pathIdleOf = [&](Player* me, Pair const* p, float margin, float minRadius)
         {
-            SafeRoute::IdleCreatures pathIdle = scanOf(me, p, margin).LeavingFrom(p->bot->pos);
+            SafeRoute::IdleCreatures pathIdle = scanOf(me, p, margin, minRadius).LeavingFrom(p->bot->pos);
             pathIdle.Ignore(PackOf(world, p->enemy->guid));
             // The party fights it there and nothing else came (header).
             if (p->engaged)
                 pathIdle = pathIdle.ArrivingAt(p->enemy->pos);
             return pathIdle;
+        };
+        // The walk for one margin, any length (header "detour"): checked again with a scan wide
+        // enough for the path when the first one does not hold it.
+        auto const checkWalk = [&](Player* me, Pair const* p, float margin, float* pathYd, SafeRoute::Verdict* verdict)
+        {
+            float length = p->distance;
+            SafeRoute::IdleCreatures idle = pathIdleOf(me, p, margin, 0.0f);
+            bool safe = SafeRoute::PathIsSafe(me, idle, p->enemy->pos, SafeRoute::ANY_DETOUR, &length, nullptr, verdict);
+            if (safe && !idle.Covers(p->bot->pos, p->enemy->pos, length))
+            {
+                float const need = SafeRoute::ScanRadiusFor(p->bot->pos, p->bot->pos, p->enemy->pos, length);
+                if (need > MAX_SCAN_YD)
+                {
+                    safe = false;
+                    if (verdict)
+                        verdict->why = "too long to check";
+                }
+                else
+                {
+                    idle = pathIdleOf(me, p, margin, need);
+                    safe = SafeRoute::PathIsSafe(me, idle, p->enemy->pos, SafeRoute::ANY_DETOUR, &length, nullptr, verdict);
+                }
+            }
+            if (pathYd)
+                *pathYd = length;
+            return safe;
         };
         for (Pair* p : due)
         {
@@ -170,21 +205,21 @@ namespace Commander
             e.fact.enemy = p->enemy->guid;
             e.fact.pathYd = p->distance;
             SafeRoute::Verdict verdict;
-            e.fact.safe = SafeRoute::PathIsSafe(me, pathIdleOf(me, p, SafeRoute::IDLE_MARGIN), p->enemy->pos, MAX_DETOUR,
-                                                &e.fact.pathYd, nullptr, &verdict);
+            e.fact.safe = checkWalk(me, p, SafeRoute::IDLE_MARGIN, &e.fact.pathYd, &verdict);
             e.fact.safeTight = e.fact.safe;
             e.fact.why = verdict.why;
             if (verdict.blocker)
                 e.fact.blocker = verdict.blocker->GetObjectGuid();
-            // Only an idle creature's margin can differ with the hard line (no path, a detour do not).
+            // Only an idle creature's margin can differ with the hard line (no path, a long walk do not).
             if (!e.fact.safe && verdict.blocker)
-                e.fact.safeTight = SafeRoute::PathIsSafe(me, pathIdleOf(me, p, SafeRoute::TIGHT_MARGIN), p->enemy->pos,
-                                                         MAX_DETOUR);
+                e.fact.safeTight = checkWalk(me, p, SafeRoute::TIGHT_MARGIN, nullptr, nullptr);
             // Only targeted: the walk is a pull, judged by the pull walk's rule (header).
             if (p->targetedOnly)
             {
                 e.fact.pullChecked = true;
-                SafeRoute::IdleCreatures const idle = scanOf(me, p, SafeRoute::TIGHT_MARGIN).LeavingFrom(p->bot->pos);
+                float const need = SafeRoute::ScanRadiusFor(p->bot->pos, p->bot->pos, p->enemy->pos, e.fact.pathYd);
+                SafeRoute::IdleCreatures const idle =
+                    scanOf(me, p, SafeRoute::TIGHT_MARGIN, std::min(need, MAX_SCAN_YD)).LeavingFrom(p->bot->pos);
                 if (Creature const* c = PullWalk::Blocker(me, idle, p->enemy->pos, PullWalk::PackOf(world, p->enemy->guid),
                                                           world.patrols))
                     e.fact.pullBlocker = c->GetObjectGuid();

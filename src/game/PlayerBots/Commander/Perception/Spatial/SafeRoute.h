@@ -81,11 +81,18 @@ namespace Commander
             // (strat-20261108-232105: the rogue stood 9 yd from the tank for 70 s). Do not use
             // it for an enemy that is not fighting yet: its spot proves nothing.
             IdleCreatures ArrivingAt(Position3 const& to) const;
+            // The scan looked at every creature that could reach any point of a walk of `pathYd`
+            // from `from` to `to` (ScanRadiusFor). A longer walk may leave the scan: its far
+            // part was never checked (a detour cap used to keep walks inside it).
+            bool Covers(Position3 const& from, Position3 const& to, float pathYd) const;
+            Position3 const& Center() const { return m_center; }
 
         private:
             IdleCreatures() = default;
             void Scan(Player* me, Map* map, Position3 const& center, float margin, float scanRadius);
             void CountOnlyCloserThan(Position3 const& end);
+            Position3 m_center;
+            float m_radius = 0.0f;
             struct Idle
             {
                 Creature const* creature = nullptr;
@@ -97,6 +104,17 @@ namespace Commander
             };
             std::vector<Idle> m_idle;
         };
+
+        // The farthest a creature reaches from its spot (aggro range + margin + wander, roughly):
+        // a scan this much wider than a walk sees every creature that could come to it.
+        float const SCAN_REACH_YD = 30.0f;
+        // Scan radius around `center` that holds every point of a walk of `pathYd` from `from` to
+        // `to` with SCAN_REACH_YD around it: such a point is within pathYd / 2 of the midpoint
+        // of `from` and `to` (it is on a walk of pathYd between them).
+        float ScanRadiusFor(Position3 const& center, Position3 const& from, Position3 const& to, float pathYd);
+        // PathIsSafe without a detour rule: the caller values the walk's length itself and
+        // checks IdleCreatures::Covers with the length.
+        float const ANY_DETOUR = 1000.0f;
 
         // A walk out or in may run along the circle (navmesh corners) at about the end's distance.
         float const END_GAP_TOLERANCE = 1.0f;

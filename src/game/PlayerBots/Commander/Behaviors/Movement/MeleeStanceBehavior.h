@@ -58,8 +58,12 @@
  * 2026-11-10, step C; FieldSpots::Collect: ground linked to the party, no idle creature, no
  * patrol before the fight ends, a grid walk there), shortest walk first, then this bot's own
  * idle scan and a safe path (SafeRoute::PathIsSafe); value LostAction(walk seconds) as the
- * walk saved later, cost 0. Nothing found, or no field: it stays. The chase spots above are
- * exact points at the victim's reach, not field cells.
+ * walk saved later, cost 0. Nothing found, or no field: it stays (trace "stance": why). The
+ * chase spots above are exact points at the victim's reach, not field cells.
+ * Detour (since 2026-11-29, wyrmthalak-20261129-213019, as MeleeRoutes): the path may be any
+ * length; a path the idle scan does not hold is checked again with a scan as wide as it needs
+ * (SafeRoute::ScanRadiusFor, up to MAX_WAIT_SCAN_YD). Before, a 1.8x cap: a rogue knocked off
+ * a platform had only the ramp walk back and stood still.
  *
  * Not while: the retreat runs, rooted, the bot cannot act, out of combat and told to wait by
  * the pull (PullPlan::HoldsWaiting), or a movement hold is on (a MoveTo of the position module
@@ -88,7 +92,7 @@ namespace Commander
         static constexpr float WAIT_MIN_YD = 5.0f;
         static constexpr float WAIT_MAX_YD = 11.0f;
         static constexpr uint32 MAX_GEOMETRY_CHECKS = 4;    // pathfinding each
-        static constexpr float MAX_PATH_DETOUR = 1.8f;
+        static constexpr float MAX_WAIT_SCAN_YD = 130.0f;   // = MeleeRoutes::MAX_SCAN_YD
         static constexpr float HORIZON_SEC = 8.0f;
         static constexpr float KEEP_SEC = 1.0f;
         // Share of a melee bot's output lost in front of its victim (parry and block; behind it
