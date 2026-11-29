@@ -23,7 +23,8 @@
  *  - healer: the holder (tank bot, or whoever most enemies are hitting) is within HEAL_RANGE;
  *    ranged: the current victim is within RANGED_RANGE. While a lasting aura is up (StandLoss.h,
  *    2026-11-29: Rivendare's Unholy Aura covered every cell within them, so nobody got out)
- *    the bot's real heal range (StandLoss::HealRange), RANGED_RANGE + its attack range beyond 29.
+ *    the bot's real heal range (StandLoss::HealRange), RANGED_RANGE + its attack range beyond 29,
+ *    and the band starts StandLoss::LASTING_AURA_CLEAR_YD (not RING_EXTRA) outside its radius.
  * Shortest grid walk first (melee: cells that keep melee reach first). Live checks on at most
  * MAX_GEOMETRY_CHECKS cells per tick: no idle creature attacks this bot there (its own scan),
  * the holder / victim in line of sight, SafeRoute::PathIsSafe (detour MAX_PATH_DETOUR, out of

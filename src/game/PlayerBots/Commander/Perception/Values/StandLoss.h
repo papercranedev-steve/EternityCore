@@ -57,6 +57,14 @@ namespace StandLoss
     // `z` is a lasting aura (header) dangerous to `roleBit` (HAZARD_HEALER / HAZARD_RANGED);
     // one of `zones` is.
     bool IsLastingAura(HazardZone const& z, uint8 roleBit);
+    // A cell for a member of `roleBit` must be this much farther than a lasting aura's radius
+    // (the zone's radius has RADIUS_MARGIN already): the pile shifts a little while it is
+    // fought, and an edge cell is in again (rivendare-20261129-131621: the only cells out of
+    // the aura were 31-32 yd away on the north wall, the fight spot counted them as room).
+    float const LASTING_AURA_CLEAR_YD = 1.5f;
+    // `p` is no place for `roleBit`: inside a zone dangerous to it (HazardZones::IsInside), or
+    // within LASTING_AURA_CLEAR_YD outside a lasting aura.
+    bool Blocked(std::vector<HazardZone> const& zones, uint8 roleBit, Position3 const& p);
     bool LastingAura(std::vector<HazardZone> const& zones, uint8 roleBit);
     float HealRange(WorldModel const& world, PartyMemberFacts const& healer);
     float HealerMaxYd(WorldModel const& world, PartyMemberFacts const& healer);

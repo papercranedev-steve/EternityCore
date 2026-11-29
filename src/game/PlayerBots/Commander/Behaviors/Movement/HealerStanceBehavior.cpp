@@ -165,7 +165,7 @@ namespace Commander
             std::vector<Spot> spots;
             for (FieldSpots::Spot const& c : cells)
             {
-                if (HazardZones::IsInside(zones, HAZARD_HEALER, c.pos))
+                if (StandLoss::Blocked(zones, HAZARD_HEALER, c.pos))
                     continue;
                 Spot s;
                 s.pos = c.pos;

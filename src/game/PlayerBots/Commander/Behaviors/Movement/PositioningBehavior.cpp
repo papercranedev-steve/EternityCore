@@ -193,7 +193,11 @@ namespace Commander
             FieldSpots::Query q;
             q.center = zone.center;
             // A cone: out to its side too (the cells inside it fail CheapOk).
-            q.minYd = zone.Cone() ? 0.0f : zone.radius + (MeleeLike(ctx.roleBit) ? PB::MELEE_RING_EXTRA : PB::RING_EXTRA);
+            // A lasting aura fills most of the room: its ring starts closer (StandLoss.h; at
+            // RING_EXTRA Rivendare's 31 yd zone left no cell, rivendare-20261129-131621).
+            float const extra = MeleeLike(ctx.roleBit) ? PB::MELEE_RING_EXTRA :
+                StandLoss::IsLastingAura(zone, ctx.roleBit) ? StandLoss::LASTING_AURA_CLEAR_YD : PB::RING_EXTRA;
+            q.minYd = zone.Cone() ? 0.0f : zone.radius + extra;
             q.maxYd = zone.radius + PB::RING_EXTRA + PB::SEARCH_BAND_YD;
             q.patrolBeforeSec = Value::FightRemainingSec(world);
             std::vector<Spot> spots;

@@ -65,8 +65,9 @@ namespace Commander
         void Assign(WorldModel const& world, TeamPlan& plan) const override;
         void Clear(TeamPlan& plan) const override;
 
-        // At least half of the acting, uncontrolled enemies fighting the party hit `tank`.
-        static bool HoldsMost(WorldModel const& world, ObjectGuid tank);
+        // At least half of the acting, uncontrolled enemies fighting the party hit `tank`
+        // (fodder the tank need not hold, TeamPlan::AreaFodder, not counted).
+        static bool HoldsMost(WorldModel const& world, TeamPlan const& plan, ObjectGuid tank);
         // More than half of the acting, uncontrolled enemies hitting `tank` are rooted
         // (EnemyFacts::rooted): they would not follow a move.
         static bool HeldMostlyRooted(WorldModel const& world, ObjectGuid tank);

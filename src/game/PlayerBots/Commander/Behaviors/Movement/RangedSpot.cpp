@@ -66,7 +66,7 @@ namespace RangedSpot
             fq.keepUnreached = !q.prepare;
             for (FieldSpots::Spot const& c : FieldSpots::Collect(world, self, fq))
             {
-                if (HazardZones::IsInside(zones, HAZARD_RANGED, c.pos))
+                if (StandLoss::Blocked(zones, HAZARD_RANGED, c.pos))
                     continue;
                 Spot s;
                 s.pos = c.pos;

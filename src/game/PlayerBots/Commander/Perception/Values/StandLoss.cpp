@@ -44,6 +44,16 @@ namespace StandLoss
         return z.kind == HazardKind::Pulse && !z.onGround && !z.Cone() && z.DangerousTo(roleBit) && z.radius >= limit;
     }
 
+    bool Blocked(std::vector<HazardZone> const& zones, uint8 roleBit, Position3 const& p)
+    {
+        if (HazardZones::IsInside(zones, roleBit, p))
+            return true;
+        for (HazardZone const& z : zones)
+            if (IsLastingAura(z, roleBit) && HazardZones::Covers(z, p, -LASTING_AURA_CLEAR_YD))
+                return true;
+        return false;
+    }
+
     bool LastingAura(std::vector<HazardZone> const& zones, uint8 roleBit)
     {
         for (HazardZone const& z : zones)
@@ -115,7 +125,7 @@ namespace StandLoss
         float best = -1.0f;
         for (FieldSpots::Spot const& c : FieldSpots::Collect(world, healer, q))
         {
-            if (HazardZones::IsInside(zones, HAZARD_HEALER, c.pos))
+            if (Blocked(zones, HAZARD_HEALER, c.pos))
                 continue;
             float const loss = w.walkFactor * SpotCost::Walk(world, healer, c.WalkEstimate(HEALER_PATH_FACTOR) / w.speed) +
                                HealerStay(world, healer, w, enemies, c.pos);
@@ -138,7 +148,7 @@ namespace StandLoss
         float best = -1.0f;
         for (FieldSpots::Spot const& c : FieldSpots::Collect(world, ranged, q))
         {
-            if (HazardZones::IsInside(zones, HAZARD_RANGED, c.pos))
+            if (Blocked(zones, HAZARD_RANGED, c.pos))
                 continue;
             float const loss = SpotCost::Walk(world, ranged, c.WalkEstimate(RANGED_PATH_FACTOR) / RUN_SPEED) +
                                Exposure::LossAt(world, ranged, enemies, c.pos);

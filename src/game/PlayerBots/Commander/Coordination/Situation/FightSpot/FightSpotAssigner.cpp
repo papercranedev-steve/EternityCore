@@ -67,13 +67,18 @@ namespace Commander
         }
     }
 
-    bool FightSpotAssigner::HoldsMost(WorldModel const& world, ObjectGuid tank)
+    bool FightSpotAssigner::HoldsMost(WorldModel const& world, TeamPlan const& plan, ObjectGuid tank)
     {
         uint32 total = 0;
         uint32 onTank = 0;
         for (EnemyFacts const& e : world.enemies)
         {
             if (!e.acting || !e.health || e.crowdControlled || e.onAllyOnly || !world.FindMember(e.victim))
+                continue;
+            // Fodder the tank need not hold (STAMP_NO_HOLD) neither counts: Rivendare's six
+            // skeletons on the others kept the fight spot from judging at all
+            // (rivendare-20261129-131621).
+            if (plan.AreaFodder(e))
                 continue;
             ++total;
             if (e.victim == tank)
@@ -123,7 +128,7 @@ namespace Commander
         }
         // The enemies the tank does not hold stay with their victims while it walks
         // (strat-20261108-200046: 15 s walking with one of six enemies on it).
-        if (!HoldsMost(world, tank.guid))
+        if (!HoldsMost(world, plan, tank.guid))
         {
             plan.notes.push_back(name + ": the tank lost most enemies while moving; taking them back first.");
             End(m);
@@ -224,7 +229,7 @@ namespace Commander
         // The tank first holds the fight: with most enemies on someone else, moving leaves them
         // hitting their victims (strat-20261108-200046: the move began with one of six enemies
         // on the tank).
-        if (!HoldsMost(world, tank->guid))
+        if (!HoldsMost(world, plan, tank->guid))
             return;
         // Most of them rooted (a Frost Nova) cannot follow the tank: they turn to whoever is in
         // reach once it walks off (anastari-20261127-224529: 7 moves in 15 s, 3 ended at once
