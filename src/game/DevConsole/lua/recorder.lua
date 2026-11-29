@@ -32,7 +32,12 @@
 --           calculation tree (u:trace): kind brain / assigner / bot / pull / patrolcheck /
 --           control / fight / foe / party / patrol; data = its values (JSON object); in = the
 --           full input of a pure calculation (FightLoad: fightload(json) re-runs it), inRef =
---           id of an earlier trace line of this file with the same input; pin = "pull" /
+--           id of an earlier trace line of this file with the same input; a FightLoad input whose
+--           healers / holders / party part was written before (2026-11-29, 54 MB fights: the same
+--           part repeated in every estimate of a refresh) is {inRest, inFoesBase, inFoes}: the
+--           input of line inRest without its foes, foes = the foes of line inFoesBase (a sibling,
+--           missing: none) followed by inFoes (the fear-into-a-pack estimates add the pack to the
+--           "controlled" one); pin = "pull" /
 --           "pullcheck" for the planning sets (written when the pull line is). Whole trees only.
 --           A subtree equal to the last one at the same place: {type, t, id, parent, kind, same}
 --           (same = id of the written one).
@@ -273,6 +278,54 @@ end
 -- calculation trace
 ---------------------------------------------------------------------------
 
+-- A FightLoad input (FightLoadJson::InputJson: keys sorted, foes first, no array inside a foe)
+-- split into the foes' text (the objects without the brackets) and the rest ('"healers":...}').
+-- nil: not that shape.
+local function splitFightInput(text)
+    if text:sub(1, 9) ~= '{"foes":[' then return nil end
+    local s = text:find('],"healers":', 10, true)
+    if not s then return nil end
+    return text:sub(10, s - 1), text:sub(s + 2)
+end
+
+-- The earlier sibling whose foes are the longest start of `foes` (header: inFoesBase).
+local function foesBase(w, parent, foes)
+    local best
+    for _, b in ipairs(w.traceFoes[parent] or {}) do
+        if b.foes ~= "" and (foes == b.foes or foes:sub(1, #b.foes + 1) == b.foes .. ",")
+           and (not best or #b.foes > #best.foes) then
+            best = b
+        end
+    end
+    return best
+end
+
+-- The input of a trace line (header: in / inRef / inRest).
+local function traceInputText(w, r)
+    local ref = w.traceInputs[r.input]
+    local foes, rest = splitFightInput(r.input)
+    local parent = r.parent or 0
+    local base = foes and foesBase(w, parent, foes)
+    if foes then
+        w.traceFoes[parent] = w.traceFoes[parent] or {}
+        table.insert(w.traceFoes[parent], { id = r.id, foes = foes })
+    end
+    if ref then return '"inRef":' .. ref end
+    w.traceInputs[r.input] = r.id
+    local restRef = rest and w.traceRests[rest]
+    if not restRef then
+        if rest then w.traceRests[rest] = r.id end
+        return '"in":' .. compact(w, r.input, true)
+    end
+    local parts = { '"inRest":' .. restRef }
+    if base then
+        parts[#parts + 1] = '"inFoesBase":' .. base.id
+        foes = foes == base.foes and "" or foes:sub(#base.foes + 2)
+    end
+    parts[#parts + 1] = '"inFoes":[' .. compact(w, foes, true) .. "]"
+    return table.concat(parts, ",")
+end
+
 -- One trace line: the JSON texts of data and input go in as they are (compacted; the input
 -- without rounding, fightload() re-runs it).
 local function writeTrace(w, r, pin)
@@ -281,15 +334,7 @@ local function writeTrace(w, r, pin)
     local text = compact(w, json(head))
     local extra = {}
     if r.data then extra[#extra + 1] = '"data":' .. compact(w, r.data) end
-    if r.input then
-        local ref = w.traceInputs[r.input]
-        if ref then
-            extra[#extra + 1] = '"inRef":' .. ref
-        else
-            w.traceInputs[r.input] = r.id
-            extra[#extra + 1] = '"in":' .. compact(w, r.input, true)
-        end
-    end
+    if r.input then extra[#extra + 1] = traceInputText(w, r) end
     if #extra > 0 then text = text:sub(1, -2) .. "," .. table.concat(extra, ",") .. "}" end
     w.file:write(text, "\n")
 end
@@ -501,6 +546,8 @@ local function beginFight(w, members)
     w.lastPlan = nil
     w.lastPull = nil
     w.traceInputs = {}
+    w.traceRests = {}
+    w.traceFoes = {}
     w.traceDone = {}
     w.traceWindows = {}
     w.pinVersion = {}
@@ -736,7 +783,8 @@ function rec.watch(leader, label)
     if not rec.enabled then return nil end
     local w = { leader = leader:guid(), label = label, pre = {}, preState = { lines = {} }, lastDec = {},
                 traceBuf = { list = {}, byId = {} },
-                traceWindows = {}, traceDone = {}, traceInputs = {}, pinVersion = {} }
+                traceWindows = {}, traceDone = {}, traceInputs = {}, traceRests = {}, traceFoes = {},
+                pinVersion = {} }
     rec.watcher = w
     combatlog.enable(true)
     w.timer = every(rec.interval, function()
