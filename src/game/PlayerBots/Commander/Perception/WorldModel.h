@@ -790,6 +790,11 @@ namespace Commander
         // ClassKit::Filler x Value::CASTER_UPTIME, the larger). Value::DealtDps uses it before
         // a fight of this party was measured. 0 = unknown (pets, healer bots).
         float soloDps = 0.0f;
+        // Bots with soloDps whose filler costs mana (fillerManaPerSec): what they still deal
+        // once the mana is gone (user 2026-12-01): the wand with a ranged weapon, else melee
+        // white hits (CombatBotBaseAI::MeleesOutOfMana; a melee class's x MELEE_ABILITY_FACTOR).
+        // Never more than soloDps. Others: soloDps. FightLoad::LimitByMana.
+        float freeDps = 0.0f;
         // Bots: threat per point of physical damage (Unit::ApplyTotalThreatModifier: stance,
         // Defiance, Righteous Fury...). Perception/Forecast/ThreatGap.h (a tank's rate before it was measured).
         float threatMod = 1.0f;

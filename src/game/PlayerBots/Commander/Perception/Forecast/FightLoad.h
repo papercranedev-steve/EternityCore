@@ -107,10 +107,18 @@ namespace FightLoad
         float itemMana = 0.0f;
     };
 
+    // From atSec on the party deals `lost` less per second (a caster's mana ran out: LimitByMana).
+    struct DpsDrop
+    {
+        float atSec = 0.0f;
+        float lost = 0.0f;
+    };
+
     struct Input
     {
         std::vector<Foe> foes;
         float partyDps = 1.0f;
+        std::vector<DpsDrop> dpsDrops;   // partyDps less these once they came (at least 1)
         float tankHealth = 0.0f;
         float tankMaxHealth = 1.0f;
         std::vector<Healer> healers;
@@ -164,6 +172,12 @@ namespace FightLoad
     // controlled enemy sleeping): healers regain mana outside the five second rule
     // (restRegenPerSec), up to their maximum. Nothing else changes.
     Input AfterWait(Input const& in, float sec);
+    // The damage dealers' mana as it is now (user 2026-12-01: a caster low on mana still
+    // fights, with the wand or in melee): each bot whose filler costs mana chain casts it until
+    // its mana (less its in-combat regeneration) is gone, then deals its PartyMemberFacts::
+    // freeDps: one DpsDrop of soloDps - freeDps then, scaled by partyDps / the dealers' summed
+    // soloDps (partyDps may be measured). Without it the forecast assumes everyone's spells.
+    void LimitByMana(WorldModel const& world, Input& in);
     // "fight ~62 s, tank down to 41%, incoming up to 520/s, healer mana 5400 -> 1200"
     std::string Describe(Result const& r);
 

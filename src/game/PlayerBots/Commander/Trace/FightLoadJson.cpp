@@ -32,6 +32,13 @@ namespace FightLoadJson
                              { "same", f.sameFight }, { "after", Trace::Guid(f.parent) }, { "life", f.lifeSec },
                              { "burst", f.burst }, { "on", f.holder }, { "hdps", f.holderDps } });
         j["foes"] = std::move(foes);
+        if (!in.dpsDrops.empty())
+        {
+            Json drops = Json::array();
+            for (FightLoad::DpsDrop const& d : in.dpsDrops)
+                drops.push_back({ { "at", d.atSec }, { "lost", d.lost } });
+            j["dpsDrops"] = std::move(drops);
+        }
         Json holders = Json::array();
         for (FightLoad::Holder const& h : in.holders)
             holders.push_back({ { "g", Trace::Guid(h.guid) }, { "hp", h.health }, { "max", h.maxHealth } });
@@ -97,6 +104,10 @@ namespace FightLoadJson
             foe.holderDps = Num(f, "hdps");
             out.foes.push_back(foe);
         }
+        auto const drops = j.find("dpsDrops");
+        if (drops != j.end() && drops->is_array())
+            for (Json const& d : *drops)
+                out.dpsDrops.push_back({ Num(d, "at"), Num(d, "lost") });
         auto const holders = j.find("holders");
         if (holders != j.end() && holders->is_array())
             for (Json const& h : *holders)

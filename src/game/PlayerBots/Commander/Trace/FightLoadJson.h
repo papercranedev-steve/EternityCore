@@ -4,7 +4,7 @@
  * Floats are written as floats (shortest text that reads back to the same float): a re-run of
  * a recorded input gives the recorded result exactly while FightLoad::Run is unchanged.
  *
- * Input:  {partyDps, tankHealth, tankMax, foes=[{g, hp, dps, at, same}],
+ * Input:  {partyDps, dpsDrops=[{at, lost}] (only when any), tankHealth, tankMax, foes=[{g, hp, dps, at, same}],
  *          healers=[{mana, max, regen, rates=[{hps, perMana, cast}]}]}
  * Result: {sec, damage, healed, peak, low, manaStart, manaLeft, dies, unfinished, left}
  */

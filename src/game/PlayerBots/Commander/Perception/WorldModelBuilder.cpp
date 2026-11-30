@@ -2194,6 +2194,19 @@ namespace WorldModelBuilder
             return best;
         }
 
+        // PartyMemberFacts::freeDps of a bot whose filler costs mana: the wand (any ranged
+        // weapon), else its melee white hits; a melee class's with its abilities on top.
+        float FreeDps(Player* member)
+        {
+            if (member->GetWeaponForAttack(RANGED_ATTACK, true, true) &&
+                CombatBotBaseAI::IsRangedDamageClass(member->GetClass()))
+                return WeaponDps(member, RANGED_ATTACK);
+            float melee = WeaponDps(member, BASE_ATTACK);
+            if (member->HaveOffhandWeapon())
+                melee += WeaponDps(member, OFF_ATTACK) * 0.5f;      // off-hand penalty
+            return CombatBotBaseAI::IsMeleeWeaponClass(member->GetClass()) ? melee * Value::MELEE_ABILITY_FACTOR : melee;
+        }
+
         // ClassKit::Filler's mana per second while chain casting it (PartyMemberFacts::fillerManaPerSec).
         float FillerManaPerSec(TeamBotAI const* ai)
         {
@@ -2479,7 +2492,10 @@ namespace WorldModelBuilder
                         FillAreaPotential(ai, f);
                         FillAreaPhase(ai, f);
                         if (f.DealsDamage())
+                        {
                             f.soloDps = SoloDps(member, ai);
+                            f.freeDps = f.fillerManaPerSec > 0.0f ? std::min(f.soloDps, FreeDps(member)) : f.soloDps;
+                        }
                     }
                     f.threatMod = member->ApplyTotalThreatModifier(1.0f, SPELL_SCHOOL_MASK_NORMAL);
                     if (member->IsAlive() && f.HealsTeam())

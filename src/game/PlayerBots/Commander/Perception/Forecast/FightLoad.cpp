@@ -247,7 +247,11 @@ namespace FightLoad
 
             // The party's damage: most damage per remaining health first (it keeps the target
             // it started on, whose ratio only grows).
-            float budget = partyDps * STEP_SEC;
+            float dealt = partyDps;
+            for (DpsDrop const& d : in.dpsDrops)
+                if (d.atSec <= t)
+                    dealt -= d.lost;
+            float budget = std::max(1.0f, dealt) * STEP_SEC;
             while (budget > 0.0f)
             {
                 int best = -1;
@@ -461,6 +465,30 @@ namespace FightLoad
                 h.restRegenPerSec = m.manaRegen;
                 out.healers.push_back(std::move(h));
             }
+        }
+    }
+
+    void LimitByMana(WorldModel const& world, Input& in)
+    {
+        float summed = 0.0f;
+        for (PartyMemberFacts const& m : world.party)
+            if (m.alive && m.DealsDamage())
+                summed += m.soloDps > 0.0f ? m.soloDps : Value::FALLBACK_DPS_PER_LEVEL * m.level;
+        if (summed <= 0.0f)
+            return;
+        float const scale = std::max(1.0f, in.partyDps) / summed;
+        for (PartyMemberFacts const& m : world.party)
+        {
+            if (!m.isBot || m.isPet || !m.alive || !m.DealsDamage() || m.fillerManaPerSec <= 0.0f ||
+                m.soloDps <= m.freeDps)
+                continue;
+            float const burn = m.fillerManaPerSec - m.manaRegenCasting;
+            if (burn <= 0.0f)
+                continue;
+            DpsDrop d;
+            d.atSec = float(m.mana) / burn;
+            d.lost = (m.soloDps - m.freeDps) * scale;
+            in.dpsDrops.push_back(d);
         }
     }
 
