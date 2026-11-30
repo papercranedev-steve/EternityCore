@@ -1,6 +1,7 @@
 #include "Commander/Perception/Forecast/HealCapacity.h"
 #include "TeamBotAI.h"
 #include "HealSpells.h"
+#include "Shared/CastTimes.h"
 #include "SpellEntry.h"
 #include "SpellMgr.h"
 #include "Spell.h"
@@ -28,11 +29,11 @@ namespace HealCapacity
                 return;
             float const crit = std::min(100.0f, std::max(0.0f, me->GetSpellCritPercent(SpellSchools(spell->School)))) / 100.0f;
             float const expected = heal * (1.0f + CRIT_BONUS * crit);
-            float const busySec = std::max(HealSpells::GCD_SEC, float(spell->GetCastTime(me)) / 1000.0f);
+            float const busySec = std::max(HealSpells::GCD_SEC, BotShared::CastTimes::Sec(me, spell));
             HealRate r;
             r.hps = expected / busySec;
             r.perMana = expected / cost;
-            r.castSec = float(spell->GetCastTime(me)) / 1000.0f;
+            r.castSec = BotShared::CastTimes::Sec(me, spell);
             r.spellId = spell->Id;
             r.amount = expected;
             r.manaCost = uint32(cost);

@@ -4,6 +4,7 @@
 #include "Commander/Behaviors/Support/ManaBudgetBehavior.h"
 #include "Commander/Behaviors/Combat/ThreatBehavior.h"
 #include "Commander/Perception/Values/ValueModel.h"
+#include "Shared/CastTimes.h"
 #include "Commander/Perception/Values/ManaWorth.h"
 #include "Commander/Perception/Values/SurvivalValue.h"
 #include "Commander/Perception/Forecast/ChainHealForecast.h"
@@ -430,7 +431,7 @@ namespace Commander
                 bool const freeOnly = !bot->CanTryToCastHeal(me, spell);
                 if (freeOnly && !(boost.free && CastableIfFree(bot, me, spell)))
                     continue;
-                float const castSec = landSec(float(spell->GetCastTime(me)) / 1000.0f);     // with the pushback
+                float const castSec = landSec(BotShared::CastTimes::Sec(me, spell));     // with the pushback
                 PartyHealForecast::Result const r = Scaled(PartyHealForecast::Of(bot, world, spell, castSec), factor);
                 if (r.effective <= 0.0f)
                     continue;
@@ -510,7 +511,7 @@ namespace Commander
                 PartyRank k;
                 k.spell = spell;
                 k.freeOnly = freeOnly;
-                k.cast.castSec = landSec(float(spell->GetCastTime(me)) / 1000.0f);     // with the pushback
+                k.cast.castSec = landSec(BotShared::CastTimes::Sec(me, spell));     // with the pushback
                 k.cast.mana = HealSpells::ManaCost(me, spell);
                 k.r = PartyHealForecast::Of(bot, world, spell, k.cast.castSec);
                 if (k.r.targets.empty())
@@ -1141,7 +1142,7 @@ namespace Commander
                 if (amount.periodic > 0.0f)
                     p.heal += std::min(amount.periodic, c.target.intake * amount.periodicSec * HealSpells::HOT_INCOMING_SHARE);
                 p.mana = HealSpells::ManaCost(me, spell);
-                p.castSec = landSec(float(spell->GetCastTime(me)) / 1000.0f);
+                p.castSec = landSec(BotShared::CastTimes::Sec(me, spell));
                 p.emergencyOnly = use == HealUse::EmergencyOnly;
                 p.freeOnly = true;
                 c.options.push_back(p);
@@ -1186,9 +1187,9 @@ namespace Commander
             c.target.intake = std::max(0.0f, Value::TakenDps(world, m.guid) - hotPerSec);
             c.target.burst = m.takenBurst;
             // The hits coming one by one, the HoT ticks on it between them (IncomingTimeline.h).
+            IncomingTimeline::Timeline timeline = IncomingTimeline::Of(world, m);
+            timeline.AddHots(m);
             {
-                IncomingTimeline::Timeline timeline = IncomingTimeline::Of(world, m);
-                timeline.AddHots(m);
                 float const health = c.target.health + m.absorb;
                 c.target.timeToDie = timeline.TimeToLose(health, false);
                 c.target.worstTimeToDie = timeline.TimeToLose(health, true);
@@ -1204,6 +1205,10 @@ namespace Commander
             addFreeOnly(c);
             if (c.options.empty() && c.hots.empty() && c.steadyHots.empty())
                 continue;
+            // The damage before each direct heal lands, by the swings (HealPlan::Option::coming).
+            for (HealPlan::Option& o : c.options)
+                if (o.hotSec <= 0.0f)
+                    o.coming = std::max(0.0f, timeline.ExpectedLossBy(o.castSec));   // as intake: HoTs net, >= 0
             c.eat = EatOf(bot, unit, m);
             c.target.waitDeficit = HotPlan::WaitDeficit(c.eat);
             c.target.boostDeficit = BoostWait(bot, c.options, manaShort);
@@ -1395,7 +1400,8 @@ namespace Commander
                 castSec = boost.instant ? 0.0f : o.castSec;
                 heal = HealPlan::BoostedHeal(o, boost);
                 float const missing = std::max(0.0f, c.target.maxHealth - c.target.health);
-                effective = std::min(heal, std::min(c.target.maxHealth, missing + c.target.intake * castSec));
+                float const coming = boost.instant ? 0.0f : HealPlan::Coming(c.target, o);
+                effective = std::min(heal, std::min(c.target.maxHealth, missing + coming));
             }
             Proposal p;
             p.kind = ProposalKind::HealOrder;

@@ -87,9 +87,14 @@ namespace HealPlan
         return std::max(0.0f, std::min(1.0f, std::max(tension, lowMana)));
     }
 
+    float Coming(Target const& t, Option const& o)
+    {
+        return o.coming >= 0.0f ? o.coming : t.intake * o.castSec;
+    }
+
     float EffectiveAtLanding(Target const& t, Option const& o)
     {
-        float const coming = o.hotSec > 0.0f ? t.intake * o.hotSec * HOT_INTAKE_SHARE : t.intake * o.castSec;
+        float const coming = o.hotSec > 0.0f ? t.intake * o.hotSec * HOT_INTAKE_SHARE : Coming(t, o);
         float const atLanding = std::min(t.maxHealth, Missing(t) + coming);
         return std::max(0.0f, std::min(o.heal, atLanding));
     }
@@ -185,7 +190,7 @@ namespace HealPlan
             // A chain too waits for the deficit: steady heals keep the target chained, so a
             // chain that skipped it never let the boost's gap come, and pre-cast the longest
             // cast on a full target (strat-20261116-212207: Holy Light rank 2 on the tank).
-            float const atLanding = std::min(t.maxHealth, missing + t.intake * e.castSec);
+            float const atLanding = std::min(t.maxHealth, missing + Coming(t, e));
             if (atLanding < a.deficit)
                 a.need = Need::Rest;
             else
@@ -392,7 +397,7 @@ namespace HealPlan
         {
             if (emergency && o.castSec + LANDING_MARGIN_SEC >= a.timeToDie)
                 return false;
-            float const missingAtLanding = std::min(t.maxHealth, Missing(t) + t.intake * o.castSec);
+            float const missingAtLanding = std::min(t.maxHealth, Missing(t) + Coming(t, o));
             return missingAtLanding >= BoostedHeal(o, b) * (1.0f - OVERHEAL_MAX);
         };
 

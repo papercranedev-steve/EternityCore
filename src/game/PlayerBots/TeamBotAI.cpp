@@ -15,6 +15,7 @@
 */
 
 #include "TeamBotAI.h"
+#include "Shared/CastTimes.h"
 #include "Player.h"
 #include "Corpse.h"
 #include "CreatureAI.h"
@@ -2490,7 +2491,7 @@ void TeamBotAI::RestSelfHeals(std::vector<HealSpells::Option>& out) const
         if (o.amount.direct <= 0.0f && o.amount.periodic <= 0.0f)
             return;
         o.mana = HealSpells::ManaCost(me, spell);
-        o.castSec = float(spell->GetCastTime(me)) / 1000.0f;
+        o.castSec = BotShared::CastTimes::Sec(me, spell);
         out.push_back(o);
     };
     for (SpellEntry const* spell : m_spellListDirectHeal)

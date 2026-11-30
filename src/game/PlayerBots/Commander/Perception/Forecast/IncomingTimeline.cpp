@@ -572,6 +572,23 @@ namespace IncomingTimeline
         return nullptr;
     }
 
+    float Timeline::ExpectedLossBy(float sec) const
+    {
+        if (sec <= 0.0f)
+            return 0.0f;
+        float lost = 0.0f;
+        for (Event const& ev : events)
+        {
+            if (ev.atSec >= sec)
+                break;
+            lost += ev.expected;
+        }
+        lost += residualDps * std::min(sec, HORIZON_SEC);
+        if (sec > HORIZON_SEC)
+            lost += (steadyDps + residualDps) * (sec - HORIZON_SEC);
+        return lost;
+    }
+
     float Timeline::TimeToLose(float amount, bool worst, Relief const& relief) const
     {
         if (amount <= 0.0f)

@@ -118,6 +118,11 @@ namespace IncomingTimeline
 
         // Seconds until `amount` health is lost (health + absorb = time to die). NO_LIMIT = never.
         float TimeToLose(float amount, bool worst, Relief const& relief = Relief()) const;
+        // Expected health lost (heals subtracted, may be < 0) in the next `sec` seconds: the
+        // events before it, the residual rate, past the horizon the steady rate too. What a heal
+        // landing in `sec` finds missing on top of the gap now (HealPlan::Option::coming): a hit
+        // just after it lands does not count, as an average rate x cast time did.
+        float ExpectedLossBy(float sec) const;
         // The first lockout still to come (startSec > 0), null = none.
         Lockout const* NextLockout() const;
     };

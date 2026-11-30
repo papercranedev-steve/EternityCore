@@ -193,6 +193,12 @@ namespace HealPlan
         // user 2026-11-29: Inner Focus took Greater Heal rank 1 at 501 mana, rank 5 costs 603).
         // Only PickBoosted with Boost::free takes it.
         bool freeOnly = false;
+        // Damage expected on the target before this heal lands (direct heals: the hits one by
+        // one, IncomingTimeline::Timeline::ExpectedLossBy(castSec), swing timers included);
+        // < 0 = not known: Target::intake x castSec (Coming). With the average rate a Greater
+        // Heal started just after a boss swing counted 1.8 swings in its cast where 1 came, and
+        // overhealed by half (angerforge-20261130-160625).
+        float coming = -1.0f;
         // Filled by Pick.
         float effective = 0.0f;     // heal capped at the health missing when it lands
     };
@@ -236,6 +242,8 @@ namespace HealPlan
     // `o`'s heal capped at the health missing when it lands (a pure HoT: when its ticks land,
     // Option::hotSec). Pick fills Option::effective with it.
     float EffectiveAtLanding(Target const& t, Option const& o);
+    // Damage on `t` before the direct heal `o` lands (Option::coming, else intake x cast).
+    float Coming(Target const& t, Option const& o);
 
     Assessment Assess(Target const& t, Healer const& h, std::vector<Option> const& options);
 

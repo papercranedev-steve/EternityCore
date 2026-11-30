@@ -1,6 +1,7 @@
 #include "World.h"
 #include "CombatBotBaseAI.h"
 #include "Shared/ItemUse.h"
+#include "Shared/CastTimes.h"
 #include "ObjectMgr.h"
 #include "Player.h"
 #include "Bag.h"
@@ -1876,7 +1877,7 @@ bool CombatBotBaseAI::ChooseHeal(Unit* pTarget, HealChoice& out, bool directOnly
         if (o.amount.direct <= 0.0f && o.amount.periodic <= 0.0f)
             return;
         o.mana = HealSpells::ManaCost(me, spell);
-        o.castSec = float(spell->GetCastTime(me)) / 1000.0f;
+        o.castSec = BotShared::CastTimes::Sec(me, spell);
         out.options.push_back(o);
     };
     for (SpellEntry const* spell : m_spellListDirectHeal)

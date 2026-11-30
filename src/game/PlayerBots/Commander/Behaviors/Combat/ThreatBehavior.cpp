@@ -4,6 +4,7 @@
 #include "Commander/Coordination/TeamPlan.h"
 #include "Commander/Perception/Forecast/ManaBudget.h"
 #include "Commander/Perception/Forecast/ThreatView.h"
+#include "Shared/CastTimes.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "Commander/Perception/Profiles/ProfileStore.h"
@@ -1004,7 +1005,7 @@ namespace Commander
         // 0.3 s later and the rotation started again (9 of 24 Heals in the second Stockade
         // test, 2026-11-01).
         float const missing = float(target->GetMaxHealth() - target->GetHealth());
-        float const castSec = float(spell->GetCastTime(me)) / 1000.0f;
+        float const castSec = BotShared::CastTimes::Sec(me, spell);
         float const atLanding = std::min(float(target->GetMaxHealth()),
                                          missing + Value::IncomingOn(world, target->GetObjectGuid()) * castSec);
         float const effective = std::min(atLanding, HealSpells::Estimate(me, target, spell).direct);
