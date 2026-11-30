@@ -18,24 +18,39 @@
  *   door, not farther from the landing point than the door plus ROOM_MARGIN) and alive.
  *   Guardians are put in a room by the same test (or by the room of the marked member they hit).
  *
+ * The room's guardians (Refresh): the live ones a scan around a marked member finds
+ *   (GetCreatureListWithEntryInGrid, ROOM_SCAN_YD, kept when InRoom) and the ones fighting us.
+ *   They spawn asleep 17-49 yd from the landing point and only wake within 18 yd, so the scan is
+ *   what finds them: the eyes' enemy lists hold fighting creatures only (gandling-20261130-
+ *   180504: a rogue stood 55 s at the landing point, a healer 100 s, no guardian awake).
+ *
  * Plan:
  *   - A note for the leader when a healer is teleported (once per teleport, Refresh).
+ *   - ListEnemies: the room's guardians, so the eyes have their facts (WorldModel::targeted).
  *   - OfferDuties: intercept candidates on guardians are taken off unless the bot is in the
  *     guardian's room (kept in `rejected` for the log): FocusAssigner intercepts "summon on a
  *     non-tank bot" by distance only, so a ranged bot in the hall within 40 yd of a guardian
  *     behind a closed door would be sent after it. Before the allocation, so that bot can
  *     still get another duty.
  *   - AdjustPlan: while Gandling is alive and acting, a party focus on a guardian is moved
- *     back to him.
+ *     back to him. A teleported healer with guardians in its room is a team of one: it
+ *     deals damage (HealerDamageDuty FULL, as when nobody else deals damage; melee for a
+ *     paladin or shaman) unless the player set its tier.
  *
- * Proposals:
- *   Teleported bot (not healer), Urgent, Attack the closest guardian that hits it or is in its
- *     room, unless its target already is one. Its current target is Gandling behind a closed
- *     door, which never becomes invalid, so the original rotation would keep chasing him.
+ * Proposals (a teleported bot, any role, Urgent):
+ *   Guardians in its room (or hitting it) and Gandling alive: fight the closest one, a
+ *     guardian under a control last.
+ *       melee (TeamPlan::InMelee): Chase it (walks there, then swings).
+ *       ranged, healer: walk to its attack range (MoveTo, then KeepWalking while the walk is
+ *       its own), Attack it from there unless it is the victim already.
+ *     The current target is Gandling behind a closed door, which never becomes invalid, so
+ *     the original rotation would keep chasing him.
  *     benefit = Value::HitLoss of that guardian on the bot for GUARD_HORIZON_SEC (at least
  *     MIN_GUARD_POINTS), cost = 0 (the current target is out of reach: nothing is given up).
- *   Nothing once the room has no live guardian: the bot waits for the door to open and the
- *   original follow to bring it back (see limits).
+ *   No guardian left, or Gandling gone (every door open) and none hits the bot: walk back to
+ *     the party (closest member outside the rooms, the tank first; else the hall's middle),
+ *     after SPAWN_GRACE_MS from the teleport (the guardians appear 2 s after it). The bot is
+ *     in combat all the time, so the original follow would not bring it.
  *
  * Not done here: the main room tank (ThreatBehavior already skips enemies 40+ yd away or out
  * of sight), Gandling's interrupt immunity (CastValues::CanStop reads the profile's immune mask).
@@ -75,6 +90,19 @@ namespace Commander
         static constexpr float GUARD_HORIZON_SEC = 10.0f;
         static constexpr float MIN_GUARD_POINTS = 1.0f;
 
+        // Guardian scan around a marked member (rooms are at most 70 yd deep, the guardians
+        // stand 17-49 yd from the landing point).
+        static constexpr float ROOM_SCAN_YD = 80.0f;
+        // The guardians appear 2 s after the teleport: no walk back before this.
+        static constexpr uint32 SPAWN_GRACE_MS = 5000;
+        // A ranged bot or healer stands this far inside its attack range (default range when
+        // the kit reports none, and the longest range used).
+        static constexpr float RANGE_MARGIN_YD = 3.0f;
+        static constexpr float DEFAULT_RANGE_YD = 25.0f;
+        static constexpr float MAX_RANGE_YD = 30.0f;
+        // A guardian under a control counts as this much farther (the others first).
+        static constexpr float CONTROLLED_PENALTY_YD = 100.0f;
+
         struct Room
         {
             char const* name;
@@ -89,6 +117,7 @@ namespace Commander
         char const* GetId() const override { return "gandling"; }
         bool Matches(WorldModel const& world, uint32 mapId) const override;
         void Refresh(TeamBotAI* bot, WorldModel const& world) override;
+        void ListEnemies(TeamBotAI* bot, WorldModel const& world, std::vector<Creature*>& out) const override;
         void OfferDuties(WorldModel const& world, TeamPlan const& plan, std::vector<DutyNeed>& needs) const override;
         void AdjustPlan(WorldModel const& world, TeamPlan& plan) override;
         void Propose(TeamBotAI const* bot, WorldModel const& world,
@@ -124,9 +153,14 @@ namespace Commander
 
         int32 GuardianRoom(ObjectGuid guardian) const;
         bool IsGuardian(ObjectGuid guid) const;
+        // A guardian of room `room` is alive (the room is not clear).
+        bool RoomHasGuardian(int32 room) const;
 
         ObjectGuid m_gandling;
         bool m_gandlingAlive = false;
+        // He was seen in this fight and is dead or gone now: every door is open (the instance
+        // script opens them on DONE and FAIL).
+        bool m_gandlingGone = false;
         std::vector<LastPos> m_lastPos;         // party positions of the previous refresh
         std::vector<Teleported> m_teleported;
         std::vector<Guardian> m_guardians;      // alive, this refresh

@@ -4,14 +4,16 @@
  * Known limits:
  *   - A teleport is only seen on the next refresh (0.2 - 1.2 s), and only from positions.
  *     A member who walks out of a room before the next refresh after landing is not marked.
- *   - Once the room's guardians are dead the bot does nothing special: the door opens (event
- *     end condition), and the original rotation / follow brings it back. While the door is
- *     still closed (a second teleport into a room whose event is running, scenario 10, 1.3)
- *     the bot may walk through it: bot pathing ignores doors (TargetedMovementGenerator
- *     only cuts paths for pets). The door state is not read yet.
- *   - Teleported healers get no proposal: an Attack would turn the healer into a melee; its
- *     rotation heals itself (in sight). The main group gets no help either (no tank cooldowns,
- *     no hybrid healing, scenario 10, T+45s); the leader only gets a note.
+ *   - The door state is not read: a bot walks back as soon as its room has no live guardian
+ *     (the event then opens the door) or Gandling is gone (every door is open). Bot pathing
+ *     ignores doors anyway (TargetedMovementGenerator only cuts paths for pets).
+ *   - The walk to a guardian is a straight MoveTo to a point inside the attack range (the
+ *     path finder does the rest); stance modules may still move a ranged bot or healer that
+ *     stands in range (they have a lower tier, so only while this module proposes nothing).
+ *   - A second member teleported into a room whose event runs (scenario 10, 1.3) finds the
+ *     door open or shut and the first batch of guardians awake: the same fight.
+ *   - The main group gets no help (no tank cooldowns, no hybrid healing, scenario 10, T+45s);
+ *     the leader only gets a note.
  *   - A teleported player (the leader) is marked but nothing changes for the bots: following
  *     the leader in combat is official PartyBot code (scenario 10, 3.5).
  *   - Room bounds are a half-plane at the door plus a distance limit, on two floors split at
@@ -20,16 +22,21 @@
  */
 
 #include "Commander/Encounters/ScholomanceGandling.h"
+#include "Commander/BotDirectives.h"
 #include "Commander/Encounters/EncounterHelpers.h"
 #include "Commander/Coordination/TeamPlan.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "TeamBotAI.h"
+#include "Creature.h"
 #include "Map.h"
 #include "Player.h"
+#include "Timer.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <list>
 
 namespace Commander
 {
@@ -49,11 +56,65 @@ namespace Commander
     {
         char const* const SOURCE = "gandling";
 
+        // Gandling's spawn point, the middle of the hall: where a teleported bot walks back to
+        // when the whole party is in rooms.
+        Position3 HallCenter()
+        {
+            Position3 p;
+            p.x = 180.771f;
+            p.y = -5.429f;
+            p.z = 75.570f;
+            return p;
+        }
+
+        // Closer than this to where it walks back to: nothing to do.
+        constexpr float RETURN_ARRIVED_YD = 6.0f;
+
         float Distance2d(Position3 const& a, Position3 const& b)
         {
             float const dx = a.x - b.x;
             float const dy = a.y - b.y;
             return std::sqrt(dx * dx + dy * dy);
+        }
+
+        // Fighting creature (enemies) or a listed one (targeted: ListEnemies).
+        EnemyFacts const* FactsOf(WorldModel const& world, ObjectGuid guid)
+        {
+            if (EnemyFacts const* e = world.FindEnemy(guid))
+                return e;
+            return world.FindTargeted(guid);
+        }
+
+        // A healer that swings a weapon when it has to (HealerDamage.cpp MeleeClass).
+        bool SwingsAsHealer(PartyMemberFacts const& m)
+        {
+            return m.classId == CLASS_PALADIN || m.classId == CLASS_SHAMAN;
+        }
+
+        // The walk this module started is under way: keep it (no new spline every tick).
+        bool OwnWalk(TeamBotAI const* bot)
+        {
+            char const* owner = bot->Directives().GetMovementOwner(WorldTimer::getMSTime());
+            return owner && !strcmp(owner, SOURCE) && bot->me->IsMoving();
+        }
+
+        void ProposeWalk(TeamBotAI const* bot, PartyMemberFacts const& self, Position3 const& to,
+                         char const* reason, float benefit, std::vector<Proposal>& out)
+        {
+            Proposal p = EncounterHelpers::MakeReplace(SOURCE, ProposalTier::Urgent,
+                OwnWalk(bot) ? BotActionType::KeepWalking : BotActionType::MoveTo);
+            p.reason = reason;
+            if (p.action.type == BotActionType::MoveTo)
+            {
+                float const speed = std::max(1.0f, bot->me->GetSpeed(MOVE_RUN));
+                float const walkSec = PackResolver::Distance(self.pos, to) / speed;
+                p.action.x = to.x;
+                p.action.y = to.y;
+                p.action.z = to.z;
+                p.action.holdMs = uint32(walkSec * 1000.0f * 1.3f) + 500;
+            }
+            p.SetValue(benefit, 0.0f);
+            out.push_back(p);
         }
     }
 
@@ -129,10 +190,19 @@ namespace Commander
     {
         uint32 const now = world.refreshedAtMs;
 
+        Map* map = bot && bot->me->IsInWorld() ? bot->me->GetMap() : nullptr;
+
         EnemyFacts const* gandling = EncounterHelpers::FindEnemyByEntry(world, NPC_GANDLING);
         m_gandlingAlive = gandling != nullptr;
         if (gandling)
             m_gandling = gandling->guid;
+        // Seen before and dead (or gone) now: the instance script opened every door.
+        m_gandlingGone = false;
+        if (!m_gandling.IsEmpty() && map)
+        {
+            Creature const* boss = map->GetCreature(m_gandling);
+            m_gandlingGone = !boss || !boss->IsAlive();
+        }
 
         // Teleports: big jump onto a landing point.
         std::vector<LastPos> positions;
@@ -182,7 +252,7 @@ namespace Commander
                 return !m || !m->alive || !InRoom(m->pos, t.room);
             }), m_teleported.end());
 
-        // Guardians: by position, else by the room of the marked member they are hitting.
+        // Guardians fighting us: by position, else by the room of the marked member they are hitting.
         m_guardians.clear();
         for (EnemyFacts const& e : world.enemies)
         {
@@ -195,6 +265,55 @@ namespace Commander
                 g.room = TeleportedRoom(e.victim);
             m_guardians.push_back(g);
         }
+
+        // The ones still asleep in a room with a marked member (header): the enemy lists hold
+        // fighting creatures only.
+        if (!map)
+            return;
+        std::vector<uint32> scanned;
+        for (Teleported const& t : m_teleported)
+        {
+            if (std::find(scanned.begin(), scanned.end(), t.room) != scanned.end())
+                continue;
+            scanned.push_back(t.room);
+            Player* inside = map->GetPlayer(t.member);
+            if (!inside || !inside->IsInWorld())
+                continue;
+            std::list<Creature*> found;
+            inside->GetCreatureListWithEntryInGrid(found, NPC_RISEN_GUARDIAN, ROOM_SCAN_YD);
+            for (Creature* c : found)
+            {
+                if (!c->IsAlive() || IsGuardian(c->GetObjectGuid()))
+                    continue;
+                Position3 at;
+                at.x = c->GetPositionX();
+                at.y = c->GetPositionY();
+                at.z = c->GetPositionZ();
+                if (!InRoom(at, t.room))
+                    continue;
+                Guardian g;
+                g.guid = c->GetObjectGuid();
+                g.room = int32(t.room);
+                m_guardians.push_back(g);
+            }
+        }
+    }
+
+    bool ScholomanceGandling::RoomHasGuardian(int32 room) const
+    {
+        return room != NO_ROOM && std::any_of(m_guardians.begin(), m_guardians.end(),
+            [room](Guardian const& g) { return g.room == room; });
+    }
+
+    void ScholomanceGandling::ListEnemies(TeamBotAI* bot, WorldModel const& /*world*/, std::vector<Creature*>& out) const
+    {
+        if (!bot || !bot->me->IsInWorld())
+            return;
+        Map* map = bot->me->GetMap();
+        for (Guardian const& g : m_guardians)
+            if (g.room != NO_ROOM)
+                if (Creature* c = map->GetCreature(g.guid))
+                    out.push_back(c);
     }
 
     void ScholomanceGandling::OfferDuties(WorldModel const& /*world*/, TeamPlan const& /*plan*/,
@@ -235,13 +354,27 @@ namespace Commander
             else
                 EncounterHelpers::ClearFocus(world, plan);
         }
+
+        // A healer alone in a room with its guardians is a team of one that nobody else helps:
+        // it deals damage like a healer that is the only one who can (HealerDamage.cpp, the
+        // coverage's Damage), unless the player set its tier.
+        for (HealerDamageDuty& duty : plan.healerDamage.healers)
+        {
+            if (m_gandlingGone || !RoomHasGuardian(TeleportedRoom(duty.bot)))
+                continue;
+            PartyMemberFacts const* m = world.FindMember(duty.bot);
+            if (!m || m->healerDamageSet >= 0)
+                continue;
+            duty.tier = HEALER_DAMAGE_FULL;
+            duty.noReserve = !m->canShootWand && !SwingsAsHealer(*m);
+            duty.melee = SwingsAsHealer(*m);
+            duty.reason = "gandling: alone in a room with its guardians";
+        }
     }
 
     void ScholomanceGandling::Propose(TeamBotAI const* bot, WorldModel const& world,
-                                      TeamPlan const& /*plan*/, std::vector<Proposal>& out) const
+                                      TeamPlan const& plan, std::vector<Proposal>& out) const
     {
-        if (m_guardians.empty() || bot->GetRole() == ROLE_HEALER)
-            return;
         Player* me = bot->me;
         ObjectGuid const self = me->GetObjectGuid();
         int32 const room = TeleportedRoom(self);
@@ -251,43 +384,94 @@ namespace Commander
         if (!myFacts || !myFacts->CanAct())
             return;
 
-        // Guardians of my room, or hitting me.
-        auto mine = [&](Guardian const& g)
-        {
-            if (g.room == room)
-                return true;
-            EnemyFacts const* e = world.FindEnemy(g.guid);
-            return e && e->victim == self;
-        };
-
-        Unit const* current = me->GetVictim();
-        if (current)
-            for (Guardian const& g : m_guardians)
-                if (g.guid == current->GetObjectGuid() && mine(g))
-                    return;     // already on one: the rotation goes on
-
+        // The closest guardian of my room or hitting me, one under a control last. Once Gandling
+        // is gone every door is open: only the ones that hit the bot are its fight.
         EnemyFacts const* best = nullptr;
-        float bestDistance = 0.0f;
+        float bestKey = 0.0f;
         for (Guardian const& g : m_guardians)
         {
-            if (!mine(g))
-                continue;
-            EnemyFacts const* e = world.FindEnemy(g.guid);
+            EnemyFacts const* e = FactsOf(world, g.guid);
             if (!e || !e->acting || !e->health)
                 continue;
-            float const d = PackResolver::Distance(myFacts->pos, e->pos);
-            if (!best || d < bestDistance)
+            if (e->victim != self && (m_gandlingGone || g.room != room))
+                continue;
+            float const key = PackResolver::Distance(myFacts->pos, e->pos) +
+                              (e->crowdControlled ? CONTROLLED_PENALTY_YD : 0.0f);
+            if (!best || key < bestKey)
             {
                 best = e;
-                bestDistance = d;
+                bestKey = key;
             }
         }
-        if (!best)
-            return;     // room clear: wait for the door (see limits)
 
+        if (!best)
+        {
+            // Nothing to fight here: back to the party. The guardians appear 2 s after the
+            // teleport, so not at once. The bot is in combat all the time: the original follow
+            // would not bring it.
+            if (!m_gandlingGone)
+                for (Teleported const& t : m_teleported)
+                    if (t.member == self && WorldTimer::getMSTimeDiff(t.sinceMs, world.refreshedAtMs) < SPAWN_GRACE_MS)
+                        return;
+            PartyMemberFacts const* anchor = nullptr;
+            float anchorKey = 0.0f;
+            for (PartyMemberFacts const& m : world.party)
+            {
+                if (m.isPet || !m.alive || m.guid == self || TeleportedRoom(m.guid) != NO_ROOM)
+                    continue;
+                float const key = PackResolver::Distance(myFacts->pos, m.pos) - (m.role == ROLE_TANK ? 1000.0f : 0.0f);
+                if (!anchor || key < anchorKey)
+                {
+                    anchor = &m;
+                    anchorKey = key;
+                }
+            }
+            Position3 const to = anchor ? anchor->pos : HallCenter();
+            if (PackResolver::Distance(myFacts->pos, to) <= RETURN_ARRIVED_YD)
+                return;
+            ProposeWalk(bot, *myFacts, to,
+                        m_gandlingGone ? "Gandling is gone, the doors are open: back to the party"
+                                       : "the room is clear: back to the party",
+                        MIN_GUARD_POINTS, out);
+            return;
+        }
+
+        float const benefit = std::max(float(MIN_GUARD_POINTS), Value::HitLoss(world, *best, *myFacts, GUARD_HORIZON_SEC));
+        Unit const* current = me->GetVictim();
+        bool const onIt = current && current->GetObjectGuid() == best->guid;
+
+        // Melee: the stance module's own chase, from here (it walks the whole way and swings).
+        if (plan.InMelee(self, bot->GetRole()))
+        {
+            Proposal p = EncounterHelpers::MakeReplace(SOURCE, ProposalTier::Urgent, BotActionType::Chase, best->guid);
+            p.action.x = M_PI_F;            // (behind it)
+            p.reason = "teleported by Gandling, fight the room's guardians";
+            p.SetValue(benefit, 0.0f);
+            out.push_back(p);
+            return;
+        }
+
+        // Ranged and healers: walk into the attack range of the guardian (asleep, it is not
+        // coming), then hit it; the rotation goes on from there.
+        float const range = std::min(MAX_RANGE_YD, myFacts->attackRangeYd > 0.0f ? myFacts->attackRangeYd : DEFAULT_RANGE_YD);
+        float const standYd = std::max(5.0f, range - RANGE_MARGIN_YD);
+        float const gapYd = PackResolver::Distance(myFacts->pos, best->pos) - best->boundingRadius;
+        if (gapYd > standYd)
+        {
+            // The point on the line to the guardian, standYd from it.
+            float const dx = myFacts->pos.x - best->pos.x;
+            float const dy = myFacts->pos.y - best->pos.y;
+            float const length = std::max(0.1f, std::sqrt(dx * dx + dy * dy));
+            Position3 to = best->pos;
+            to.x += dx / length * (standYd * 0.9f);
+            to.y += dy / length * (standYd * 0.9f);
+            ProposeWalk(bot, *myFacts, to, "teleported by Gandling: into range of the room's guardians", benefit, out);
+            return;
+        }
+        if (onIt)
+            return;     // the rotation goes on
         Proposal p = EncounterHelpers::MakeReplace(SOURCE, ProposalTier::Urgent, BotActionType::Attack, best->guid);
         p.reason = "teleported by Gandling, fight the room's guardians";
-        float const benefit = std::max(float(MIN_GUARD_POINTS), Value::HitLoss(world, *best, *myFacts, GUARD_HORIZON_SEC));
         p.SetValue(benefit, 0.0f);
         out.push_back(p);
     }
