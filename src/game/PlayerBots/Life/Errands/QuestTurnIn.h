@@ -49,7 +49,9 @@ namespace Life
         uint32 questId = 0;
         ObjectGuid giver;
         uint32 itemId = 0;          // the reward it chose, else the quest's first reward item, 0 = none
+        bool chose = false;         // itemId is one of several rewards to choose from
         bool wore = false;          // it put on an item it got
+        uint32 xp = 0;              // experience it got (Player::RewardQuest's sum; 0 at max level)
     };
 
     // A quest the giver would not reward: no room for its items, even after making room.

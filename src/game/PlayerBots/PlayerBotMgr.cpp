@@ -3398,6 +3398,7 @@ bool ChatHandler::HandlePartyBotRemoveCommand(char* args)
 // Replies to the player are system messages parsed by the PartyBotBags addon:
 //   PBQUEST;<bot>;accept;<questId>;<title>
 //   PBQUEST;<bot>;skip;<questId>;<reason>;<title>
+//   PBQUEST;<bot>;turnin;<questId>;<xp>;<itemId>;<title>   (PartyBotAI::UpdateQuestTurnIn)
 //   PBQUEST;<bot>;item;<itemId>;<count>
 //   PBQUEST;<bot>;itemfail;<itemId>
 // ---------------------------------------------------------------------------
@@ -3441,6 +3442,7 @@ void PlayerBotMgr::OnPlayerAcceptedQuest(Player* pPlayer, Quest const* pQuest)
 
         BotShared::QuestRules::Take(pBot, pQuest);
         handler.PSendSysMessage("PBQUEST;%s;accept;%u;%s", pBot->GetName(), pQuest->GetQuestId(), pQuest->GetTitle().c_str());
+        static_cast<PartyBotAI*>(pBot->AI())->SayQuestTaken();
     }
 }
 
@@ -3457,7 +3459,10 @@ void PlayerBotMgr::OnQuestSharedWithBot(Player* pSharer, Player* pBot, Quest con
     pBot->GetSession()->HandleQuestgiverAcceptQuestOpcode(packet);
 
     if (pBot->IsCurrentQuest(pQuest->GetQuestId()))
+    {
         ChatHandler(pSharer).PSendSysMessage("PBQUEST;%s;accept;%u;%s", pBot->GetName(), pQuest->GetQuestId(), pQuest->GetTitle().c_str());
+        static_cast<PartyBotAI*>(pBot->AI())->SayQuestTaken();
+    }
 }
 
 void PlayerBotMgr::OnPlayerLootedQuestItem(Player* pPlayer, uint32 itemId, uint32 count, int32 randomPropertyId, WorldObject const* pSource)

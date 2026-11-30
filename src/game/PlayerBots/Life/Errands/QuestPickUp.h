@@ -49,6 +49,7 @@ namespace Life
         uint32 nextSearchMs = 0;
         GiverVisitState visit;
         Errands::DoneList done;
+        std::vector<uint32> taken;  // the leader's quests it took, not taken by the caller yet
     };
 
     namespace QuestPickUp
@@ -59,6 +60,7 @@ namespace Life
         constexpr uint32 SEARCH_MS = 2000;
         constexpr uint32 GIVE_UP_MS = 20000;
         constexpr size_t DONE_KEEP = 8;
+        constexpr size_t TAKEN_KEEP = 8;
         constexpr uint32 RETRY_MS = 60000;      // a giver it gave up on is tried again after this
 
         // Adds the quests in `leader`'s log the bot does not have and may take now.
@@ -68,6 +70,9 @@ namespace Life
         // stands at it this tick.
         bool Update(Player* me, QuestPickUpState& state, Player const* anchor, std::vector<WantedQuest> const& wanted);
         void Stop(Player* me, QuestPickUpState& state);
+
+        // The leader's quests taken since the last call (the party voice's line, PartyBotAI).
+        std::vector<uint32> TakeTaken(QuestPickUpState& state);
     }
 }
 

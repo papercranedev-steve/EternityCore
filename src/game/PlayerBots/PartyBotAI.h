@@ -142,6 +142,12 @@ public:
     // The turn-in errand (Life/Errands/QuestTurnIn.h); what it handed in goes to the party voice
     // (Commander/Commands/Voice/PartyVoice.h). True: busy.
     bool UpdateQuestTurnIn(Player* pLeader);
+    // The pick-up errand (Life/Errands/QuestPickUp.h); the leader's quests it took are said
+    // (SayQuestTaken). True: busy.
+    bool UpdateQuestPickUp(Player* pLeader, bool bonded);
+    // It took the human's quest (his accept, a share, a giver he stands by): one line for the
+    // whole party per batch of accepts (user 2026-11-30), in the party voice.
+    void SayQuestTaken();
     // Combat, a Commander plan, a resurrection first: their trades and casts stop for now.
     void PauseProvisions();
     // Too far from its anchor to walk: another map, or beyond Summon::FAR_YD and out of his

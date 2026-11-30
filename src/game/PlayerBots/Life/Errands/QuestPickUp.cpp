@@ -180,6 +180,13 @@ namespace QuestPickUp
         Errands::StopWalk(me);
     }
 
+    std::vector<uint32> TakeTaken(QuestPickUpState& state)
+    {
+        std::vector<uint32> out;
+        out.swap(state.taken);
+        return out;
+    }
+
     bool Update(Player* me, QuestPickUpState& state, Player const* anchor, std::vector<WantedQuest> const& wanted)
     {
         WorldObject const* center = anchor ? static_cast<WorldObject const*>(anchor) : me;
@@ -243,7 +250,11 @@ namespace QuestPickUp
         if (quest && state.withLeader)
         {
             if (me->CanTakeQuest(quest, false) && me->CanAddQuest(quest, false))
+            {
                 TakeWithLeader(me, quest, anchor);
+                if (me->IsCurrentQuest(state.questId) && state.taken.size() < TAKEN_KEEP)
+                    state.taken.push_back(state.questId);
+            }
         }
         else if (quest)
         {

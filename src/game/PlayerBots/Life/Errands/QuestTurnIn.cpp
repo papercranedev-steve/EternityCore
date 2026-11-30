@@ -12,6 +12,7 @@
 #include "QuestDef.h"
 #include "WorldSession.h"
 #include "Timer.h"
+#include "World.h"
 #include "Log.h"
 #include "GridNotifiers.h"
 #include "GridNotifiersImpl.h"
@@ -178,6 +179,9 @@ namespace QuestTurnIn
         {
             std::set<ObjectGuid> before;
             BotShared::Inventory::CollectBagItemGuids(me, before);
+            // What Player::RewardQuest gives (taken before: the reward may level the bot up).
+            uint32 const xp = me->GetLevel() < sWorld.getConfig(CONFIG_UINT32_MAX_PLAYER_LEVEL) ?
+                uint32(quest->XPValue(me->GetLevel()) * sWorld.getConfig(CONFIG_FLOAT_RATE_XP_QUEST)) : 0;
 
             WorldPackets::Quest::QuestgiverChooseReward packet;
             packet.guid = giver->GetObjectGuid();
@@ -190,6 +194,8 @@ namespace QuestTurnIn
             done.wore = BotShared::Inventory::WearUpgrades(me, before) > 0;
             done.questId = quest->GetQuestId();
             done.giver = giver->GetObjectGuid();
+            done.xp = rewarded ? xp : 0;
+            done.chose = quest->GetRewChoiceItemsCount() > 1;
             if (quest->GetRewChoiceItemsCount() > 0 && reward < QUEST_REWARD_CHOICES_COUNT)
                 done.itemId = quest->RewChoiceItemId[reward];
             else if (quest->GetRewItemsCount() > 0)

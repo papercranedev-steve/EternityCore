@@ -264,28 +264,60 @@ bool PartyBotAI::UpdateQuestTurnIn(Player* pLeader)
     }
     for (Life::TurnedInQuest const& done : Life::QuestTurnIn::TakeTurnedIn(m_questTurnIn))
     {
-        // One line per giver visit for the whole party (the once key), a new item worn its own.
+        // The human's chat frame: what it got (the addon's Quest.lua, PBQUEST;turnin).
+        if (pLeader && !pLeader->IsBot())
+            BotShared::BotChat::SystemTo(pLeader, "PBQUEST;" + std::string(me->GetName()) + ";turnin;" +
+                std::to_string(done.questId) + ";" + std::to_string(done.xp) + ";" + std::to_string(done.itemId) + ";" +
+                BotShared::GameNames::QuestTitle(done.questId, pLeader));
+
+        // Always said (user 2026-11-30): a reward it wore or chose is its own line, else one line
+        // per giver visit for the whole party (the once key).
         Commander::VoiceEvent e;
         e.speaker = me->GetObjectGuid();
+        e.tier = Commander::VoiceTier::Social;
         e.onceMs = 20 * IN_MILLISECONDS;
         std::string const item = done.itemId ? BotShared::GameNames::ItemName(done.itemId, pLeader) : std::string();
+        std::string const mine = std::to_string(me->GetGUIDLow()) + ":" + std::to_string(done.questId);
         if (done.wore && !item.empty())
         {
             e.key = "voice.quest.turnin.wore";
-            e.tier = Commander::VoiceTier::Social;
             e.vars.emplace_back("item", item);
-            e.once = "turnin.wore:" + std::to_string(done.giver.GetRawValue());
+            e.once = "turnin.wore:" + mine;
             me->HandleEmoteCommand(EMOTE_ONESHOT_CHEER);
+        }
+        else if (done.chose && !item.empty())
+        {
+            e.key = "voice.quest.turnin.chose";
+            e.vars.emplace_back("item", item);
+            e.once = "turnin.chose:" + mine;
         }
         else
         {
             e.key = "voice.quest.turnin";
-            e.tier = Commander::VoiceTier::Flavor;
             e.once = "turnin:" + std::to_string(done.giver.GetRawValue());
         }
         sCommanderMgr.QueueVoice(me, std::move(e));
     }
     return busy;
+}
+
+bool PartyBotAI::UpdateQuestPickUp(Player* pLeader, bool bonded)
+{
+    bool const busy = Life::QuestPickUp::Update(me, m_questPickUp, pLeader, WantedPickUps(pLeader, bonded));
+    if (!Life::QuestPickUp::TakeTaken(m_questPickUp).empty())
+        SayQuestTaken();
+    return busy;
+}
+
+void PartyBotAI::SayQuestTaken()
+{
+    // Several accepts at one giver: one line (the once key), by whichever bot the voice picks.
+    Commander::VoiceEvent e;
+    e.key = "voice.quest.accepted";
+    e.tier = Commander::VoiceTier::Social;
+    e.once = "quest.accepted";
+    e.onceMs = 60 * IN_MILLISECONDS;
+    sCommanderMgr.QueueVoice(me, std::move(e));
 }
 
 bool PartyBotAI::UpdateProvisions(Player* pLeader)
@@ -1377,7 +1409,7 @@ void PartyBotAI::UpdateAI(uint32 const diff)
                 Life::QuestObjectRun::Update(me, m_questObjectRun, pLeader) ||
                 Life::QuestItemUse::Update(me, m_questItemUse, pLeader) ||
                 UpdateQuestTurnIn(pLeader) ||
-                Life::QuestPickUp::Update(me, m_questPickUp, pLeader, WantedPickUps(pLeader, bonded)) ||
+                UpdateQuestPickUp(pLeader, bonded) ||
                 (errands && (Life::NpcVisit::Update(me, m_vendorVisit, pLeader, m_vendorTask) ||
                     Life::NpcVisit::Update(me, m_trainerVisit, pLeader, m_trainerTask) ||
                     Life::NpcVisit::Update(me, m_artisanVisit, pLeader, m_artisanTask) ||
