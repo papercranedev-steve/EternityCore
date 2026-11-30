@@ -13,6 +13,7 @@
 #include "Commander/Perception/Forecast/CastPushback.h"
 #include "Commander/Perception/Forecast/ThreatView.h"
 #include "Commander/Perception/Values/ShieldValue.h"
+#include "Commander/Perception/Values/HotCover.h"
 #include "Commander/Perception/WorldModel.h"
 #include "Commander/Coordination/TeamPlan.h"
 #include "Commander/BotDirectives.h"
@@ -81,19 +82,10 @@ namespace Commander
         }
 
         // HoT healing still to come on `m` beyond the damage over the HoTs' time: what they fill
-        // of its gap.
+        // of its gap (HotCover::Surplus; out of combat the same sum: RestTopUp).
         float HotSurplus(WorldModel const& world, PartyMemberFacts const& m)
         {
-            float left = 0.0f;
-            uint32 longestMs = 0;
-            for (PartyHot const& h : m.hots)
-            {
-                left += h.perTick * float(h.TicksLeft());
-                longestMs = std::max(longestMs, h.remainingMs);
-            }
-            if (left <= 0.0f)
-                return 0.0f;
-            return std::max(0.0f, left - Value::TakenDps(world, m.guid) * float(longestMs) / 1000.0f);
+            return HotCover::Surplus(m.hots, Value::TakenDps(world, m.guid));
         }
 
         // The eatable HoT on the member (HotPlan::Eat: Swiftmend takes the one with the least

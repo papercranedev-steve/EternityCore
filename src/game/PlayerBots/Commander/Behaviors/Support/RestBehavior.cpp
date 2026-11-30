@@ -5,6 +5,7 @@
 #include "Commander/Coordination/TeamPlan.h"
 #include "Commander/Coordination/Situation/Pull/PullPlanner.h"
 #include "Commander/Perception/Values/RestValue.h"
+#include "Commander/Perception/Values/HotCover.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "Commander/Classes/ClassKit.h"
 #include "Commander/Perception/Tanks.h"
@@ -185,7 +186,10 @@ namespace Commander
             PartyMemberFacts live = *self;
             if (!heals.empty())
             {
-                live.health = me->GetHealth();
+                // The HoTs on it count as health: a Renew just cast must not be followed by a
+                // Heal for the gap it fills (user 2026-11-30).
+                float const hotFill = HotCover::Surplus(HotCover::On(me), Value::TakenDps(world, self->guid));
+                live.health = std::min<uint32>(self->maxHealth, uint32(me->GetHealth() + hotFill));
                 live.mana = me->GetPower(POWER_MANA);
             }
             HealSpells::Option const* best = nullptr;

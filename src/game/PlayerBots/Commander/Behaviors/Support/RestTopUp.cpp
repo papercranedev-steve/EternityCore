@@ -1,6 +1,11 @@
 #include "Commander/Behaviors/Support/RestTopUp.h"
 #include "Commander/Behaviors/Support/HealPlan.h"
 #include "Commander/Perception/Values/HealthRegen.h"
+#include "Commander/Perception/Values/HotCover.h"
+#include "Commander/Perception/Values/ValueModel.h"
+#include "Commander/Perception/WorldModel.h"
+#include "Commander/CommanderMgr.h"
+#include "Commander/PartyCommander.h"
 #include "Commander/Team.h"
 #include "TeamBotAI.h"
 #include "HealSpells.h"
@@ -34,6 +39,20 @@ namespace RestTopUp
                 }
             }
             return best;
+        }
+
+        // The health the HoTs on `unit` still give beyond the damage it takes meanwhile (the
+        // auras now; the damage from the Commander's facts, none known: a party fight is not on).
+        float HotFill(TeamBotAI const* bot, Unit const* unit)
+        {
+            float taken = 0.0f;
+            if (std::shared_ptr<PartyCommander> commander = sCommanderMgr.FindCommander(bot->me))
+            {
+                WorldModel const& world = commander->GetWorld();
+                if (world.FindMember(unit->GetObjectGuid()))
+                    taken = Value::TakenDps(world, unit->GetObjectGuid());
+            }
+            return HotCover::Surplus(HotCover::On(unit), taken);
         }
     }
 
@@ -78,7 +97,9 @@ namespace RestTopUp
             HealChoice choice;
             bot->ChooseHeal(unit, choice);
             float const maxHealth = float(unit->GetMaxHealth());
-            float const missing = maxHealth - float(unit->GetHealth());
+            // What the HoTs on it (anyone's) still fill is no gap: a Renew the healer just put
+            // on itself was followed by a Heal for the same health (user 2026-11-30).
+            float const missing = std::max(0.0f, maxHealth - float(unit->GetHealth()) - HotFill(bot, unit));
             float const efficient = EfficientHeal(choice);
             if (efficient <= 0.0f || missing < Deficit(maxHealth, efficient) ||
                 HealthRegen::SecondsToFull(unit) < WAIT_SEC)

@@ -406,6 +406,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Perception/Values/ManaWorth.cpp
   ${COMMANDER_DIR}/Perception/Values/HealthRegen.h
   ${COMMANDER_DIR}/Perception/Values/HealthRegen.cpp
+  ${COMMANDER_DIR}/Perception/Values/HotCover.h
+  ${COMMANDER_DIR}/Perception/Values/HotCover.cpp
   ${COMMANDER_DIR}/Perception/Values/RestValue.h
   ${COMMANDER_DIR}/Perception/Values/RestValue.cpp
   ${COMMANDER_DIR}/Perception/Values/FightManaSpend.h

@@ -11,6 +11,9 @@
  *            low level member (one heal ~ its whole health) need not sink to nothing
  *   regen    it would not be full by itself within WAIT_SEC (Perception/Values/HealthRegen:
  *            spirit regeneration, sitting, food it is eating)
+ * The missing health in `deficit` is net of the HoTs on the member, anyone's
+ * (Perception/Values/HotCover, user 2026-11-30: a priest put Renew on itself, then read a Heal
+ * for the gap the Renew was filling).
  *   stable   the gap has stood STABLE_MS with the same max health: a max health that just
  *            changed (a buff landing or fading, stepping in or out of an aura) waits
  * Also a member in combat: the healer is out of combat and the Commander's heal module has not
