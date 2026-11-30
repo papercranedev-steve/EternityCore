@@ -460,7 +460,10 @@ namespace Commander
             return;
         // Resting is waiting too (as the ranged stance): the walk to the place would stand it up.
         if (prepare && !unsafe && bot->IsResting())
+        {
+            bot->KeepPlaceUnreachable();
             return;
+        }
 
         Context ctx;
         ctx.me = me;
@@ -537,7 +540,10 @@ namespace Commander
         // Before the fight a valid spot is kept: the others are still walking to their places.
         bool const keepValid = hereValid && (ctx.prepare || stayHere <= margin);
         if (keepValid)
+        {
+            bot->ClearPlaceUnreachable();
             return;
+        }
         // In the enemies' melee (their cleaves and area spells, an instant hit when one turns):
         // the move is Urgent like the idle reach, not a trade against the heal orders.
         bool const danger = !ctx.prepare && MinGap(ctx, ctx.here) < DANGER_ENEMY_GAP;
@@ -556,6 +562,7 @@ namespace Commander
             else
                 MakeProposal(ctx, world, to, anchorOk, anyInjured, staySaved, reason, p);
             out.push_back(p);
+            bot->ClearPlaceUnreachable();
         };
 
         std::vector<HazardZone> const& zones = HazardZones::Get(world);
@@ -756,6 +763,7 @@ namespace Commander
                                  tight ? "tank out of reach, no free spot: go to the tank on the hard line"
                                        : "tank out of reach, no free spot: go to the tank", p);
                 out.push_back(p);
+                bot->ClearPlaceUnreachable();
                 return;
             }
         }
@@ -763,6 +771,19 @@ namespace Commander
         // tank), when its join is worth it (JoinGamble.h, 2026-11-15).
         if (!ctx.prepare && !anchorOk && JoinGamble::Propose(me, world, *ctx.self, why, ctx.anchor, "stance", out))
             return;
+        // Before the fight no way to a place for it: reported upwards (TeamBotAI::
+        // ReportPlaceUnreachable), RestBehavior lets it rest where it stands. Not while the sight
+        // budget ran out (the next ticks go on with the cells).
+        if (ctx.prepare && !why.budget)
+        {
+            bot->ReportPlaceUnreachable(ctx.anchor.x, ctx.anchor.y, ctx.anchor.z);
+            if (Trace::On())
+                Trace::Emit("stance", Trace::Format("%s: no way to the planned fight spot (healer)", me->GetName()),
+                    Trace::Format("{\"bot\":\"%s\",\"cells\":%u,\"checked\":%u,\"yd\":%.1f,%s,\"anchor\":\"%s\",\"anchorBlocker\":\"%s\"}",
+                        Trace::Guid(me->GetObjectGuid()).c_str(), uint32(found), checked, Distance2d(ctx.here, ctx.anchor),
+                        why.Json().c_str(), anchorWhy, anchorBlocker.c_str()));
+            return;
+        }
         // The tank out of reach or sight and no way to it: the only record of why it stands.
         if (!ctx.prepare && !anchorOk && Trace::On())
             Trace::Emit("stance", Trace::Format("%s: no spot for the tank (healer)%s", me->GetName(), mayTighten ? ", hard line too" : ""),

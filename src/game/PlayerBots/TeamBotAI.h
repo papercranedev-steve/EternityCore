@@ -424,6 +424,22 @@ public:
     uint32 ChaseStallMs(uint32 nowMs, ObjectGuid& victim) const;
     static constexpr float CHASE_STALL_MOVED_YD = 0.5f;
     static constexpr uint32 CHASE_STALL_LOS_FAILS = 2;
+    // The stance modules' report (HealerStanceBehavior, RangedStanceBehavior) that before the
+    // fight no way leads to a place for the planned fight spot (no cell, no walk to the spot):
+    // the layers above deal with it (magmus 2026-11-30: priest and mage at 50% mana stood 80 s
+    // 146 yd from the planned spot, past the idle boss; the rest waited for them to be in place).
+    // Reported every tick the search fails, cleared when it finds a way; a report older than
+    // PLACE_REPORT_STALE_MS (the module stopped looking) or for a spot more than
+    // PLACE_REPORT_SPOT_YD from the last one starts over. PlaceUnreachableMs: for how long
+    // (0 = it is not), the eyes' PartyMemberFacts::placeUnreachableMs.
+    void ReportPlaceUnreachable(float x, float y, float z) const;
+    void ClearPlaceUnreachable() const { m_placeUnreachable.sinceMs = 0; }
+    // The module does not look while the bot rests (the walk would stand it up): a report not
+    // stale yet stays on, so the rest it allowed goes on (RestBehavior).
+    void KeepPlaceUnreachable() const;
+    uint32 PlaceUnreachableMs(uint32 nowMs) const;
+    static constexpr uint32 PLACE_REPORT_STALE_MS = 1500;
+    static constexpr float PLACE_REPORT_SPOT_YD = 5.0f;
     // What the bot eats and drinks: bots with free supplies the aura spells PB_SPELL_FOOD /
     // PB_SPELL_DRINK (no item), companions the best food / drink in their bags
     // (Shared/FoodAndDrink; out of it they do not rest for it, they bought it in town:
@@ -624,6 +640,14 @@ public:
         float x = 0.0f, y = 0.0f, z = 0.0f;
     } m_chaseStill;
     void WatchChase();
+    // ReportPlaceUnreachable: since when, last report, for which spot (sinceMs 0 = none).
+    struct PlaceUnreachable
+    {
+        uint32 sinceMs = 0;
+        uint32 lastMs = 0;
+        float x = 0.0f, y = 0.0f, z = 0.0f;
+    };
+    mutable PlaceUnreachable m_placeUnreachable;
     // Commander mid-cast heal check (Commander/Behaviors/Combat/CastWatch.h), every frame in UpdateAI.
     Commander::CastWatchState m_castWatch;
     // Last area channel check (Commander/Behaviors/Combat/AreaDamageBehavior.h WatchChannel).

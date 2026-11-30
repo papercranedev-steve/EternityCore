@@ -70,6 +70,13 @@ namespace Commander
                     text += Format(" %.0f yd away", i.value);
                 else
                     text += std::string(" ") + i.what;
+                // Its stance module's report (PartyMemberFacts::placeUnreachableMs): it waits
+                // where it stands, not at its place for the fight.
+                bool const lastOfMember = &i == &issues.back() || (&i + 1)->who != i.who;
+                if (lastOfMember)
+                    if (PartyMemberFacts const* m = world.FindMember(i.who))
+                        if (m->placeUnreachableMs)
+                            text += " (no way to its place for the fight)";
             }
             return text;
         }

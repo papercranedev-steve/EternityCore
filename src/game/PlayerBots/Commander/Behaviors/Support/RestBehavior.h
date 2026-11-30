@@ -21,7 +21,9 @@
  *    of the main tank, or before the fight of the planned fight spot (PullPlan::
  *    PlannedFightSpot); a ranged damage dealer before the fight only in cast range
  *    (RangedStanceBehavior::CAST_RANGE, in sight) of the planned fight spot. Elsewhere it walks
- *    there first;
+ *    there first. When its stance module reports no way to a place for the planned fight
+ *    (PartyMemberFacts::placeUnreachableMs, PLACE_UNREACHABLE_MS; magmus 2026-11-30: priest and
+ *    mage at 50% mana stood 80 s on the far side of the idle boss) it rests where it stands;
  *  - a damage dealer's target: TargetAssigner holds out a damage dealer whose rest pays (same
  *    RestValue), so it gets no target while resting.
  * The pull does not hold a resting bot (PullBehavior): it is waiting already.
@@ -72,6 +74,8 @@ namespace Commander
         // A resurrection waiting for its answer holds the rest at most this long after the
         // last cast (a human may leave the request open).
         static constexpr uint32 RES_ANSWER_WAIT_MS = 15000;
+        // The stance module found no way to its place for this long: it rests where it stands.
+        static constexpr uint32 PLACE_UNREACHABLE_MS = 1000;
 
         char const* GetId() const override { return "rest"; }
         bool AppliesTo(TeamBotAI const* bot) const override;

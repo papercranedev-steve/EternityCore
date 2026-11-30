@@ -195,7 +195,10 @@ namespace Commander
         // planned spot moves (strat-20261125: the pull waited 84 s for a hunter at 12% mana with
         // water in its bags). It walks once RestBehavior gets it up.
         if (prepare && !unsafe && bot->IsResting())
+        {
+            bot->KeepPlaceUnreachable();
             return;
+        }
         // The enemies' exposure (2026-11-10, user: squishy casters stand well back;
         // Perception/Values/Exposure.h). Not before the fight, not for the area caster: the
         // area phase picked where it casts from.
@@ -267,6 +270,7 @@ namespace Commander
         float const margin = SpotCost::Walk(world, *self, MOVE_MARGIN_SEC);
         if (hereValid && lossHere <= margin)
         {
+            bot->ClearPlaceUnreachable();
             // The area phase holds its caster out of the victim's reach: say so (the stance
             // leaves it there, the area phase moves it).
             if (placed && !inReach && !prepare && Trace::On())
@@ -375,6 +379,20 @@ namespace Commander
                 p.SetValue(benefit, SpotCost::Walk(world, *self, walkSec));
             }
             out.push_back(p);
+            bot->ClearPlaceUnreachable();
+            return;
+        }
+        // Before the fight no way to a place for it: reported upwards (TeamBotAI::
+        // ReportPlaceUnreachable), RestBehavior lets it rest where it stands. Not while the sight
+        // budget ran out (the next ticks go on with the cells).
+        if (prepare && !found.why.budget)
+        {
+            bot->ReportPlaceUnreachable(at.x, at.y, at.z);
+            if (Trace::On())
+                Trace::Emit("stance", Trace::Format("%s: no way to the planned fight spot (ranged)", me->GetName()),
+                    Trace::Format("{\"bot\":\"%s\",\"cells\":%u,\"checked\":%u,\"yd\":%.1f,%s}",
+                        Trace::Guid(me->GetObjectGuid()).c_str(), uint32(found.cells), found.checked,
+                        Distance2d(here, at), found.why.Json().c_str()));
             return;
         }
         // The last way in: past the idle creature that blocked the first path, when its join is

@@ -879,6 +879,10 @@ namespace Commander
         ObjectGuid sightFailTarget;
         uint32 sightFailCount = 0;
         uint32 sightFailingMs = 0;
+        //  - before the fight its stance module finds no way to a place for the planned fight
+        //    spot, for placeUnreachableMs (TeamBotAI::PlaceUnreachableMs; 0 = it does or is
+        //    not looking). RestBehavior lets it rest where it stands, the pull's notes say so.
+        uint32 placeUnreachableMs = 0;
 
         bool CanAct() const { return alive && !controlled; }
         // A bot that heals the team: a healer, or given the heal function (nobody else heals).

@@ -1157,6 +1157,7 @@ namespace WorldModelBuilder
         {
             uint32 const now = WorldTimer::getMSTime();
             f.chaseStallMs = ai->ChaseStallMs(now, f.chaseStallVictim);
+            f.placeUnreachableMs = ai->PlaceUnreachableMs(now);
             uint32 count = 0, failingMs = 0;
             if (ai->LosFailRun(ai->m_losFailTarget, now, count, failingMs))
             {

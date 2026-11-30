@@ -114,7 +114,9 @@ namespace Commander
                                                  PullPlanner::ReadyManaShare(plan.pull, *self));
         if (!w.Pays())
             return;
-        if (!w.free && !PlaceOk(bot, world, plan, *self))
+        // Out of its place: rests only once its stance module reported no way there for
+        // PLACE_UNREACHABLE_MS (PartyMemberFacts::placeUnreachableMs), then where it stands.
+        if (!w.free && self->placeUnreachableMs < PLACE_UNREACHABLE_MS && !PlaceOk(bot, world, plan, *self))
             return;
         // In bear or cat form only eating counts (no drink there); StartResting leaves the form
         // for it when it may (TeamBotAI::MayLeaveFormOutOfCombat), else no rest is proposed.

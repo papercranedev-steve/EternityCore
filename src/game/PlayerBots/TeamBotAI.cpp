@@ -621,6 +621,39 @@ uint32 TeamBotAI::ChaseStallMs(uint32 nowMs, ObjectGuid& victim) const
     return WorldTimer::getMSTimeDiff(m_chaseStill.sinceMs, nowMs);
 }
 
+void TeamBotAI::ReportPlaceUnreachable(float x, float y, float z) const
+{
+    uint32 const now = WorldTimer::getMSTime();
+    PlaceUnreachable& r = m_placeUnreachable;
+    float const dx = r.x - x, dy = r.y - y;
+    bool const fresh = r.sinceMs && WorldTimer::getMSTimeDiff(r.lastMs, now) <= PLACE_REPORT_STALE_MS &&
+                       dx * dx + dy * dy <= PLACE_REPORT_SPOT_YD * PLACE_REPORT_SPOT_YD;
+    if (!fresh)
+    {
+        r.sinceMs = now ? now : 1;
+        r.x = x;
+        r.y = y;
+        r.z = z;
+    }
+    r.lastMs = now;
+}
+
+void TeamBotAI::KeepPlaceUnreachable() const
+{
+    uint32 const now = WorldTimer::getMSTime();
+    PlaceUnreachable& r = m_placeUnreachable;
+    if (r.sinceMs && WorldTimer::getMSTimeDiff(r.lastMs, now) <= PLACE_REPORT_STALE_MS)
+        r.lastMs = now;
+}
+
+uint32 TeamBotAI::PlaceUnreachableMs(uint32 nowMs) const
+{
+    PlaceUnreachable const& r = m_placeUnreachable;
+    if (!r.sinceMs || WorldTimer::getMSTimeDiff(r.lastMs, nowMs) > PLACE_REPORT_STALE_MS)
+        return 0;
+    return WorldTimer::getMSTimeDiff(r.sinceMs, nowMs);
+}
+
 void TeamBotAI::StopTakenOverMovement()
 {
     if (IsMovementHeld())
