@@ -3408,16 +3408,6 @@ static bool IsPersistentPartyBot(Player* pPlayer)
            pPlayer->AI() && dynamic_cast<PartyBotAI*>(pPlayer->AI());
 }
 
-// Same as an accepted shared quest (HandleQuestConfirmAccept): no quest giver,
-// so the giver's accept scripts do not run a second time.
-static void BotAddQuest(Player* pBot, Quest const* pQuest)
-{
-    pBot->AddQuest(pQuest, nullptr);
-
-    if (pBot->CanCompleteQuest(pQuest->GetQuestId()))
-        pBot->CompleteQuest(pQuest->GetQuestId());
-}
-
 void PlayerBotMgr::OnPlayerAcceptedQuest(Player* pPlayer, Quest const* pQuest)
 {
     if (!pPlayer || !pQuest || pPlayer->IsBot())
@@ -3449,7 +3439,7 @@ void PlayerBotMgr::OnPlayerAcceptedQuest(Player* pPlayer, Quest const* pQuest)
             continue;
         }
 
-        BotAddQuest(pBot, pQuest);
+        BotShared::QuestRules::Take(pBot, pQuest);
         handler.PSendSysMessage("PBQUEST;%s;accept;%u;%s", pBot->GetName(), pQuest->GetQuestId(), pQuest->GetTitle().c_str());
     }
 }

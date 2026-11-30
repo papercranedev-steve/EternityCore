@@ -1,6 +1,7 @@
 #include "Population/StrangerTalk.h"
 #include "Population/PopulationBotAI.h"
 #include "Companions/CompanionMgr.h"
+#include "Companions/Recruit/FirstCompanion.h"
 #include "Companions/Talk/Talk.h"
 #include "Shared/Phrases.h"
 #include "Shared/BotChat.h"
@@ -92,10 +93,17 @@ namespace StrangerTalk
             return std::max<int32>(5, std::min<int32>(95, pct));
         }
 
-        // His answer to "一起打一会儿？": the line he says; `joins` when he comes along.
-        std::string DecideJoin(PopulationBotAI* ai, Player* player, Player* bot, bool& joins)
+        bool IsNewcomer(PopulationBotAI* ai)
+        {
+            return ai->GetRequest().role == CityRole::Newcomer;
+        }
+
+        // His answer to "一起打一会儿？": the line he says; `joins` when he comes along, `bonded`
+        // as a companion at once (a newcomer the new player picked as his first one).
+        std::string DecideJoin(PopulationBotAI* ai, Player* player, Player* bot, bool& joins, bool& bonded)
         {
             joins = false;
+            bonded = false;
             if (!MayJoin(ai, player, bot))
                 return Say(ai, player, "meet.join.cannot");
             // (recruiting doc §1: never anyone above the player)
@@ -103,6 +111,15 @@ namespace StrangerTalk
                 return TooHighLine(player, bot, ai->Tags());
             if (player->GetGroup() && player->GetGroup()->IsFull())
                 return Say(ai, player, "meet.join.full");
+            // A newcomer waits for someone to go with (user 2026-11-30): the new player's pick is
+            // his first companion, no trial, no roll.
+            if (IsNewcomer(ai) && Companions::FirstCompanion::MayChoose(player))
+            {
+                joins = true;
+                bonded = true;
+                bot->HandleEmoteCommand(EMOTE_ONESHOT_CHEER);
+                return Say(ai, player, "first.yes");
+            }
 
             PopulationBotAI::JoinAnswer& answer = ai->AnswerTo(player->GetGUIDLow());
             if (answer == PopulationBotAI::JoinAnswer::No)
@@ -117,6 +134,8 @@ namespace StrangerTalk
 
         char const* ChatKey(PopulationBotAI* ai)
         {
+            if (IsNewcomer(ai))
+                return "meet.chat.newcomer";
             switch (ai->GetRequest().kind)
             {
                 case BotKind::City:  return "meet.chat.city";
@@ -206,11 +225,11 @@ namespace StrangerTalk
 
         if (opt == "meet:join")
         {
-            bool joins = false;
-            std::string const line = DecideJoin(ai, player, bot, joins);
+            bool joins = false, bonded = false;
+            std::string const line = DecideJoin(ai, player, bot, joins, bonded);
             BotShared::BotChat::Say(bot, line);
             if (joins)
-                ai->Join(player, false);
+                ai->Join(player, bonded);
             handler.PSendSysMessage("PBTALK;%s;CLOSE", name.c_str());
             return true;
         }
@@ -223,7 +242,7 @@ namespace StrangerTalk
         }
         else
         {
-            page.text = Say(ai, player, "meet.hello");
+            page.text = Say(ai, player, IsNewcomer(ai) ? "meet.hello.newcomer" : "meet.hello");
             page.options = MeetOptions(ai, player, bot, true);
         }
         Talk::SendPage(player, bot, page);

@@ -1,6 +1,7 @@
 #include "Life/Errands/QuestPickUp.h"
 #include "Life/Errands/ErrandCommon.h"
 #include "Shared/BotChat.h"
+#include "Shared/QuestRules.h"
 #include "Player.h"
 #include "Creature.h"
 #include "GameObject.h"
@@ -141,9 +142,7 @@ namespace QuestPickUp
         // (PlayerBotMgr::OnPlayerAcceptedQuest): no giver, so its accept scripts do not run again.
         void TakeWithLeader(Player* me, Quest const* quest, Player const* anchor)
         {
-            me->AddQuest(quest, nullptr);
-            if (me->CanCompleteQuest(quest->GetQuestId()))
-                me->CompleteQuest(quest->GetQuestId());
+            BotShared::QuestRules::Take(me, quest);
             if (!anchor)
                 return;
             if (Player* leader = me->GetMap()->GetPlayer(anchor->GetObjectGuid()))

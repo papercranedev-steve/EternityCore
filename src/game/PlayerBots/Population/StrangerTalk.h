@@ -9,6 +9,8 @@
  *  - a player who just invites him gets no yes: he declines the invite and asks why (OnInvite).
  *  - the herald (BotKind::Herald, the player's first companion) says why he came and offers to
  *    join (first:yes / first:no): a yes makes him a companion at once.
+ *  - a start area newcomer (CityRole::Newcomer) asked to join by a new player without a
+ *    companion (FirstCompanion::MayChoose) always comes, as a companion at once.
  *
  * Map thread of the bot (chat commands, his AI).
  */

@@ -63,6 +63,10 @@ namespace Population
     {
         uint32 total = 0, stand = 0, mover = 0, showcase = 0, crafter = 0, sitter = 0, gatherer = 0;
         std::vector<uint32> anchorUse;      // stand + showcase bots per anchor
+        // A start area's newcomers (CityRole::Newcomer, not in `total`): NewcomerKey of each.
+        std::vector<uint32> newcomers;
+
+        static uint32 NewcomerKey(uint8 classId, uint8 gender) { return (uint32(classId) << 8) | gender; }
     };
 
     struct CityTargets

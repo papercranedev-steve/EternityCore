@@ -11,6 +11,7 @@
 #include "Shared/Mounts.h"
 #include "RoleCapability.h"
 #include "PlayerBotMgr.h"
+#include "Chat.h"
 #include "Player.h"
 #include "GameObject.h"
 #include "Group.h"
@@ -1241,6 +1242,14 @@ namespace Population
             return;     // (the manager recruits him: he logs out and in again by the player)
         if (!pPlayer || !pPlayer->IsInWorld() || !pPlayer->IsInMap(me) || pPlayer->IsBeingTeleported())
         {
+            HeraldLeave();
+            return;
+        }
+        // He has found someone meanwhile (a start area newcomer he picked): nothing to offer.
+        if (!sCompanionMgr.OfRecruiter(pPlayer->GetGUIDLow()).empty())
+        {
+            if (m_heraldStep == HeraldStep::Waiting && pPlayer->GetSession())
+                ChatHandler(pPlayer->GetSession()).PSendSysMessage("PBTALK;%s;CLOSE", me->GetName());
             HeraldLeave();
             return;
         }

@@ -764,6 +764,9 @@ namespace Companions
         BotShared::ClassTraining::ForgetAbove(bot, trainedUpTo);    // a field bot knew all of its level
         BotShared::ClassTraining::Result const lessons = BotShared::ClassTraining::LearnAvailable(bot, false, trainedUpTo);
         PastProfessions::Result const professions = PastProfessions::Decide(bot, tags);
+        // A companion at once is the player's first (FirstCompanion): he has the player's quests.
+        if (!trial)
+            FirstCompanion::OnJoins(bot, recruiter);
 
         bot->EnableSaving(account);
         bot->SaveToDB();

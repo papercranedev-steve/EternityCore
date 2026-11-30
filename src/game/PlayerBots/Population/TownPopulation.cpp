@@ -2,6 +2,7 @@
 #include "Population/HiddenSpot.h"
 #include "Population/PlaceAnchors.h"
 #include "Population/Observers.h"
+#include "Population/PopulationIdentity.h"
 #include "Population/PopulationMgr.h"
 #include "Population/Settlements.h"
 #include "Config/Config.h"
@@ -43,6 +44,11 @@ namespace Population
         float const FIRE_CIRCLE_YD = 2.2f;
         // How long the talk lasts.
         uint32 const CIRCLE_MIN_MS = 90 * IN_MILLISECONDS, CIRCLE_MAX_MS = 240 * IN_MILLISECONDS;
+        // Start area newcomers: this far from the start spot (not on it, where new characters
+        // appear), no hunted creature this close (else the clearest of the tries).
+        float const NEWCOMER_MIN_YD = 6.0f, NEWCOMER_MAX_YD = 25.0f;
+        float const NEWCOMER_MOB_CLEAR_YD = 30.0f;
+        uint32 const NEWCOMER_SPOT_TRIES = 8;
 
         // Where groups stand (weight per anchor type).
         uint32 CircleWeight(std::string const& type, bool object)
@@ -308,6 +314,31 @@ namespace Population
             t.places = std::move(places);
         }
 
+        // A start area's newcomers: every class its races can be, both genders.
+        for (TownState& t : states)
+        {
+            Settlement const& s = *t.settlement;
+            if (s.kind != SettlementKind::StartArea || !s.raceMask)
+                continue;
+            for (uint8 classId = 1; classId < MAX_CLASSES; ++classId)
+            {
+                uint32 mask = 0;
+                for (uint8 race = 1; race < MAX_RACES; ++race)
+                    if (((1u << (race - 1)) & s.raceMask) && Identity::IsValidCombo(race, classId))
+                        mask |= 1u << (race - 1);
+                if (!mask)
+                    continue;
+                for (uint8 gender : { uint8(GENDER_MALE), uint8(GENDER_FEMALE) })
+                {
+                    NewcomerSlot slot;
+                    slot.classId = classId;
+                    slot.gender = gender;
+                    slot.raceMask = mask;
+                    t.newcomers.push_back(slot);
+                }
+            }
+        }
+
         // The levels the place is for: what lives around it (middle half of the creatures).
         for (TownState& t : states)
         {
@@ -567,6 +598,85 @@ namespace Population
         return false;
     }
 
+    bool TownDirector::BuildNewcomer(TownState const& town, NewcomerSlot const& slot, SpawnRequest& out)
+    {
+        Settlement const& s = *town.settlement;
+        Map* map = sMapMgr.FindMap(s.mapId, 0);
+        if (!map)
+            return false;
+
+        FillResident(town, CityRole::Newcomer, out);
+        // He waits here (PopulationBotAI::UpdateIdle), no day in the place.
+        out.places.reset();
+        out.classId = slot.classId;
+        out.gender = slot.gender;
+        out.raceMask = slot.raceMask;
+        out.level = 1;
+        out.minLevel = 1;
+        out.maxLevel = 1;
+
+        // Around the start spot, facing it, away from what the new players hunt.
+        CityAnchor start;
+        start.x = s.x;
+        start.y = s.y;
+        start.z = s.z;
+        start.o = frand(0.0f, 2.0f * float(M_PI));
+        bool found = false;
+        float bestClear = -1.0f;
+        Waypoint best;
+        for (uint32 tries = 0; tries < NEWCOMER_SPOT_TRIES; ++tries)
+        {
+            Waypoint w;
+            if (!CityDirector::PickStandSpot(map, start, NEWCOMER_MIN_YD, NEWCOMER_MAX_YD, float(M_PI), w))
+                continue;
+            float clear = NEWCOMER_MOB_CLEAR_YD;
+            for (FieldSpot const* mob : m_spots.Around(s.mapId, w.x, w.y, 0.0f, NEWCOMER_MOB_CLEAR_YD))
+                clear = std::min(clear, std::sqrt((mob->x - w.x) * (mob->x - w.x) + (mob->y - w.y) * (mob->y - w.y)));
+            if (clear > bestClear)
+            {
+                bestClear = clear;
+                best = w;
+                found = true;
+            }
+            if (clear >= NEWCOMER_MOB_CLEAR_YD)
+                break;
+        }
+        if (!found)
+            return false;
+        out.x = best.x;
+        out.y = best.y;
+        out.z = best.z;
+        out.hasFacePoint = true;
+        out.faceX = best.faceX;
+        out.faceY = best.faceY;
+        out.o = FacingTo(best.x, best.y, best.faceX, best.faceY);
+        return true;
+    }
+
+    void TownDirector::TickNewcomers(PopulationMgr& mgr, TownState const& town, CityCounts const& counts)
+    {
+        if (town.newcomers.empty())
+            return;
+        // Someone is about to log in here: everybody at once. Otherwise a few at a time.
+        uint32 const maxQueued = town.arriving ? uint32(town.newcomers.size()) : 3;
+        uint32 queued = 0;
+        for (NewcomerSlot const& slot : town.newcomers)
+        {
+            if (queued >= maxQueued)
+                return;
+            uint32 const key = CityCounts::NewcomerKey(slot.classId, slot.gender);
+            if (std::find(counts.newcomers.begin(), counts.newcomers.end(), key) != counts.newcomers.end())
+                continue;
+            SpawnRequest request;
+            if (!BuildNewcomer(town, slot, request))
+                continue;
+            request.prewarm = town.arriving;
+            if (!mgr.QueueSpawn(request))
+                return;
+            ++queued;
+        }
+    }
+
     void TownDirector::TickTown(PopulationMgr& mgr, TownState& town, float hourFactor, uint32 nowMs)
     {
         PlaceKey const place = PlaceKey::Town(town.settlement->id);
@@ -576,10 +686,11 @@ namespace Population
         CityCounts counts = mgr.CountPlace(place, town.anchors.size());
         if (!town.playerPresent)
         {
-            if (counts.total && nowMs - town.lastPlayerSeenMs >= m_emptyGraceMs)
+            if ((counts.total || !counts.newcomers.empty()) && nowMs - town.lastPlayerSeenMs >= m_emptyGraceMs)
                 mgr.DespawnPlace(place);
             return;
         }
+        TickNewcomers(mgr, town, counts);
         if (town.anchors.empty())
             return;
 

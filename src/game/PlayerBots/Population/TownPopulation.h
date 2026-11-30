@@ -14,6 +14,9 @@
  * roster at the levels the creatures around the place have (any level when nobody fits),
  * log in out of sight and walk in when a player could see their spot (HiddenSpot.h), and
  * leave the same way. Nobody near for PopBot.City.EmptyGraceSec: the town empties.
+ * A start area also has newcomers (user 2026-11-30): level 1, one of every class and gender its
+ * races can be, waiting near the start spot away from the creatures, so a new player picks
+ * the first companion he likes (StrangerTalk). They are not counted as residents.
  * World thread only.
  */
 
@@ -40,10 +43,20 @@ namespace Population
         uint32 chairEntry = 0;              // type chair: its gameobject entry
     };
 
+    // A start area's newcomer of this class and gender (CityRole::Newcomer): one of `raceMask`
+    // (the area's races that can be the class).
+    struct NewcomerSlot
+    {
+        uint8 classId = 0;
+        uint8 gender = GENDER_NONE;
+        uint32 raceMask = 0;
+    };
+
     struct TownState
     {
         Settlement const* settlement = nullptr;
         std::vector<TownAnchor> anchors;
+        std::vector<NewcomerSlot> newcomers;    // start areas only
         PlaceMenu places;                   // the anchors, for the residents' day (TownLife.h)
         uint8 levelMin = 0, levelMax = 0;   // creatures around the place (0: none)
         bool playerPresent = false;
@@ -83,6 +96,10 @@ namespace Population
         // A resident of `town` in `role` (side, levels, races, its places); the spot is the caller's.
         void FillResident(TownState const& town, CityRole role, SpawnRequest& out) const;
         bool BuildRequest(TownState const& town, CityRole role, CityCounts const& counts, SpawnRequest& out) const;
+        // A start area keeps one newcomer of every slot (TownState::newcomers), apart from the
+        // residents: level 1, waiting near the start spot, away from the creatures there.
+        void TickNewcomers(PopulationMgr& mgr, TownState const& town, CityCounts const& counts);
+        bool BuildNewcomer(TownState const& town, NewcomerSlot const& slot, SpawnRequest& out);
         // A talking group of `size` (CityRole::Gatherer, one shared ChatCircle): every slot on
         // flat ground in sight of the middle.
         bool BuildCircle(TownState const& town, uint32 size, std::vector<SpawnRequest>& out) const;

@@ -2,8 +2,12 @@
 #include "Companions/CompanionMgr.h"
 #include "Population/PopulationMgr.h"
 #include "Population/PopulationIdentity.h"
+#include "Shared/QuestRules.h"
+#include "Chat.h"
 #include "ObjectAccessor.h"
+#include "ObjectMgr.h"
 #include "Player.h"
+#include "QuestDef.h"
 #include "Log.h"
 #include "Utilities/Random.h"
 #include <mutex>
@@ -32,7 +36,7 @@ namespace FirstCompanion
 
     void OnQuestAccepted(Player* player, Quest const* /*quest*/, Object* giver)
     {
-        if (!player || player->GetLevel() > GIFT_MAX_LEVEL || !sCompanionMgr.IsEnabled())
+        if (!player || player->IsBot() || player->GetLevel() > GIFT_MAX_LEVEL || !sCompanionMgr.IsEnabled())
             return;
         Accepted a;
         a.player = player->GetObjectGuid();
@@ -84,6 +88,39 @@ namespace FirstCompanion
             sCompanionMgr.MarkFirstOffered(guid);
             sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[Companion] %s took a quest: his first companion (class %u) comes to him.",
                 player->GetName(), uint32(classId));
+        }
+    }
+
+    bool MayChoose(Player const* player)
+    {
+        return player && !player->IsBot() && player->GetLevel() <= GIFT_MAX_LEVEL && sCompanionMgr.IsEnabled() &&
+            sCompanionMgr.OfRecruiter(player->GetGUIDLow()).empty();
+    }
+
+    void OnJoins(Player* bot, Player* player)
+    {
+        if (!bot || !player)
+            return;
+        // (no herald after this one, also when the player picked a newcomer himself)
+        sCompanionMgr.MarkFirstOffered(player->GetGUIDLow());
+
+        // What the start area's NPC gave the player before he came: he was told the same. The
+        // player's own later accepts reach him in the group (PlayerBotMgr::OnPlayerAcceptedQuest).
+        // (the status map holds the log and the rewarded quests: the log's are the current ones)
+        std::vector<Quest const*> quests;
+        for (auto const& entry : player->GetQuestStatusMap())
+            if (player->IsCurrentQuest(entry.first))
+                if (Quest const* quest = sObjectMgr.GetQuestTemplate(entry.first))
+                    quests.push_back(quest);
+        ChatHandler handler(player);
+        for (Quest const* quest : quests)
+        {
+            if (BotShared::QuestRules::WhyNot(bot, quest))
+                continue;
+            BotShared::QuestRules::Take(bot, quest);
+            handler.PSendSysMessage("PBQUEST;%s;accept;%u;%s", bot->GetName(), quest->GetQuestId(), quest->GetTitle().c_str());
+            sLog.Out(LOG_BASIC, LOG_LVL_DETAIL, "[Companion] First companion '%s' takes %s's quest %u.",
+                bot->GetName(), player->GetName(), quest->GetQuestId());
         }
     }
 }

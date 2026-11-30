@@ -41,5 +41,12 @@ namespace QuestRules
         return whyNot && std::strcmp(whyNot, "have") != 0 && std::strcmp(whyNot, "logfull") != 0 &&
                std::strcmp(whyNot, "bagsfull") != 0;
     }
+
+    void Take(Player* bot, Quest const* quest)
+    {
+        bot->AddQuest(quest, nullptr);
+        if (bot->CanCompleteQuest(quest->GetQuestId()))
+            bot->CompleteQuest(quest->GetQuestId());
+    }
 }
 }

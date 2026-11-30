@@ -4,7 +4,9 @@
  * to GIFT_MAX_LEVEL, never had a companion, never offered one) takes a quest, someone of his race who
  * can do what he cannot (heals for a fighter, a warrior for a healer) runs up to him, says why
  * and asks to join (Population BotKind::Herald, StrangerTalk). Yes: a companion at once, no
- * trial. Offered once per character, whatever he answers.
+ * trial. Offered once per character, whatever he answers. He may also pick one of the start
+ * area's newcomers himself (MayChoose). Either way the first companion takes the quests the
+ * player already has (OnJoins).
  */
 
 #ifndef MANGOS_COMPANIONS_RECRUIT_FIRST_COMPANION_H
@@ -28,6 +30,15 @@ namespace FirstCompanion
     void Update();
     // The class he comes as for `player` (0: none fits his race).
     uint8 ClassFor(Player const* player);
+
+    // A start area newcomer `player` asks along (Population CityRole::Newcomer, user 2026-11-30)
+    // is his first companion at once, like the herald: a real player up to GIFT_MAX_LEVEL who
+    // has no companion yet. Also after turning the herald down. Any thread.
+    bool MayChoose(Player const* player);
+    // CompanionMgr::Recruit (world thread, before the bot is saved): `bot` is the first companion
+    // of `player`. He takes the quests the player took before he came (the start area NPC's,
+    // user 2026-11-30: no walking him back to the giver), and no herald comes any more.
+    void OnJoins(Player* bot, Player* player);
 }
 }
 

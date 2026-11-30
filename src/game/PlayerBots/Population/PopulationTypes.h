@@ -8,6 +8,7 @@
 #include "Common.h"
 #include "ObjectGuid.h"
 #include "PlayerBotAI.h"    // PlayerBotAppearance
+#include "SharedDefines.h"  // GENDER_*
 #include "Life/Pastimes/ChatCircle.h"
 #include <memory>
 #include <string>
@@ -51,6 +52,9 @@ namespace Population
         Crafter,    // stands near the auction house / bank / mailbox crafting in batches
         Sitter,     // sits on a chair (SpawnRequest::chairEntry) or on the ground by a fire
         Gatherer,   // stands in a talking group (SpawnRequest::circle), then lives its day there
+        // Level 1, just arrived: waits near a start area's start spot, one of every class and
+        // gender of its races, so a new player can pick his first companion (TownPopulation.h).
+        Newcomer,
     };
 
     char const* BotKindName(BotKind kind);
@@ -115,6 +119,7 @@ namespace Population
         BotKind kind = BotKind::Test;
         uint8 race = 0;             // 0 = random for the team
         uint8 classId = 0;          // 0 = random valid for the race
+        uint8 gender = GENDER_NONE; // GENDER_MALE / GENDER_FEMALE, GENDER_NONE = random
         uint8 level = 0;            // 0 = random
         uint32 team = 0;            // ALLIANCE / HORDE, used when race == 0
         GearTier tier = GearTier::Normal;

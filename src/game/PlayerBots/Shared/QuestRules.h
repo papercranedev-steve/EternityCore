@@ -26,6 +26,11 @@ namespace QuestRules
 
     // The rules alone keep him from it: not his log or his bags, which he can make room in.
     bool Barred(char const* whyNot);
+
+    // A bot takes `quest` like an accepted shared quest (HandleQuestConfirmAccept): no quest
+    // giver, so the giver's accept scripts do not run a second time; completed at once when he
+    // already has what it asks for. Check WhyNot first.
+    void Take(Player* bot, Quest const* quest);
 }
 }
 

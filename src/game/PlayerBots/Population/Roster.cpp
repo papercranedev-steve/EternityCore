@@ -608,6 +608,8 @@ namespace Population
                 continue;
             if ((query.race && m.race != query.race) || (query.classId && m.classId != query.classId))
                 continue;
+            if (query.gender != GENDER_NONE && m.look.gender != query.gender)
+                continue;
             if (query.raceMask && !((1u << (m.race - 1)) & query.raceMask))
                 continue;
             Cohort const* c = FindCohort(m.cohortId);
@@ -688,6 +690,12 @@ namespace Population
         }
         if (!made)
             return false;
+        if (query.gender != GENDER_NONE && m.look.gender != query.gender)
+        {
+            m.look.gender = query.gender;
+            Player::SelectRandomAppearance(m.race, m.look.gender, m.look.hairStyle, m.look.hairColor,
+                m.look.face, m.look.facialHair, m.look.skin);
+        }
 
         // The highest owner of the team (and his team's gear) bounds strangers without a window,
         // like members: nobody far ahead of the players.
