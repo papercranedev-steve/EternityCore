@@ -533,12 +533,16 @@ namespace WorldModelBuilder
             a.needsFront = spell->Attributes == 0x150010;     // same test as Spell::CheckCast (Gouge)
             a.breaksOnDamage = spell->HasAuraInterruptFlag(AURA_INTERRUPT_DAMAGE_CANCELS);
             Powers const powerType = Powers(spell->powerType);
-            a.ready = me->IsSpellReady(spell) &&
-                      (powerType == POWER_HEALTH || me->GetPower(powerType) >= Spell::CalculatePowerCost(spell, me)) &&
-                      spell->GetErrorAtShapeshiftedCast(me->GetShapeshiftForm()) == SPELL_CAST_OK;
-            // Asleep / stunned, or silenced for a spell that silence blocks (Kick still works).
-            if (f.controlled || (f.silenced && spell->PreventionType == SPELL_PREVENTION_TYPE_SILENCE))
-                a.ready = false;
+            a.powerType = uint8(powerType);
+            a.powerCost = powerType == POWER_HEALTH ? 0 : Spell::CalculatePowerCost(spell, me, nullptr, nullptr, false);
+            // Everything but the cooldown: power, form, not asleep / stunned, not silenced for
+            // a spell that silence blocks (Kick still works).
+            bool const usable = (powerType == POWER_HEALTH || me->GetPower(powerType) >= a.powerCost) &&
+                                spell->GetErrorAtShapeshiftedCast(me->GetShapeshiftForm()) == SPELL_CAST_OK &&
+                                !f.controlled && !(f.silenced && spell->PreventionType == SPELL_PREVENTION_TYPE_SILENCE);
+            a.ready = usable && me->IsSpellReady(spell);
+            int32 const left = me->GetSpellCooldownLeft(spell);
+            a.readyInMs = a.ready ? 0 : (usable && left > 0 ? uint32(left) : InterruptAbility::NOT_SOON);
             f.interrupts.push_back(a);
         }
 

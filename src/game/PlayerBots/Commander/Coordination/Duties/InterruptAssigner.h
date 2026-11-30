@@ -32,7 +32,9 @@ namespace Commander
         // whole allocations by it, the SCORE_* only order the candidates of one enemy).
         static constexpr float STICKY_POINTS = 0.5f;
         static constexpr float SCORE_TANK = -0.5f;          // tanks prefer holding threat
-        static constexpr float SCORE_NOT_READY = -3.0f;     // only for enemies not casting right now
+        // Not ready: planning, or on a live cast its cooldown ends before the cast does
+        // (InterruptAbility::readyInMs + REACTION_SEC).
+        static constexpr float SCORE_NOT_READY = -3.0f;
         // Ranged ability without line of sight to the live caster (EnemyFacts::outOfSight):
         // never primary, last choice as backup.
         static constexpr float SCORE_NO_SIGHT = -5.0f;

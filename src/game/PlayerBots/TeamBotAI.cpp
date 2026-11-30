@@ -784,7 +784,8 @@ bool TeamBotAI::IsHeldFromRotation(SpellEntry const* pSpell) const
         return false;
     Commander::TeamPlan const& plan = commander->GetPlan();
     return plan.HoldsSpell(me->GetObjectGuid(), pSpell->Id, pSpell->NeedsComboPoints()) ||
-           Commander::Constraints::InterruptKept(this, plan, pSpell) != nullptr;
+           Commander::Constraints::InterruptKept(this, plan, pSpell) != nullptr ||
+           Commander::Constraints::PowerKept(this, commander->GetWorld(), plan, pSpell) != nullptr;
 }
 
 bool TeamBotAI::IsLongCastHeld(SpellEntry const* pSpell) const

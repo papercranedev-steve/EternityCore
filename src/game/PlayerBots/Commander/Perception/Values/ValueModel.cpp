@@ -382,24 +382,40 @@ namespace Value
         return LostAction(world, victim, seconds) * share;
     }
 
+    namespace
+    {
+        // Damage is spread over the enemies that can be hit (not controlled ones we leave alone).
+        float DealtShare(WorldModel const& world)
+        {
+            size_t targets = 0;
+            for (EnemyFacts const& e : world.enemies)
+                if (e.acting && !e.crowdControlled && !e.onAllyOnly)
+                    ++targets;
+            return DealtDps(world) / float(std::max<size_t>(1, targets));
+        }
+
+        bool HurtRecently(WorldModel const& world, EnemyFacts const& enemy)
+        {
+            return enemy.lastHurtMs &&
+                WorldTimer::getMSTimeDiff(enemy.lastHurtMs, world.refreshedAtMs) <= uint32(HURT_RECENT_SEC * 1000.0f);
+        }
+    }
+
     float EnemyTimeToDie(WorldModel const& world, EnemyFacts const& enemy)
     {
         if (!enemy.acting)
             return ThreatView::NO_LIMIT;    // cannot be damaged right now
-        // Damage is spread over the enemies that can be hit (not controlled ones we leave alone).
-        size_t targets = 0;
-        for (EnemyFacts const& e : world.enemies)
-            if (e.acting && !e.crowdControlled && !e.onAllyOnly)
-                ++targets;
-        float const share = DealtDps(world) / float(std::max<size_t>(1, targets));
-        return float(enemy.health) / std::max(1.0f, share);
+        return float(enemy.health) / std::max(1.0f, DealtShare(world));
     }
 
     float EnemyDyingSec(WorldModel const& world, EnemyFacts const& enemy)
     {
-        bool const hurt = enemy.lastHurtMs &&
-            WorldTimer::getMSTimeDiff(enemy.lastHurtMs, world.refreshedAtMs) <= uint32(HURT_RECENT_SEC * 1000.0f);
-        return hurt ? EnemyTimeToDie(world, enemy) : ThreatView::NO_LIMIT;
+        return HurtRecently(world, enemy) ? EnemyTimeToDie(world, enemy) : ThreatView::NO_LIMIT;
+    }
+
+    float EnemyHurtDps(WorldModel const& world, EnemyFacts const& enemy)
+    {
+        return enemy.acting && HurtRecently(world, enemy) ? DealtShare(world) : 0.0f;
     }
 }
 }

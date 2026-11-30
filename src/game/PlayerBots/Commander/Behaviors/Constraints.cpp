@@ -15,6 +15,8 @@
 #include "Map.h"
 #include "SpellEntry.h"
 #include "SpellMgr.h"
+#include "Spell.h"
+#include "Player.h"
 #include <cstring>
 
 namespace Commander
@@ -198,6 +200,47 @@ namespace Commander
                 for (DutyReserve::Cover const& c : r.covers)
                     if (c.bot == self && blocks(c.spellId))
                         return "kept for a later interrupt";
+            return nullptr;
+        }
+
+        char const* PowerKept(TeamBotAI const* bot, WorldModel const& world, TeamPlan const& plan, SpellEntry const* spell)
+        {
+            if (!spell || spell->powerType == POWER_HEALTH)
+                return nullptr;
+            Player* me = bot->me;
+            ObjectGuid const self = me->GetObjectGuid();
+            PartyMemberFacts const* facts = world.FindMember(self);
+            if (!facts || facts->interrupts.empty())
+                return nullptr;
+            uint32 const cost = Spell::CalculatePowerCost(spell, me, nullptr, nullptr, false);
+            if (!cost)
+                return nullptr;
+            for (InterruptAbility const& a : facts->interrupts)
+                if (a.spellId == spell->Id)
+                    return nullptr;     // spending it is what the power is kept for
+            uint32 const power = me->GetPower(Powers(spell->powerType));
+            auto const short_ = [&](uint32 keptId)
+            {
+                if (!keptId)
+                    return false;
+                for (InterruptAbility const& a : facts->interrupts)
+                    if (a.spellId == keptId)
+                        return a.powerType == spell->powerType && a.powerCost &&
+                               power < cost + a.powerCost;
+                return false;
+            };
+            for (InterruptDuty const& d : plan.interrupts)
+                if (d.castingNow && ((d.primary == self && short_(d.primarySpellId)) ||
+                                     (d.backup == self && short_(d.backupSpellId))))
+                    return "power kept for an interrupt";
+            for (DutyReserve const& r : plan.reserves)
+            {
+                if (r.waitSec > POWER_KEEP_SEC)
+                    continue;
+                for (DutyReserve::Cover const& c : r.covers)
+                    if (c.bot == self && short_(c.spellId))
+                        return "power kept for a later interrupt";
+            }
             return nullptr;
         }
 

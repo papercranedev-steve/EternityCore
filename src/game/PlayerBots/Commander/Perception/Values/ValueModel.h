@@ -179,6 +179,9 @@ namespace Commander
         // worth 5 points at the start, the Counterspell came 1.2 s before the end).
         static constexpr float HURT_RECENT_SEC = 3.0f;
         float EnemyDyingSec(WorldModel const& world, EnemyFacts const& enemy);
+        // Health per second `enemy` loses: its share of the party's damage while it is being
+        // hurt (as EnemyDyingSec), else 0.
+        float EnemyHurtDps(WorldModel const& world, EnemyFacts const& enemy);
 
         // Share of a bot's output lost while melee enemies chase it (user, 2026-11-01): a healer's
         // casts are pushed back and it has to step around, a ranged damage dealer kites or is

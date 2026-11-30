@@ -60,7 +60,12 @@ namespace Commander
             float const distance = PackResolver::Distance(m.pos, e.pos);
             for (InterruptAbility const& a : m.interrupts)
             {
-                if (!a.ready && target.live)
+                // A live cast: ready now, or its cooldown ends early enough to still stop it
+                // (Kick back 0.2 s into Moira's 3.5 s heal: thaurissan-20261130-140120). It
+                // keeps the power for it meanwhile (TeamBotAI::IsHeldFromRotation).
+                if (!a.ready && target.live &&
+                    (a.readyInMs == InterruptAbility::NOT_SOON ||
+                     float(a.readyInMs) / 1000.0f + InterruptAssigner::REACTION_SEC > e.castRemainingMs / 1000.0f))
                     continue;
                 // Stun on a stun-immune boss: goes on cooldown, the cast completes.
                 if (!CastValues::CanStop(a, e))
@@ -217,6 +222,7 @@ namespace Commander
             r.group = next.enemy;
             r.spellId = next.spellId;
             r.points = next.points;
+            r.waitSec = next.waitSec;
             bool safe = false;      // a cover that is back before it comes: spending it loses nothing
             for (PartyMemberFacts const& m : world.party)
             {
@@ -224,15 +230,20 @@ namespace Commander
                     continue;
                 for (InterruptAbility const& a : m.interrupts)
                 {
-                    // On cooldown now (time left not known): neither spendable nor counted on.
-                    if (!a.ready || !CastValues::CanStop(a, *e) || !DoctrineForbids(plan, a, e->guid).empty() ||
+                    // On cooldown now: counted on only when it is back before the cast can come
+                    // (it cannot be spent now, so it is never `spent`: the reserve loses
+                    // nothing while it stands, ReserveLoss). Its owner keeps the power for it
+                    // (TeamBotAI::IsHeldFromRotation).
+                    bool const back = !a.ready && a.readyInMs != InterruptAbility::NOT_SOON &&
+                                      float(a.readyInMs) / 1000.0f <= next.waitSec;
+                    if ((!a.ready && !back) || !CastValues::CanStop(a, *e) || !DoctrineForbids(plan, a, e->guid).empty() ||
                         (a.needsFront && e->victim != m.guid))
                         continue;
                     DutyReserve::Cover c;
                     c.bot = m.guid;
                     c.spellId = a.spellId;
-                    c.share = CastValues::ShareInCooldown(*e, next, a, false);
-                    c.shareOnGroup = CastValues::ShareInCooldown(*e, next, a, true);
+                    c.share = back ? 1.0f : CastValues::ShareInCooldown(*e, next, a, false);
+                    c.shareOnGroup = back ? 1.0f : CastValues::ShareInCooldown(*e, next, a, true);
                     if (c.share <= 0.0f)
                         safe = true;
                     r.covers.push_back(c);

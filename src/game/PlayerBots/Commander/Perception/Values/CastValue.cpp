@@ -92,13 +92,45 @@ namespace CastValues
                         fn(enemy.lastCastSpellId, nullptr, *sp);
         }
 
-        // Planning a heal without a target: it goes to an injured ally of the caster.
-        EnemyFacts const* MostInjured(WorldModel const& world)
+        // Seconds until `caster` casts `spellId` again: its average repeat delay in the creature
+        // profile, else CAST_INTERVAL_SEC.
+        float NextCastSec(EnemyFacts const& caster, uint32 spellId)
+        {
+            if (std::shared_ptr<CreatureProfile const> creature = sProfileStore.GetCreature(caster.entry))
+                for (CreatureSpellRef const& ref : creature->spells)
+                    if (ref.spellId == spellId && RepeatSec(&ref) > 0.0f)
+                        return RepeatSec(&ref);
+            return CAST_INTERVAL_SEC;
+        }
+
+        // Health `e` will be missing in `sec`: missing now plus what the party takes off it
+        // meanwhile (Value::EnemyHurtDps: only while it is being hurt).
+        float MissingIn(WorldModel const& world, EnemyFacts const& e, float sec)
+        {
+            float const max = float(e.maxHealth);
+            float const missing = max - float(std::min(e.health, e.maxHealth));
+            return std::min(max, missing + Value::EnemyHurtDps(world, e) * sec);
+        }
+
+        // Planning a heal without a target: it goes to the ally of the caster most injured by
+        // the time it is cast, about `sec` from now (user 2026-11-30, thaurissan-20261130-140120:
+        // valued on the missing health now, Moira's heal on a full Thaurissan was worth 0, so
+        // the team spent Counterspell on her Smite and her later heal got through).
+        EnemyFacts const* MostInjuredIn(WorldModel const& world, float sec, float& missing)
         {
             EnemyFacts const* best = nullptr;
+            missing = 0.0f;
             for (EnemyFacts const& e : world.enemies)
-                if (e.acting && (!best || e.maxHealth - e.health > best->maxHealth - best->health))
+            {
+                if (!e.acting)
+                    continue;
+                float const m = MissingIn(world, e, sec);
+                if (!best || m > missing)
+                {
                     best = &e;
+                    missing = m;
+                }
+            }
             return best;
         }
 
@@ -217,11 +249,15 @@ namespace CastValues
             {
                 // Healing is capped by the missing health of the healed enemy, when we see it
                 // (not on our threat lists = no cap). Full heals heal exactly the missing health.
-                EnemyFacts const* healed = known ? world.FindEnemy(target) : MostInjured(world);
+                // Planned (no target): capped by the missing health when it would be cast.
+                float missing = 0.0f;
+                EnemyFacts const* healed = known ? world.FindEnemy(target)
+                                                 : MostInjuredIn(world, NextCastSec(enemy, spellId), missing);
+                if (known && healed)
+                    missing = float(healed->maxHealth - std::min(healed->health, healed->maxHealth));
                 float amount = amounts.TotalHeal();
                 if (healed)
                 {
-                    float const missing = float(healed->maxHealth - std::min(healed->health, healed->maxHealth));
                     if (amounts.healsToFull)
                         amount += missing;
                     amount = std::min(amount, missing);
