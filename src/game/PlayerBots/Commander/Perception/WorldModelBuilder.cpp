@@ -592,8 +592,9 @@ namespace WorldModelBuilder
         };
 
         // WorldModel::groundAreas: spell areas on the ground placed by something hostile to `me`,
-        // within ALLY_RANGE (plus their radius) of `reference`. WorldModel::bystanderAreas: hostile
-        // creatures there outside the fight, standing still, with a periodic trigger aura up.
+        // within ALLY_RANGE (plus their radius) of `reference`. WorldModel::bystanderAreas:
+        // creatures there outside the fight whose area spells hit `me`, standing still, with a
+        // periodic trigger aura up.
         void FillGroundAreas(Player* me, Unit const* reference, WorldModel& world)
         {
             std::vector<DynamicObject*> found;
@@ -603,7 +604,12 @@ namespace WorldModelBuilder
             Cell::VisitGridObjects(reference, collector, scan);
             for (Creature* c : pulsing)
             {
-                if (world.FindEnemy(c->GetObjectGuid()) || c->IsMoving() || !c->IsHostileTo(me))
+                // Spell::FillAreaTargets SPELL_TARGETS_AOE_DAMAGE: not friendly and a valid attack
+                // target from its side. Not IsHostileTo: Magmus' statues are neutral (faction 15)
+                // and unselectable, yet their Gout of Flame burns the party
+                // (magmus-20261130-140708: healer and mage stood 8 yd from one for both bursts).
+                if (world.FindEnemy(c->GetObjectGuid()) || c->IsMoving() || c->IsFriendlyTo(me) ||
+                    !c->IsValidAttackTarget(me))
                     continue;
                 BystanderAreaFacts b;
                 b.guid = c->GetObjectGuid();

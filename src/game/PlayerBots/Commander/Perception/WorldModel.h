@@ -980,11 +980,13 @@ namespace Commander
         uint32 casterLevel = 0;     // for the tick amounts
     };
 
-    // A hostile creature outside the fight, standing still, with a periodic trigger aura up
-    // (WorldModel::bystanderAreas, boss doc G2): Magmus' Ironhand Guardian statues (8982) breathe
-    // Gout of Flame (15529 -> 15538, 30 yd around them, every second for 10 s) from their spell
-    // list and EventAI, never fighting anyone. HazardZones makes Pulse zones of the auras whose
-    // triggered spell is an area around it, on the ground (it does not move).
+    // A creature outside the fight whose area spells hit us (not friendly, may attack us; not
+    // necessarily hostile), standing still, with a periodic trigger aura up
+    // (WorldModel::bystanderAreas, boss doc G2): Magmus' Ironhand Guardian statues (8982, neutral
+    // faction 15, unselectable, so never in WorldModel::enemies) breathe Gout of Flame
+    // (15529 -> 15538, 30 yd around them, every second for 10 s) from their EventAI out of combat
+    // and their spell list once a hit put them in combat. HazardZones makes Pulse zones of the
+    // auras whose triggered spell is an area around it, on the ground (it does not move).
     struct BystanderAreaFacts
     {
         ObjectGuid guid;
