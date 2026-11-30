@@ -1226,7 +1226,7 @@
     "chatty": "蓝都喝满了，下一波放马过来！",
     "quiet": "好了。"
   },
-  "//43": "Quests in the party voice (Commander/Commands/Voice/QuestMoments.cpp; a hand-in: PartyBotAI::UpdateQuestTurnIn). {quest}: its title; {giver}: who it goes back to; {left}: voice.quest.part pieces joined by voice.quest.sep; {names}: bots not done; {name}: the player; {item}: a reward it put on.",
+  "//43": "Quests in the party voice (Commander/Commands/Voice/QuestMoments.cpp; a hand-in: PartyBotAI::UpdateQuestTurnIn). {quest}: its title; {giver}: who it goes back to; {left}: voice.quest.part pieces joined by voice.quest.sep; {names}: bots not done; {name}: the player; {item}: a reward it put on (.wore) or chose (.chose). voice.quest.accepted: it took the player's quest(s).",
   "voice.quest.alldone": {
     "default": ["「{quest}」都齐了，回去找{giver}交吧。", "「{quest}」搞定了，去找{giver}交任务。"],
     "chatty": "「{quest}」全齐了！走走走，找{giver}领赏去！",
@@ -1255,6 +1255,16 @@
   "voice.quest.turnin.wore": {
     "default": ["拿到{item}，正好换上。", "{item}不错，我穿上了。"],
     "chatty": "哇，{item}！正好换上，看我帅不帅？"
+  },
+  "voice.quest.turnin.chose": {
+    "default": ["交了，奖励我拿了{item}。", "搞定，我选了{item}。"],
+    "quiet": "交了，拿了{item}。",
+    "chatty": "交了！奖励挑了{item}，划算！"
+  },
+  "voice.quest.accepted": {
+    "default": ["好，接了。", "任务接了，走吧。", "收到，这活我们接了。"],
+    "quiet": "接了。",
+    "chatty": ["又有活干了！", "接了接了，出发！"]
   },
   "voice.quest.turnin.bagsfull": {
     "default": ["包满了，这个任务我晚点再交。", "奖励放不下，等我卖掉点东西再来交。"],

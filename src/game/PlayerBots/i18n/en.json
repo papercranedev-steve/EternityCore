@@ -1208,6 +1208,16 @@
     "default": ["Got {item}, putting it on.", "{item}, nice. Wearing it."],
     "chatty": "Ooh, {item}! On it goes. How do I look?"
   },
+  "voice.quest.turnin.chose": {
+    "default": ["Handed in. I took {item}.", "Done, I picked {item}."],
+    "quiet": "Done. Took {item}.",
+    "chatty": "Turned in! Picked {item}, good deal!"
+  },
+  "voice.quest.accepted": {
+    "default": ["Alright, got it.", "Quest taken, let's go.", "Got it, we're on it."],
+    "quiet": "Got it.",
+    "chatty": ["More work, love it!", "Taken! Let's move!"]
+  },
   "voice.quest.turnin.bagsfull": {
     "default": ["My bags are full, I'll hand this one in later.", "No room for the reward. I'll come back once I've sold some stuff."],
     "quiet": "Bags full, later."
