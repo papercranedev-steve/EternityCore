@@ -20,9 +20,15 @@
  *             Duties/SoulstoneAssigner::TargetRank); WipeBehavior.
  *   hiders    bots that are not revivers with a "wipe" threat drop ready (Feign Death, Vanish:
  *             ThreatDropAbility::wipe) drop out of the fight and stay out until it is over
- *             (WipeBehavior holds them; no target, no heal). A hider stays one while its drop
- *             is still ready or it is off every threat list; back on one (the stealth broke)
- *             with the drop spent, it fights on.
+ *             (WipeBehavior holds them; no target, no heal). Not at the call: they fight on
+ *             until it is time (user 2026-11-30: the call is often too pessimistic, the rogue
+ *             vanishing and the hunter feigning at once lost fights that could be won):
+ *               - last standing: every other living member (pets aside) is a hider off every
+ *                 threat list or a bot that could drop out too (so the last two drop together);
+ *               - about to die: SurvivalValue worstTtd < HIDE_TTD_SEC.
+ *             A hider stays one while it is off every threat list, or while its drop is still
+ *             ready and it is still time; back on one (the stealth broke) with the drop spent,
+ *             it fights on.
  * Not lost any more (2026-11-29, kromcrush-20261129-213515: the call for a run kept the rogue
  * hidden 90 s while the player fought on): for LOSE_CONFIRM_MS none of the reasons above holds
  * (for the player's run: he is alive, on the map, not running and within BACK_IN_FIGHT_YD of
@@ -50,6 +56,9 @@ namespace Commander
         // A call for the player's run ends once he stands this close to the fight again
         // (LeaderRunFacts::fromFightYd), not running, alive.
         static constexpr float BACK_IN_FIGHT_YD = 25.0f;
+        // A hider drops out once it would die within this in the worst case (header "hiders").
+        // Untested guess: SurvivalValue::DANGER_SEC, the worst case for the refresh delay.
+        static constexpr float HIDE_TTD_SEC = 4.0f;
 
         char const* GetId() const override { return "wipe"; }
         void Assign(WorldModel const& world, TeamPlan& plan) const override;

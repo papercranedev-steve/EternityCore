@@ -291,11 +291,12 @@ namespace Commander
             Say("voice.fight.danger", ObjectGuid(), VoiceTier::Urgent, nowMs, {}, "danger", 60000);
 
         if (plan.wipe.active && !m_wipe)
-        {
             Say("voice.fight.wipe", ObjectGuid(), VoiceTier::Urgent, nowMs, {}, "wipe", 60000);
+        // Hiders drop out one by one after the call (WipeAssigner.h "hiders"): each says so when it does.
+        if (plan.wipe.active)
             for (WipeHider const& h : plan.wipe.hiders)
-                Say("voice.fight.wipe.hide", h.bot, VoiceTier::Essential, nowMs, {}, "hide:" + G(h.bot), 60000);
-        }
+                if (std::find(m_wipeHiders.begin(), m_wipeHiders.end(), h.bot) == m_wipeHiders.end())
+                    Say("voice.fight.wipe.hide", h.bot, VoiceTier::Essential, nowMs, {}, "hide:" + G(h.bot), 60000);
 
         uint8 const lost = plan.crisis.lost;
         if ((lost & CRISIS_TANK) && !(m_crisisLost & CRISIS_TANK))
@@ -423,6 +424,10 @@ namespace Commander
         m_retreat = plan.retreat.active;
         m_retreatAdvice = plan.retreat.adviceSent;
         m_wipe = plan.wipe.active;
+        m_wipeHiders.clear();
+        if (plan.wipe.active)
+            for (WipeHider const& h : plan.wipe.hiders)
+                m_wipeHiders.push_back(h.bot);
         m_crisisLost = plan.crisis.lost;
         m_patrolsAnnounced = plan.patrolGuard.announced.size();
 

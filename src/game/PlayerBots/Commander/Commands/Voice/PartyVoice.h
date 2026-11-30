@@ -167,6 +167,7 @@ namespace Commander
         bool m_retreat = false;
         bool m_retreatAdvice = false;
         bool m_wipe = false;
+        std::vector<ObjectGuid> m_wipeHiders;   // plan.wipe.hiders at the last refresh
         uint8 m_crisisLost = 0;
         size_t m_patrolsAnnounced = 0;
         bool m_bossDied = false;        // this fight

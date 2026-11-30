@@ -2,6 +2,7 @@
 #include "Commander/Coordination/Duties/SoulstoneAssigner.h"
 #include "Commander/Coordination/TeamPlan.h"
 #include "Commander/Perception/Forecast/FightLoad.h"
+#include "Commander/Perception/Values/SurvivalValue.h"
 #include "Timer.h"
 #include <algorithm>
 #include <cstdio>
@@ -92,6 +93,34 @@ namespace Commander
                     if (t.guid == guid && t.onList)
                         return false;
             return true;
+        }
+
+        bool WipeDropReady(PartyMemberFacts const& m)
+        {
+            return std::any_of(m.threatDrops.begin(), m.threatDrops.end(),
+                [](ThreatDropAbility const& d) { return d.wipe && d.ready; });
+        }
+
+        // Header "hiders", when: every other living member (pets aside) is hidden already or
+        // could drop out too, or the member is about to die.
+        bool HidesNow(WorldModel const& world, WipePlan const& w, PartyMemberFacts const& m)
+        {
+            bool lastStanding = true;
+            for (PartyMemberFacts const& o : world.party)
+            {
+                if (o.isPet || !o.alive || o.guid == m.guid)
+                    continue;
+                bool const hidden = w.Hides(o.guid) && OffEveryList(world, o.guid);
+                bool const couldHide = o.isBot && !Has(w.revivers, o.guid) && o.guid != w.stoneBy && WipeDropReady(o);
+                if (!hidden && !couldHide)
+                {
+                    lastStanding = false;
+                    break;
+                }
+            }
+            if (lastStanding)
+                return true;
+            return SurvivalValue::Of(world, m).worstTtd < WipeAssigner::HIDE_TTD_SEC;
         }
 
         // Header "stone": who gets the Soulstone, empty = nobody fits. The out-of-combat
@@ -227,22 +256,34 @@ namespace Commander
                 }
         }
 
-        // Hiders: kept while hidden (their drop is on cooldown then) or their drop is still
-        // ready (not cast yet), new ones with one ready. One whose drop went but who is back on a
-        // threat list (the stealth broke) fights on: proposing a drop on cooldown every tick left
-        // the rogue standing for 35 s (gordok-20261129-182718).
+        // Hiders: kept while hidden (their drop is on cooldown then), or while their drop is
+        // still ready (not cast yet) and it is still time to hide (HidesNow), new ones with one
+        // ready when it is time. One whose drop went but who is back on a threat list (the
+        // stealth broke) fights on: proposing a drop on cooldown every tick left the rogue
+        // standing for 35 s (gordok-20261129-182718).
         std::vector<WipeHider> hiders;
         for (PartyMemberFacts const& m : world.party)
         {
             if (!m.isBot || m.isPet || !m.alive || Has(w.revivers, m.guid) || m.guid == w.stoneBy)
                 continue;
-            if (w.Hides(m.guid))
+            if (w.Hides(m.guid) && OffEveryList(world, m.guid))
             {
                 for (WipeHider const& h : w.hiders)
-                    if (h.bot == m.guid && (DropReady(m, h.spellId) || OffEveryList(world, m.guid)))
+                    if (h.bot == m.guid)
                         hiders.push_back(h);
                 continue;
             }
+            if (!HidesNow(world, w, m))
+                continue;
+            bool kept = false;
+            for (WipeHider const& h : w.hiders)
+                if (h.bot == m.guid && DropReady(m, h.spellId))
+                {
+                    hiders.push_back(h);
+                    kept = true;
+                }
+            if (kept)
+                continue;
             for (ThreatDropAbility const& d : m.threatDrops)
                 if (d.wipe && d.ready)
                 {
