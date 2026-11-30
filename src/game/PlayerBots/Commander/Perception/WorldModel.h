@@ -685,9 +685,10 @@ namespace Commander
         std::vector<InterruptAbility> interrupts;   // bots only
         std::vector<DispelAbility> dispels;         // bots only
         std::vector<DispelAbility> purges;          // bots only: on enemies (ClassKit::Purges)
-        // Bots that fight with their weapon (tanks, melee, hunters): SPELL_SCHOOL_MASK_NORMAL.
-        // An enemy immune to all of it is not their damage target (TargetAssigner, boss doc
-        // G10). 0 = not checked (casters: the hands layer skips an immune spell for the next).
+        // Bots that fight with their weapon (tanks, melee, hunters): SPELL_SCHOOL_MASK_NORMAL;
+        // ranged casters: the schools of their ClassKit::Fillers. An enemy immune to all of it
+        // is not their damage target (TargetAssigner, boss doc G10). 0 = not checked (healers;
+        // the hands layer skips an immune spell for the next).
         uint32 damageSchoolMask = 0;
         std::vector<ControlAbility> controls;       // bots only
         std::vector<TauntAbility> taunts;           // tank-role bots only

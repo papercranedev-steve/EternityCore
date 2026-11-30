@@ -129,10 +129,16 @@ namespace
         // The first of ClassKit::Fillers the victim is not immune to (a frost immune elemental:
         // Fireball). Only immunity moves on: a filler that cannot go now for another reason
         // (cooldown, range, the plan's cast rules) is not replaced by a worse spell.
+        // Damage immunity too, asked without the spell: Arcane Missiles' channel is a self
+        // aura (positive), so IsImmuneToSpell and IsImmuneToDamage(mask, spell) let it through
+        // a positive magic immunity (Thaurissan's Avatar of Flame) while every missile it
+        // triggers is immune (thaurissan-20261130-140120).
         SpellEntry const* FillerFor(Unit const* pVictim) const
         {
             for (SpellEntry const* pSpell : m_bot.Kit().Fillers())
-                if (pSpell && !pVictim->IsImmuneToSpell(pSpell, false))
+                if (pSpell && !pVictim->IsImmuneToSpell(pSpell, false) &&
+                    (pSpell->HasAttribute(SPELL_ATTR_NO_IMMUNITIES) ||
+                     !pVictim->IsImmuneToDamage(pSpell->GetSpellSchoolMask())))
                     return pSpell;
             return nullptr;
         }

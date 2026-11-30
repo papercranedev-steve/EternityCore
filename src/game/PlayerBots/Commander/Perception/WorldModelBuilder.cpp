@@ -2387,6 +2387,13 @@ namespace WorldModelBuilder
                         // Weapon fighters (boss doc G10).
                         if (f.role == ROLE_TANK || f.role == ROLE_MELEE_DPS || f.classId == CLASS_HUNTER)
                             f.damageSchoolMask = SPELL_SCHOOL_MASK_NORMAL;
+                        // Ranged casters: the schools of their fillers. Avatar of Flame makes
+                        // Thaurissan immune to all magic for 10 s: the mage stays on Moira
+                        // (thaurissan-20261130-140120, Arcane Missiles into the immunity).
+                        else if (f.role == ROLE_RANGE_DPS)
+                            for (SpellEntry const* filler : ai->Kit().Fillers())
+                                if (filler)
+                                    f.damageSchoolMask |= uint32(filler->GetSpellSchoolMask());
                         f.fillerManaPerSec = FillerManaPerSec(ai);
                         FillFillerPower(ai, f);
                         f.attackRangeYd = ai->Kit().MaxAttackRange();
