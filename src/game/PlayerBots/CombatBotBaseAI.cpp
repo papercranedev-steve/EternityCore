@@ -3407,7 +3407,8 @@ bool CombatBotBaseAI::UsesCasterChase() const
     return (m_role == ROLE_RANGE_DPS || m_role == ROLE_HEALER) &&
             IsRangedDamageClass(me->GetClass()) &&
            !IsAttackSpeedOverridenForm(me->GetShapeshiftForm()) &&
-           (me->GetPowerPercent(POWER_MANA) > 10.0f || me->GetWeaponForAttack(RANGED_ATTACK, true, true));
+           ((me->GetPowerPercent(POWER_MANA) > OUT_OF_MANA_MELEE_PCT && !m_outOfManaMelee) ||
+            me->GetWeaponForAttack(RANGED_ATTACK, true, true));
 }
 
 void CombatBotBaseAI::BeginChasing(Unit* pVictim) const
@@ -3418,7 +3419,7 @@ void CombatBotBaseAI::BeginChasing(Unit* pVictim) const
         me->SetCasterChaseDistance(0.0f);
 
     // we use dist = 1 always so we can specify angle, instead of spreading around target like mobs
-    me->GetMotionMaster()->MoveChase(pVictim, 1.0f, m_role == ROLE_MELEE_DPS ? M_PI_F : 0.0f);
+    me->GetMotionMaster()->MoveChase(pVictim, 1.0f, (m_role == ROLE_MELEE_DPS || m_outOfManaMelee) ? M_PI_F : 0.0f);
 }
 
 bool CombatBotBaseAI::KeepShamanTotem(TotemSlot slot, SpellEntry const* spell)

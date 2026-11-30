@@ -255,8 +255,15 @@ public:
     void BeginChasing(Unit* pVictim) const;
     // BeginChasing keeps a caster distance (25 yd) instead of running into melee: ranged or
     // healer role, ranged damage class, not in a form that overrides attack speed, and mana
-    // above 10% or a ranged weapon.
+    // above 10% or a ranged weapon. Not while it fights out of mana in melee (MeleesOutOfMana).
     bool UsesCasterChase() const;
+    // A ranged damage dealer with no ranged weapon (no wand) that ran out of mana in a fight:
+    // it walks into melee and swings until the fight ends or its mana is back to
+    // OUT_OF_MANA_MELEE_RESUME_PCT (user 2026-12-01: "没有魔杖就普攻"). Set by
+    // TeamBotAI::UpdateOutOfManaMelee; the melee stance module places it then.
+    bool MeleesOutOfMana() const { return m_outOfManaMelee; }
+    static constexpr float OUT_OF_MANA_MELEE_PCT = 10.0f;          // the old caster chase line
+    static constexpr float OUT_OF_MANA_MELEE_RESUME_PCT = 30.0f;   // untested guess (no flapping at 10%)
     // Keeps `spell` up in `slot` (one cast, true): drops it when the slot is empty, its totem
     // is farther than SHAMAN_TOTEM_RANGE_YD, or it holds another totem without a cooldown (one
     // with a cooldown, Mana Tide, was put down on purpose and stays until it ends).
@@ -743,6 +750,7 @@ public:
     bool m_initialized = false;
     bool m_isBuffing = false;
     bool m_preventCasting = false;
+    bool m_outOfManaMelee = false;          // MeleesOutOfMana
     uint8 m_visualHonorRank = 0;
     CombatBotRoles m_role = ROLE_INVALID;
 

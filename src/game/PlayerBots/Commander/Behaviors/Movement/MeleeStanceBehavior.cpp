@@ -410,7 +410,8 @@ namespace Commander
     bool MeleeStanceBehavior::AppliesTo(TeamBotAI const* bot) const
     {
         // A healer in melee too (Doctrine/HealerDamage.h): only while it has an enemy (Propose).
-        return bot->GetRole() == ROLE_MELEE_DPS || bot->IsMeleeHealer();
+        // A caster out of mana without a wand swings too (CombatBotBaseAI::MeleesOutOfMana).
+        return bot->GetRole() == ROLE_MELEE_DPS || bot->IsMeleeHealer() || bot->MeleesOutOfMana();
     }
 
     bool MeleeStanceBehavior::TakesOver(Takeover what, TeamBotAI const* bot, WorldModel const& world,

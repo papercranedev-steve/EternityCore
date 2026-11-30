@@ -198,6 +198,7 @@ bool TeamBotAI::UpdateBody()
 
     // (before the auto-repeat step: it returns)
     UpdateWeaponStance();
+    UpdateOutOfManaMelee();
 
     if (me->GetCurrentSpell(CURRENT_AUTOREPEAT_SPELL))
     {
@@ -280,7 +281,7 @@ void TeamBotAI::FightVictim(Unit* pVictim)
     if (pVictim && !me->IsMoving() && !IsMovementHeld())
     {
         if (!me->HasUnitState(UNIT_STATE_MELEE_ATTACKING) &&
-           (GetRole() == ROLE_MELEE_DPS || m_role == ROLE_TANK || (meleeHealer && !swingsPull)) &&
+           (GetRole() == ROLE_MELEE_DPS || m_role == ROLE_TANK || (meleeHealer && !swingsPull) || MeleesOutOfMana()) &&
             IsValidHostileTarget(pVictim) &&
             AttackStart(pVictim))
             return;
@@ -383,6 +384,18 @@ uint8 TeamBotAI::HealerDamageNow() const
     }
     m_healerDamageManaLow = !enough;
     return enough ? duty->tier : uint8(Commander::HEALER_DAMAGE_FREE);
+}
+
+void TeamBotAI::UpdateOutOfManaMelee()
+{
+    bool const can = m_role == ROLE_RANGE_DPS && IsRangedDamageClass(me->GetClass()) && me->IsInCombat() &&
+                     me->GetMaxPower(POWER_MANA) > 0 && !me->GetWeaponForAttack(RANGED_ATTACK, true, true);
+    if (!can)
+        m_outOfManaMelee = false;
+    else if (m_outOfManaMelee)
+        m_outOfManaMelee = me->GetPowerPercent(POWER_MANA) < OUT_OF_MANA_MELEE_RESUME_PCT;
+    else
+        m_outOfManaMelee = me->GetPowerPercent(POWER_MANA) <= OUT_OF_MANA_MELEE_PCT;
 }
 
 bool TeamBotAI::IsMeleeHealer() const
@@ -547,13 +560,15 @@ bool TeamBotAI::IsStanceControlled() const
     // the original chase: RangedStanceBehavior does not place it)
     // (tanks since 2026-11-14: TankStanceBehavior)
     return m_directives &&
-           (GetRole() == ROLE_HEALER || GetRole() == ROLE_MELEE_DPS || m_role == ROLE_TANK || UsesCasterChase()) &&
+           (GetRole() == ROLE_HEALER || GetRole() == ROLE_MELEE_DPS || m_role == ROLE_TANK || UsesCasterChase() ||
+            MeleesOutOfMana()) &&
            m_directives->IsTakenOver(Commander::Takeover::Stance, WorldTimer::getMSTime());
 }
 
 bool TeamBotAI::IsChaseControlled() const
 {
-    return (UsesCasterChase() || GetRole() == ROLE_MELEE_DPS || m_role == ROLE_TANK || IsMeleeHealer()) &&
+    return (UsesCasterChase() || GetRole() == ROLE_MELEE_DPS || m_role == ROLE_TANK || IsMeleeHealer() ||
+            MeleesOutOfMana()) &&
            IsStanceControlled();
 }
 

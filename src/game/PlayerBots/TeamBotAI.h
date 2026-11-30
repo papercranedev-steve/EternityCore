@@ -165,6 +165,10 @@ public:
     // in the open world): the melee stance module places it, it chases and swings like a melee
     // damage dealer, and stops swinging near aggro (FightVictim).
     bool IsMeleeHealer() const;
+    // Sets CombatBotBaseAI::MeleesOutOfMana each body tick: on in a fight for a ranged damage
+    // dealer of a ranged class without a ranged weapon at or below OUT_OF_MANA_MELEE_PCT mana;
+    // off out of combat, with a ranged weapon or at OUT_OF_MANA_MELEE_RESUME_PCT.
+    void UpdateOutOfManaMelee();
 
     // Best role from RoleCapability (class, talents, gear). The Commander "roles" assigner may
     // change it later by party composition while the role is not locked.
