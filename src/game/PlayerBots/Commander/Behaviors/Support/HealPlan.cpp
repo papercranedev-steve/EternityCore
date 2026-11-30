@@ -318,11 +318,21 @@ namespace HealPlan
         // The mana also bought healing elsewhere (header).
         auto shared = [](Option const& o) { return o.effective / (o.effective + o.otherEffective); };
 
+        auto fills = [](Option const& o)
+        {
+            float const total = o.heal + o.otherHeal;
+            return total - o.effective - o.otherEffective <= FILL_OVERHEAL * total;
+        };
+
+        // First the heals that land without overheal, then (none qualifies) those within
+        // OVERHEAL_MAX (header "rank": user 2026-11-30).
         float bestRate = 0.0f;
+        for (int pass = 0; pass < 2 && best < 0; ++pass)
         for (size_t i = 0; i < options.size(); ++i)
         {
             Option const& o = options[i];
-            if (o.pulls || o.emergencyOnly || o.freeOnly || o.effective <= 0.0f || !overhealOk(o))
+            if (o.pulls || o.emergencyOnly || o.freeOnly || o.effective <= 0.0f || !overhealOk(o) ||
+                (pass == 0 && !fills(o)))
                 continue;
             float const hps = o.heal / Busy(o);
             bool const hot = o.hotSec > 0.0f;

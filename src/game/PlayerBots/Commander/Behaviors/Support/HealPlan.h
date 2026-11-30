@@ -43,7 +43,11 @@
  * deficit, a lift, a chain or a non-instant boost.
  * Rank of a lift or chain heal: options that do not pull aggro, overheal at most OVERHEAL_MAX
  * when they land, and lift the missing health within LIFT_MAX_SEC against the incoming damage.
- * Of those the lowest net mana per second over one lift + rest cycle:
+ * Those that land without overheal (at most FILL_OVERHEAL) come first: a rank that leaves 400
+ * missing beats one that overheals by 100 (user 2026-11-30, angerforge-20261130-160625: Greater
+ * Heal rank 1 1075 for an 877 gap beat Heal rank 3 877, their mana rates tied and the bigger
+ * heal won the tie). The cycle rate below counts the heal, not its effective part, so it did not
+ * see the overheal. Within the group the lowest net mana per second over one lift + rest cycle:
  *   cycle deficit Dc = max(deficit, missing), net = heal per second - incoming
  *   cast time tc = Dc / net, rest time tr = Dc / incoming
  *   mana spent = mana per second while casting x tc
@@ -114,6 +118,8 @@ namespace HealPlan
     static constexpr float LIFT_MAX_SEC = 8.0f;
     static constexpr float STEADY_HOLD_SEC = 10.0f;
     static constexpr float OVERHEAL_MAX = 0.2f;
+    // A lift or chain heal "lands without overheal" (Pick's first pass) up to this share.
+    static constexpr float FILL_OVERHEAL = 0.02f;
     static constexpr float EMERGENCY_TTD_SEC = 4.0f;
     static constexpr float LANDING_MARGIN_SEC = 0.5f;
     static constexpr float FIVE_SECOND_RULE_SEC = 5.0f;
