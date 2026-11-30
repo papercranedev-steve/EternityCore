@@ -569,6 +569,16 @@
     "default": "Hunting out here to scrape together some coin.",
     "diligent": "Almost done clearing this area—moving on after a few more kills."
   },
+  "meet.hello.newcomer": {
+    "default": "Oh, hi! I only just got here myself.",
+    "chatty": "Hey there! Just reported in—I was hoping to find someone to team up with!",
+    "quiet": "...Hi. I'm new here."
+  },
+  "meet.chat.newcomer": {
+    "default": "Waiting to see what they'll have us do. Rather not head out there alone, honestly.",
+    "chatty": "Just arrived! Everyone says it's rough out there, so I'm looking for a partner before I go.",
+    "lazy": "Taking it slow. No rush to go fight anything just yet."
+  },
   "meet.join.yes": {
     "default": "Sure, soloing's slow going anyway. Let's go.",
     "chatty": "Sounds great! Hunting alone was getting dull—lead the way!",
