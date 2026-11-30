@@ -280,6 +280,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Encounters/BlackrockDepthsAngerforge.cpp
   ${COMMANDER_DIR}/Encounters/BlackrockDepthsFlamelash.h
   ${COMMANDER_DIR}/Encounters/BlackrockDepthsFlamelash.cpp
+  ${COMMANDER_DIR}/Encounters/BlackrockDepthsMagmus.h
+  ${COMMANDER_DIR}/Encounters/BlackrockDepthsMagmus.cpp
   ${COMMANDER_DIR}/Encounters/BlackrockDepthsArgelmach.h
   ${COMMANDER_DIR}/Encounters/BlackrockDepthsArgelmach.cpp
   ${COMMANDER_DIR}/Encounters/BlackrockDepthsRingOfLaw.h

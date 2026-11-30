@@ -3,6 +3,7 @@
 #include "Commander/Encounters/BlackrockDepthsAngerforge.h"
 #include "Commander/Encounters/BlackrockDepthsArgelmach.h"
 #include "Commander/Encounters/BlackrockDepthsFlamelash.h"
+#include "Commander/Encounters/BlackrockDepthsMagmus.h"
 #include "Commander/Encounters/BlackrockDepthsRingOfLaw.h"
 #include "Commander/Encounters/BlackrockDepthsSeven.h"
 #include "Commander/Encounters/BlackrockDepthsThaurissan.h"
@@ -48,6 +49,7 @@ namespace Commander
             { BlackrockDepthsAngerforge::MAP_ID, &Make<BlackrockDepthsAngerforge> },
             { BlackrockDepthsArgelmach::MAP_ID, &Make<BlackrockDepthsArgelmach> },
             { BlackrockDepthsFlamelash::MAP_ID, &Make<BlackrockDepthsFlamelash> },
+            { BlackrockDepthsMagmus::MAP_ID,    &Make<BlackrockDepthsMagmus> },
             { BlackrockDepthsRingOfLaw::MAP_ID, &Make<BlackrockDepthsRingOfLaw> },
             { BlackrockDepthsSeven::MAP_ID,     &Make<BlackrockDepthsSeven> },
             { BlackrockDepthsThaurissan::MAP_ID, &Make<BlackrockDepthsThaurissan> },
