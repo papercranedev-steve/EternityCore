@@ -8,8 +8,9 @@
  * and applied (bots send none, so only real players are recorded), for players in a group
  * while the Commander is enabled. Per player, on the map it is on:
  *   Ground / Swim  every POINT_SPACING_YD of movement on the ground / in water;
- *   Takeoff        where it left the ground: the MSG_MOVE_JUMP packet's position, or the last
- *                  position on the ground before a packet with MOVEFLAG_FALLINGFAR (walked off);
+ *   Takeoff        where it left the ground: the MSG_MOVE_JUMP packet's position (`jumped`), or
+ *                  the last position on the ground before a packet with MOVEFLAG_FALLINGFAR
+ *                  (walked off);
  *   Land           MSG_MOVE_FALL_LAND, or the first packet no longer in the air (into water).
  * Nothing is recorded in the air. The trail starts again (previous points dropped) on another
  * map or instance, on a transport, and when one packet moves the player more than BREAK_YD on
@@ -45,6 +46,7 @@ namespace Commander
         uint32 timeMs = 0;
         TrailStep step = TrailStep::Ground;
         bool magma = false;     // the player stood in lava here (Player::IsInMagma)
+        bool jumped = false;    // a Takeoff only: the player jumped (MSG_MOVE_JUMP), did not walk off
     };
 
     namespace LeaderTrail

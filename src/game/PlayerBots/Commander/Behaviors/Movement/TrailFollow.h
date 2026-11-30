@@ -22,11 +22,19 @@
  *   Approach  navmesh path to the entry point (when farther than ON_TRAIL_YD);
  *   Run       straight through the recorded Ground / Swim points up to the next Takeoff (at
  *             most MAX_LEG_POINTS), no pathfinding;
- *   Fall      Takeoff -> Land as a falling spline (MoveSplineInit::SetFall: the fall elevation),
- *             or straight when the landing is not lower (a jump across or up). Under a
+ *   Jump      Takeoff -> Land of a jump the leader made (TrailPoint::jumped): a client's jump, no
+ *             spline (the 1.12 spline has no arc: the bot flew straight). MSG_MOVE_JUMP with
+ *             the real jump speed up (JumpCast::JUMP_Z_SPEED), the way to the landing at the
+ *             speed that lands there on time (the descent through the landing's height), the
+ *             position every frame along that arc (as JumpCast), MSG_MOVE_FALL_LAND on the
+ *             landing point. A landing the jump cannot reach (higher than its top) falls to
+ *             the Fall leg's straight spline.
+ *   Fall      Takeoff -> Land of a walk off an edge as a falling spline (MoveSplineInit::SetFall:
+ *             the fall elevation), or straight when the landing is not lower. Under a
  *             movement hold (owner SOURCE) for its duration: nothing starts a follow or chase
  *             in the air, and the bot update returns at once (IsFalling: a cast's StopMoving
  *             would leave it hanging). A spline takes no fall damage; the leader did.
+ *             (a Jump leg holds and returns the same way)
  * Ends at the trail's end (the original follow goes on), when another movement generator or
  * module takes the bot, a victim or stance control comes (not in the air), the bot cannot move
  * freely, is not where the leg ended (LEG_END_YD), or after the walk's time twice + 5 s.
@@ -50,7 +58,16 @@ namespace Commander
     // Per bot (TeamBotAI member). Plain data.
     struct TrailFollowState
     {
-        enum class Leg : uint8 { None, Approach, Run, Fall };
+        enum class Leg : uint8 { None, Approach, Run, Fall, Jump };
+
+        // A Jump leg's flight (no spline: the position every frame, as a client's jump).
+        bool jumpActive = false;
+        Position3 jumpFrom;
+        Position3 jumpTo;
+        float jumpFacing = 0.0f;
+        float jumpSpeedXY = 0.0f;
+        float jumpSec = 0.0f;
+        uint32 jumpStartMs = 0;
 
         bool active = false;
         std::vector<TrailPoint> route;  // the trail from the entry point on
@@ -78,6 +95,7 @@ namespace Commander
         constexpr size_t MAX_LEG_POINTS = 40;      // MONSTER_MOVE packs offsets: keep legs short
         constexpr float LEG_END_YD = 3.0f;
         constexpr float FALL_MIN_DROP_YD = 1.0f;
+        constexpr float JUMP_MIN_YD = 0.5f;        // a shorter jump (straight up) is a plain leg
 
         // Bot update while following. True: walking the trail (no MoveFollow, no follow spot check).
         bool Consider(TeamBotAI* bot, TrailFollowState& state, Player const* leader);
@@ -85,7 +103,8 @@ namespace Commander
         // Every frame from PartyBotAI::UpdateAI.
         void Update(TeamBotAI* bot, TrailFollowState& state);
 
-        // In a Fall leg's spline: the bot update does nothing (a cast stops the spline in the air).
+        // In a Fall leg's spline or a Jump leg's flight: the bot update does nothing (a cast stops
+        // the spline in the air).
         bool IsFalling(Player const* me, TrailFollowState const& state);
 
         // Player commands (TeamBotAI::ClearMovementHold): stops the walk where the bot is.

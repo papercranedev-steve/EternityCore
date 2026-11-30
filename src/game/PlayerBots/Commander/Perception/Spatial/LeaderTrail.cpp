@@ -49,13 +49,14 @@ namespace LeaderTrail
             r.airborne = false;
         }
 
-        void Push(Record& r, Position3 const& pos, TrailStep step, bool magma, uint32 nowMs)
+        void Push(Record& r, Position3 const& pos, TrailStep step, bool magma, uint32 nowMs, bool jumped = false)
         {
             TrailPoint p;
             p.pos = pos;
             p.timeMs = nowMs;
             p.step = step;
             p.magma = magma;
+            p.jumped = jumped;
             r.points.push_back(p);
             while (r.points.size() > MAX_POINTS)
                 r.points.pop_front();
@@ -125,7 +126,7 @@ namespace LeaderTrail
             // on the ground is the edge.
             r.airborne = true;
             if (opcode == MSG_MOVE_JUMP)
-                Push(r, pos, TrailStep::Takeoff, magma, nowMs);
+                Push(r, pos, TrailStep::Takeoff, magma, nowMs, true);
             else if (r.hasLastGround)
                 Push(r, r.lastGround, TrailStep::Takeoff, magma, nowMs);
             else

@@ -1,4 +1,5 @@
 #include "Commander/Behaviors/Movement/TrailFollow.h"
+#include "Commander/Behaviors/Movement/JumpCast.h"
 #include "Commander/BotDirectives.h"
 #include "Commander/Perception/Spatial/SafeRoute.h"
 #include "TeamBotAI.h"
@@ -76,10 +77,88 @@ namespace TrailFollow
             return init.Launch();
         }
 
+        // A jump leg's flight: a client's jump from where the bot is to `land`, no spline. The
+        // way up is the real jump's; the way along the ground is what lands there on the descent
+        // (JumpCast.h constants). False: not a jump (too short, or the landing is above the top).
+        bool StartJump(TeamBotAI* bot, TrailFollowState& state, Position3 const& land)
+        {
+            Player* me = bot->me;
+            Position3 const from = PosOf(me);
+            float const dx = land.x - from.x;
+            float const dy = land.y - from.y;
+            float const along = std::sqrt(dx * dx + dy * dy);
+            float const rise = JumpCast::JUMP_Z_SPEED * JumpCast::JUMP_Z_SPEED -
+                               2.0f * JumpCast::GRAVITY * (land.z - from.z);
+            if (along < JUMP_MIN_YD || rise < 0.0f || InAir(me) || me->IsInWater())
+                return false;
+            if (!me->movespline->Finalized())
+                me->StopMoving(true);
+
+            float const sec = (JumpCast::JUMP_Z_SPEED + std::sqrt(rise)) / JumpCast::GRAVITY;
+            state.jumpActive = true;
+            state.jumpFrom = from;
+            state.jumpTo = land;
+            state.jumpFacing = std::atan2(dy, dx);
+            state.jumpSpeedXY = along / sec;
+            state.jumpSec = sec;
+            state.jumpStartMs = WorldTimer::getMSTime();
+            state.leg = TrailFollowState::Leg::Jump;
+            state.legEnd = land;
+            // Nothing starts a follow or a chase in the air.
+            bot->Directives().HoldMovement(state.jumpStartMs, uint32(sec * 1000.0f) + 300, SOURCE);
+
+            me->GetMotionMaster()->Clear(false, true);
+            me->GetMotionMaster()->MoveIdle();
+            uint32 const flags = me->GetUnitMovementFlags() & ~uint32(MOVEFLAG_MASK_MOVING | MOVEFLAG_WALK_MODE);
+            me->SetUnitMovementFlags(flags | MOVEFLAG_FORWARD | MOVEFLAG_JUMPING);
+            me->m_movementInfo.fallTime = 0;
+            me->m_movementInfo.jump.zspeed = -JumpCast::JUMP_Z_SPEED;   // a client sends it negative (up)
+            me->m_movementInfo.jump.cosAngle = std::cos(state.jumpFacing);
+            me->m_movementInfo.jump.sinAngle = std::sin(state.jumpFacing);
+            me->m_movementInfo.jump.xyspeed = state.jumpSpeedXY;
+            me->SetPosition(from.x, from.y, from.z, state.jumpFacing);
+            me->SendMovementPacket(MSG_MOVE_JUMP, false);
+            return true;
+        }
+
+        // Down: on the landing point (`atLanding`), or where the bot is (the walk was cut short).
+        void LandJump(Player* me, TrailFollowState& state, bool atLanding)
+        {
+            state.jumpActive = false;
+            me->m_movementInfo.RemoveMovementFlag(MOVEFLAG_JUMPING | MOVEFLAG_FORWARD);
+            me->m_movementInfo.fallTime = 0;
+            me->m_movementInfo.jump = MovementInfo::JumpInfo();
+            if (atLanding)
+                me->SetPosition(state.jumpTo.x, state.jumpTo.y, state.jumpTo.z, state.jumpFacing);
+            me->SendMovementPacket(MSG_MOVE_FALL_LAND, false);
+        }
+
+        // Every frame of a jump leg's flight. True: still in the air.
+        bool StepJump(Player* me, TrailFollowState& state)
+        {
+            if (!state.jumpActive)
+                return false;
+            float const t = WorldTimer::getMSTimeDiff(state.jumpStartMs, WorldTimer::getMSTime()) / 1000.0f;
+            if (t >= state.jumpSec)
+            {
+                LandJump(me, state, true);
+                return false;
+            }
+            float const x = state.jumpFrom.x + std::cos(state.jumpFacing) * state.jumpSpeedXY * t;
+            float const y = state.jumpFrom.y + std::sin(state.jumpFacing) * state.jumpSpeedXY * t;
+            float const z = state.jumpFrom.z + JumpCast::JUMP_Z_SPEED * t - 0.5f * JumpCast::GRAVITY * t * t;
+            me->m_movementInfo.fallTime = uint32(t * 1000.0f);
+            me->SetPosition(x, y, z, state.jumpFacing);
+            return true;
+        }
+
         void End(TeamBotAI* bot, TrailFollowState& state, bool stopMoving, char const* why)
         {
             Player* me = bot->me;
             uint32 const now = WorldTimer::getMSTime();
+            if (state.jumpActive && me->IsInWorld())
+                LandJump(me, state, false);
+            state.jumpActive = false;
             if (stopMoving && state.active && me->IsInWorld())
             {
                 if (!me->IsStopped())
@@ -117,8 +196,12 @@ namespace TrailFollow
                 if (p.step == TrailStep::Land && state.next > 0 && route[state.next - 1].step == TrailStep::Takeoff)
                 {
                     bool const fall = route[state.next - 1].pos.z - p.pos.z >= FALL_MIN_DROP_YD;
+                    bool const jumped = route[state.next - 1].jumped;
                     path.push_back(V(p.pos));
                     ++state.next;
+                    // The leader jumped: the bot jumps (an arc), it does not fly the line.
+                    if (jumped && StartJump(bot, state, p.pos))
+                        return true;
                     int32 const ms = Launch(me, path, fall);
                     if (ms <= 0)
                         return false;
@@ -325,9 +408,10 @@ namespace TrailFollow
         }
 
         uint32 const now = WorldTimer::getMSTime();
-        bool const legRunning = !me->movespline->Finalized();
+        bool const flying = StepJump(me, state);
+        bool const legRunning = flying || !me->movespline->Finalized();
         // (in the air the fall ends first)
-        if (!(legRunning && state.leg == TrailFollowState::Leg::Fall))
+        if (!(legRunning && (state.leg == TrailFollowState::Leg::Fall || state.leg == TrailFollowState::Leg::Jump)))
         {
             char const* owner = bot->Directives().GetMovementOwner(now);
             if (owner && std::strcmp(owner, SOURCE) != 0)
@@ -360,7 +444,11 @@ namespace TrailFollow
 
     bool IsFalling(Player const* me, TrailFollowState const& state)
     {
-        return state.active && state.leg == TrailFollowState::Leg::Fall && !me->movespline->Finalized();
+        if (!state.active)
+            return false;
+        if (state.leg == TrailFollowState::Leg::Jump)
+            return state.jumpActive;
+        return state.leg == TrailFollowState::Leg::Fall && !me->movespline->Finalized();
     }
 
     void Stop(TeamBotAI* bot, TrailFollowState& state)
