@@ -122,7 +122,8 @@ namespace TrailFollow
             return true;
         }
 
-        // Down: on the landing point (`atLanding`), or where the bot is (the walk was cut short).
+        // Down: on the landing point (`atLanding`; also when the walk was cut short in the air: a
+        // bot left standing mid-air over the gap, user 2026-11-30), or where the bot is (dead).
         void LandJump(Player* me, TrailFollowState& state, bool atLanding)
         {
             state.jumpActive = false;
@@ -163,8 +164,9 @@ namespace TrailFollow
         {
             Player* me = bot->me;
             uint32 const now = WorldTimer::getMSTime();
-            if (state.jumpActive && me->IsInWorld())
-                LandJump(me, state, false);
+            bool const inJump = state.jumpActive;
+            if (inJump && me->IsInWorld())
+                LandJump(me, state, me->IsAlive());
             state.jumpActive = false;
             if (stopMoving && state.active && me->IsInWorld())
             {
@@ -178,7 +180,8 @@ namespace TrailFollow
             if (owner && std::strcmp(owner, SOURCE) == 0)
                 directives.ReleaseMovement();
             if (state.active)
-                sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "[PartyBot Commander] %s trail walk ends: %s", me->GetName(), why);
+                sLog.Out(LOG_BASIC, LOG_LVL_BASIC, "[PartyBot Commander] %s trail walk ends: %s%s", me->GetName(), why,
+                         inJump ? " (in a jump)" : "");
             state.active = false;
             state.route.clear();
             state.next = 0;
@@ -410,7 +413,11 @@ namespace TrailFollow
         if (me->GetMotionMaster()->GetCurrentMovementGeneratorType() != IDLE_MOTION_TYPE ||
             bot->IsBackpedaling() || bot->IsJumpCasting())
         {
-            End(bot, state, false, "other movement");
+            char why[96];
+            snprintf(why, sizeof(why), "other movement (generator %u, backpedal %d, jump cast %d)",
+                     uint32(me->GetMotionMaster()->GetCurrentMovementGeneratorType()), bot->IsBackpedaling() ? 1 : 0,
+                     bot->IsJumpCasting() ? 1 : 0);
+            End(bot, state, false, why);
             return;
         }
 
