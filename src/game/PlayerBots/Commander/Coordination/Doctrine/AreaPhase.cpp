@@ -689,8 +689,9 @@ namespace Commander
                     }
 
                     c.score = c.value.net + c.shieldGain;
-                    if (prevCast && prevCast->spellId == spell.spellId && prevCast->centre == c.centre &&
-                        prevCast->aim == c.aim)
+                    bool const same = prevCast && prevCast->spellId == spell.spellId && prevCast->centre == c.centre &&
+                                      prevCast->aim == c.aim;
+                    if (same)
                         c.score += AreaPhaseAssigner::STICKY_POINTS;
                     // Its spells compared per second it is busy, the walk there included (header
                     // "One caster's spells"): a 1.5 s Arcane Explosion and then another beat one
@@ -698,6 +699,10 @@ namespace Commander
                     float const contribution = Value::ContributionPerSec(world, m);
                     float const walkSec = c.move && contribution > 0.0f ? c.moveCost / contribution : 0.0f;
                     c.rate = c.score / std::max(Value::GCD_SEC, c.value.busySec + walkSec);
+                    // The last refresh's spell is kept unless another is clearly better (header
+                    // "Commitment"): STICKY_POINTS alone is nothing per second of an 8 s Blizzard.
+                    if (same && c.rate > 0.0f)
+                        c.rate *= AreaPhaseAssigner::STICKY_RATE_FACTOR;
                     bool const pays = c.value.net + c.shieldGain > 0.0f;
                     TraceCandidate(m, spell, e, pays ? "pays" : "does not pay", &c);
                     if (pays && (!found || c.rate > best.rate))

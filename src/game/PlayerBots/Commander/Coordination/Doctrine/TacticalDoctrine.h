@@ -52,7 +52,8 @@
  *              it and does not move it.
  *   PlayerTarget  a player hits it (also NoMez: it would break anyway).
  *   NoHold     Tier Fodder or a trap swarm, not a self-destruct: damage dealers do not wait
- *              for the tank's threat on it.
+ *              for the tank's threat on it. A creature entry once Fodder stays Fodder for the
+ *              fight (DoctrinePlan::fodderEntries; the damage rate swings around the line).
  *   AreaMayWake  Area tactic, InCluster, held by a bot's control that breaks on damage: the
  *              area spells are not kept off it (TeamPlan::AreaKeepsUnbroken). Hit, it wakes and
  *              joins the pile; missed, it sleeps until only controlled enemies are left

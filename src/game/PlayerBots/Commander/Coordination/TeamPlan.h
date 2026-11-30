@@ -1568,6 +1568,10 @@ namespace Commander
         std::string why;                    // why this tactic, and why it was (re)chosen
         uint32 areaDealers = 0;             // TeamLedger::areaDealers when chosen
         std::vector<ObjectGuid> known;      // the enemies of the fight when chosen: one not in it is an add
+        // Creature entries judged Tier::Fodder this fight: they stay fodder until it ends (the
+        // party's damage rate swings around the fodder line; flamelash-20261130-153119: the
+        // Burning Spirits' NoHold flipped every refresh and Arcane Explosion with it).
+        std::vector<uint32> fodderEntries;
         TankJob tankJob = TankJob::None;
         OutlierTactic outliers = OutlierTactic::None;
         std::string outliersWhy;

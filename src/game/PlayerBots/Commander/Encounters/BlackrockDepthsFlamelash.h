@@ -3,9 +3,10 @@
  *
  * Script (instance_blackrock_depths.cpp, creature_ai_events 9156): while he fights, each of
  * the 7 dwarf runes in the room sends a Burning Spirit (9178) every 15-30 s, running to him
- * (MoveFollow). Every 5 s he takes the spirits within 4 yd of him (script 915604), each one a
- * stack of Burning Spirit (14744: +damage done, up to 50 stacks, 3 min). The spirits are
- * neutral (faction 7) and fight nobody, so they are on no threat list.
+ * (MoveFollow, run speed 0.86, ~1000 health, gone after 60 s, at most 30). Every 5 s each
+ * spirit within 4 yd of him casts 13489 (kills itself, the fire burst players see; no damage
+ * to the party) and he gains a stack of Burning Spirit (14744: +30 damage done, +6% size,
+ * 3 min). The spirits are neutral (faction 7): on no threat list until someone hits them.
  *
  * Match: map 230 and Flamelash (9156) among the enemies.
  *
@@ -14,7 +15,12 @@
  * Duties (OfferDuties): one kill need per spirit (EncounterHelpers::AddKillNeed), now; points =
  *   the stack's extra damage on his victim (STACK_DAMAGE per swing) over the rest of the fight
  *   (his health / the party's damage), at least MIN_FIGHT_SEC. Never the one he hits (the tank
- *   stays on him); the spirit closest to him first on equal points.
+ *   stays on him); the spirit closest to him first on equal points. Candidates (user
+ *   2026-11-30, flamelash-20261130-153119: the mage walked 3-5 s after each new spirit up to
+ *   40 yd off, six times, and its planned Blizzards never went): melee damage dealers near it
+ *   and quick ranged (EncounterHelpers::QuickRanged) that reach it from where they stand. The
+ *   spirits run to him, so nobody walks out to them; slow casters leave them to the area phase
+ *   (they are fodder: the doctrine's NoHold) and DamageTargets.
  * Voice: one line when the first spirit shows up.
  *
  * Known limits:

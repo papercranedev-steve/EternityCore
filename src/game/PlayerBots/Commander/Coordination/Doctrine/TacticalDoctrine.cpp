@@ -212,6 +212,7 @@ namespace Commander
         Trace::Scope scope("doctrine");
         // The groups of the pull's plan or of the refreshes before (Battlefield.h).
         d.groups = prev.groups;
+        d.fodderEntries = prev.fodderEntries;
         bool const byPlaceOnly = d.groups.empty();
         // A reselect event for the check (TacticCheck.h): the first refresh of the fight, or an
         // enemy the last refresh did not know (prev.known is the last refresh's while gathering,
@@ -247,7 +248,15 @@ namespace Commander
             DoctrineEnemy x;
             x.guid = e->guid;
             Engage const engage = Tags::EngageOf(*e);
-            Tier const tier = Tags::TierOf(world, *e, median);
+            Tier tier = Tags::TierOf(world, *e, median);
+            // Fodder once, fodder for the fight (DoctrinePlan::fodderEntries): a commitment,
+            // not re-judged by the damage rate of the moment.
+            bool const wasFodder = std::find(d.fodderEntries.begin(), d.fodderEntries.end(), e->entry) !=
+                                   d.fodderEntries.end();
+            if (tier == Tier::Fodder && !wasFodder)
+                d.fodderEntries.push_back(e->entry);
+            else if (tier == Tier::Normal && wasFodder)
+                tier = Tier::Fodder;
             x.engage = uint8(engage);
             x.tier = uint8(tier);
             if (tank)

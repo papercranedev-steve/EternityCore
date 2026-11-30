@@ -23,6 +23,11 @@
  * later kills them for less): its best paying candidate is the one with the most score per
  * second it keeps the caster busy (AreaValue::Result::busySec + the walk there, walk cost /
  * ContributionPerSec). Between casters the order stays by score.
+ * Commitment (flamelash-20261130-153119: Arcane Explosion, Blizzard and Flamestrike took turns
+ * every refresh, the mage walked in for one and out again): the caster's spell of the last
+ * refresh (same spell, centre and aim) gets STICKY_POINTS on its score and its rate times
+ * STICKY_RATE_FACTOR; another spell of that caster takes over only when its rate is that
+ * much better, or the kept one no longer pays.
  *
  * 1. Each bot channelling an area spell (PartyMemberFacts::areaChannel): its spell is its channel
  *    (step Channel), valued by AreaValue on the ticks left (paid). endCost = its net now -
@@ -109,6 +114,8 @@ namespace Commander
     {
     public:
         static constexpr float STICKY_POINTS = 1.0f;
+        // Header "Commitment": the last refresh's spell of a caster, its rate times this.
+        static constexpr float STICKY_RATE_FACTOR = 1.3f;
         // The Tank wait gives up when the total shortfall did not shrink by TANK_PROGRESS_MIN
         // threat for TANK_STALL_MS (no rage, nothing reaches, someone keeps adding threat).
         static constexpr uint32 TANK_STALL_MS = 3000;

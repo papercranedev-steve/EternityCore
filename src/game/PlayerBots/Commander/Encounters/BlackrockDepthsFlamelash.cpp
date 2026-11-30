@@ -4,6 +4,7 @@
 
 #include "Commander/Encounters/BlackrockDepthsFlamelash.h"
 #include "Commander/Encounters/EncounterHelpers.h"
+#include "Commander/Perception/Spatial/PackResolver.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "TeamBotAI.h"
 #include "Creature.h"
@@ -71,10 +72,25 @@ namespace Commander
         float const fightSec = std::max(MIN_FIGHT_SEC, float(boss->health) / std::max(1.0f, Value::DealtDps(world)));
         float const points = Value::Points(world, STACK_DAMAGE / std::max(0.5f, swingSec) * fightSec);
 
-        // The spirit closest to him first; never the one he hits (the tank stays on him).
+        // The spirit closest to him first; never the one he hits (the tank stays on him). Only
+        // who reaches it from where it stands (header "Duties"): it runs to him, nobody walks
+        // to its rune.
+        ObjectGuid const holder = boss->victim;
         for (EnemyFacts const& e : world.targeted)
-            if (e.listed && e.entry == NPC_BURNING_SPIRIT && e.health)
-                EncounterHelpers::AddKillNeed(world, e, points, "flamelash: burning spirit on its way to him",
-                                              boss->pos, boss->victim, needs);
+        {
+            if (!e.listed || e.entry != NPC_BURNING_SPIRIT || !e.health)
+                continue;
+            auto const who = [&e, holder](PartyMemberFacts const& m)
+            {
+                if (m.guid == holder)
+                    return false;
+                if (m.role == ROLE_MELEE_DPS)
+                    return true;    // (AddKillNeed: within MELEE_INTERCEPT_RANGE)
+                return EncounterHelpers::QuickRanged(m) && m.attackRangeYd > 0.0f &&
+                       PackResolver::Distance(m.pos, e.pos) - e.boundingRadius <= m.attackRangeYd;
+            };
+            EncounterHelpers::AddKillNeed(world, e, points, "flamelash: burning spirit on its way to him",
+                                          boss->pos, who, needs);
+        }
     }
 }
