@@ -177,12 +177,16 @@ class GameObject : public SpellCaster
             m_useTimes = 0;
             m_firstUser.Clear();
             m_UniqueUsers.clear();
+            m_ritualFinished = false;
         }
 
         // Used for GAMEOBJECT_TYPE_SUMMONING_RITUAL
         ObjectGuid getSummonTarget() const { return m_summonTarget; }
         void SetSummonTarget(ObjectGuid o) { m_summonTarget = o; }
         void FinishRitual();
+        // The ritual's spell has gone off (FinishRitual). Stays set until the last user has
+        // left it (a persistent altar keeps its helpers' channels and state after the spell).
+        bool IsRitualFinished() const { return m_ritualFinished; }
         void AddUniqueUse(Player* player);
         void RemoveUniqueUse(Player const* player);
         bool HasUniqueUser(Player const* player);
@@ -277,6 +281,7 @@ class GameObject : public SpellCaster
 
         // collected only for GAMEOBJECT_TYPE_SUMMONING_RITUAL
         ObjectGuid m_firstUser;                             // first GO user, in most used cases owner, but in some cases no, for example non-summoned multi-use GAMEOBJECT_TYPE_SUMMONING_RITUAL
+        bool m_ritualFinished = false;                      // the ritual's spell went off (see IsRitualFinished)
         GuidsSet m_UniqueUsers;                             // all players who use item, some items activated after specific amount unique uses
         std::shared_timed_mutex m_UniqueUsers_lock;
         ObjectGuid m_summonTarget;                          // The player who is being summoned

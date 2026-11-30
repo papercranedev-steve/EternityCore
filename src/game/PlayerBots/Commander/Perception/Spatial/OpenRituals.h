@@ -39,12 +39,13 @@ namespace Commander
     {
         // Rituals players of `anchor`'s team (on its map) channel on, still short of hands.
         std::vector<OpenRitual> Of(Player* anchor);
-        // `go` is such a ritual object, not done yet (not GO_STATE_ACTIVE).
+        // `go` is such a ritual object, not done yet (not GO_STATE_ACTIVE, its spell not gone off).
         bool IsOpen(GameObject* go);
-        // The ownerless ritual `go` has gone off: the object is GO_STATE_ACTIVE and nobody of
-        // `member`'s team is still casting its spell. A helper's visual channel on it does not
-        // end by itself (a persistent altar stays), so the helper has to let go.
-        bool IsDone(GameObject* go, Player const* member);
+        // A helper of `member`'s team channelling on the ownerless ritual `go` lets go: the
+        // ritual has gone off (GameObject::IsRitualFinished), or the player who started it
+        // stopped channelling. A helper's visual channel does not end by itself (a persistent
+        // altar stays), and a bot in it neither fights nor heals.
+        bool ShouldLeave(GameObject* go, Player const* member);
     }
 }
 

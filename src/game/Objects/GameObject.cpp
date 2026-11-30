@@ -779,6 +779,8 @@ void GameObject::RemoveUniqueUse(Player const* player)
     if (itr == m_UniqueUsers.end())
         return;
     m_UniqueUsers.erase(itr);
+    if (m_UniqueUsers.empty())
+        m_ritualFinished = false;
 
     if (GameObjectInfo const* info = GetGOInfo())
         // owner cancelled
@@ -804,6 +806,7 @@ void GameObject::FinishRitual()
 {
     std::unique_lock<std::shared_timed_mutex> guard(m_UniqueUsers_lock);
 
+    m_ritualFinished = true;
     if (GameObjectInfo const* info = GetGOInfo())
     {
         // take spell cooldown

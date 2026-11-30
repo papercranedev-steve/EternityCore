@@ -151,7 +151,7 @@ void TeamBotAI::LeaveRitualChannel()
         return;
     ObjectGuid const goGuid = channel->m_targets.getGOTargetGuid();
     GameObject* go = goGuid.IsEmpty() ? nullptr : me->GetMap()->GetGameObject(goGuid);
-    if (me->IsInCombat() || Commander::OpenRituals::IsDone(go, me))
+    if (me->IsInCombat() || Commander::OpenRituals::ShouldLeave(go, me))
         me->InterruptSpell(CURRENT_CHANNELED_SPELL);
 }
 

@@ -14,32 +14,37 @@ namespace OpenRituals
     bool IsOpen(GameObject* go)
     {
         if (!go || !go->IsInWorld() || go->GetGoType() != GAMEOBJECT_TYPE_SUMMONING_RITUAL || !go->GetOwnerGuid().IsEmpty() ||
-            go->GetGoState() == GO_STATE_ACTIVE)
+            go->GetGoState() == GO_STATE_ACTIVE || go->IsRitualFinished())
             return false;
         GameObjectInfo const* info = go->GetGOInfo();
         return info && info->summoningRitual.spellId && info->summoningRitual.reqParticipants > 1;
     }
 
-    bool IsDone(GameObject* go, Player const* member)
+    namespace
+    {
+        // A player of `member`'s team (on its map) channels on `go`.
+        bool PlayerChannelsOn(GameObject* go, Player const* member)
+        {
+            for (Player* other : Team::Members(member))
+            {
+                if (!other || !other->IsInWorld() || other->GetMap() != go->GetMap() ||
+                    (other->AI() && dynamic_cast<TeamBotAI*>(other->AI())))
+                    continue;
+                Spell const* channel = other->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+                if (channel && channel->m_targets.getGOTargetGuid() == go->GetObjectGuid())
+                    return true;
+            }
+            return false;
+        }
+    }
+
+    bool ShouldLeave(GameObject* go, Player const* member)
     {
         // (a warlock's portal has an owner: its object is deleted when the ritual ends, which ends the helpers' channel)
-        if (!go || !go->IsInWorld() || go->GetGoType() != GAMEOBJECT_TYPE_SUMMONING_RITUAL ||
-            !go->GetOwnerGuid().IsEmpty() || go->GetGoState() != GO_STATE_ACTIVE)
+        if (!go || !go->IsInWorld() || go->GetGoType() != GAMEOBJECT_TYPE_SUMMONING_RITUAL || !go->GetOwnerGuid().IsEmpty())
             return false;
-        GameObjectInfo const* info = go->GetGOInfo();
-        if (!info)
-            return false;
-        // (the first user casts the object's spell right as it turns active: still casting = not done)
-        for (Player* other : Team::Members(member))
-        {
-            if (!other || !other->IsInWorld() || other->GetMap() != go->GetMap())
-                continue;
-            Spell const* cast = other->GetCurrentSpell(CURRENT_GENERIC_SPELL);
-            if (cast && cast->m_spellInfo && cast->m_spellInfo->Id == info->summoningRitual.spellId &&
-                cast->m_targets.getGOTargetGuid() == go->GetObjectGuid())
-                return false;
-        }
-        return true;
+        // Gone off (a persistent altar keeps the channels), or the player who started it stopped.
+        return go->IsRitualFinished() || !PlayerChannelsOn(go, member);
     }
 
     std::vector<OpenRitual> Of(Player* anchor)
