@@ -67,6 +67,12 @@
  * the cap). harm includes expiryPoints spread over expiresInSec (FocusAssigner), so a kill
  * before the expiry gets all of it. Added to the benefit (Result::killValue) and counted as
  * filler damage in the mana rule below (harm points / the filler's points per damage).
+ * Only what the spell adds to the filler counts (user 2026-11-30, archaedas-20261130-172417: a
+ * Blizzard, 1130 of 3063 mana, on one Earthen Custodian that healed the boss: benefit 18.7
+ * of which kill value 17.6, cost 4.4, and the filler kills it as well). What comes off the kill value of n ticks is
+ * the best one target's kill value from the filler's own damage in the same time (max(GCD, n x
+ * period) x PartyMemberFacts::fillerDps). One enemy in the area is worth the damage it takes
+ * and no more; a pile is worth what the spell kills beyond the one the filler would.
  * Cone (AreaSpellFacts::coneArc, user 2026-11-29: Cone of Cold is an area spell too when it
  * kills): targets within the arc around Request::facing from `from` (SpellTags::InCone,
  * radius to their edge); the caster turns first.

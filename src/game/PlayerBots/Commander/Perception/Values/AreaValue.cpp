@@ -311,6 +311,9 @@ namespace AreaValue
         std::vector<Turning> turning;
         // Header "Kill value": killValue[n - 1] after n ticks; who dies at which tick.
         std::vector<float> killValue(count, 0.0f);
+        // What the filler's own damage would take off the best one of them in the same time: the
+        // kill value the spell adds is what it takes beyond that (header "Kill value").
+        std::vector<float> fillerKill(count, 0.0f);
         std::vector<std::pair<ObjectGuid, uint32>> deaths;
         for (Target const& t : targets)
         {
@@ -338,7 +341,12 @@ namespace AreaValue
                 damage[n - 1] += dealt;
                 healthAfter[n - 1] = hp;
                 if (harm > 0.0f && health > 0.0f)
+                {
                     killValue[n - 1] += harm * life * dealt / health;
+                    float const sec = std::max(Value::GCD_SEC, float(n) * spell.periodSec);
+                    float const filler = std::min(std::max(0.0f, health - otherPerSec * sec), self.fillerDps * sec);
+                    fillerKill[n - 1] = std::max(fillerKill[n - 1], harm * life * filler / health);
+                }
                 if (hp <= 0.0f && !deathTick)
                     deathTick = n;
             }
@@ -386,6 +394,8 @@ namespace AreaValue
             for (float& k : killValue)
                 k *= share;
         }
+        for (uint32 i = 0; i < count; ++i)
+            killValue[i] = std::max(0.0f, killValue[i] - fillerKill[i]);
 
         // Enemies on the caster already hit it from their walk on (a channel only: pushback).
         std::vector<Hitter> onMe;
