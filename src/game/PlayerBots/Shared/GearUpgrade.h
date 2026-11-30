@@ -6,7 +6,9 @@
  *
  * By fit, not by item level (user 2026-11-28): Shared/GearFit scores the item for the class and
  * the role the bot dresses for (stats, equip spells, armor, weapon damage, its suffix).
- *  - The bot can use it; body armor is of the best armor type it wears (no cloth on a warrior).
+ *  - The bot can use it; lighter body armor than the best type it wears never replaces a piece
+ *    of that best type (no cloth over a warrior's mail; healers excepted), but goes into an
+ *    empty slot or over another lighter piece when it scores higher (user 2026-11-30).
  *  - Per slot it may go to, the gain is its score over what it replaces: rings and trinkets
  *    the weaker one, a dual wielder's one-hand weapon the main or the off hand. A two-hand
  *    weapon replaces both hands; a one-hand weapon over a two-hand one counts the best off hand

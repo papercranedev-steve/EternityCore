@@ -54,10 +54,7 @@ namespace GearUpgrade
             return ITEM_SUBCLASS_ARMOR_CLOTH;
         }
 
-        // A healer wears any armor it can (a holy paladin's cloth and mail healing pieces, as
-        // Shared/RandomGear gives them): the score decides. Until 2026-11-28 only the heaviest
-        // armor here, so a healer never put on a lighter healing piece it looted.
-        bool Wearable(Player const* player, ItemPrototype const* proto, uint8 role)
+        bool Wearable(Player const* player, ItemPrototype const* proto)
         {
             if (!proto || (proto->Class != ITEM_CLASS_WEAPON && proto->Class != ITEM_CLASS_ARMOR))
                 return false;
@@ -67,10 +64,26 @@ namespace GearUpgrade
             // fishing poles and the like are not worn either (GearSources::IsOddity).
             if (GearSources::IsOddity(proto))
                 return false;
-            if (proto->Class == ITEM_CLASS_ARMOR && IsBodyArmor(proto->InventoryType) && role != ROLE_HEALER &&
-                proto->SubClass != BestArmor(player))
-                return false;
             return true;
+        }
+
+        bool IsLighterBodyArmor(Player const* player, ItemPrototype const* proto)
+        {
+            return proto->Class == ITEM_CLASS_ARMOR && IsBodyArmor(proto->InventoryType) &&
+                   proto->SubClass != BestArmor(player);
+        }
+
+        // A body armor piece lighter than the heaviest the player wears never replaces a piece of
+        // that heaviest armor, unless it heals (a holy paladin's cloth and mail healing pieces, as
+        // Shared/RandomGear gives them: the score decides). Into an empty slot, or over another
+        // lighter piece, the score decides for everyone: a level 4 warrior (mail) puts on cloth
+        // shoes and leather bracers from quests (until 2026-11-30 it refused them even with the
+        // slot empty, then picked quest rewards by price and sold them).
+        bool LighterArmorBlocked(Player const* player, ItemPrototype const* proto, uint8 role, Item const* worn)
+        {
+            if (role == ROLE_HEALER || !IsLighterBodyArmor(player, proto) || !worn)
+                return false;
+            return !IsLighterBodyArmor(player, worn->GetProto());
         }
 
         // Scores the item level decides between (see the header).
@@ -162,7 +175,7 @@ namespace GearUpgrade
                 if (item == self)
                     continue;
                 ItemPrototype const* proto = item->GetProto();
-                if (!FitsOffHand(c, proto) || !Wearable(c.player, proto, c.role))
+                if (!FitsOffHand(c, proto) || !Wearable(c.player, proto))
                     continue;
                 best = std::max(best, ScoreOf(c, proto, SuffixOf(item)));
             }
@@ -179,7 +192,7 @@ namespace GearUpgrade
             c.player = player;
             c.classId = player->GetClass();
             c.role = RoleOf(player);
-            if (!Wearable(player, proto, c.role))
+            if (!Wearable(player, proto))
                 return out;
             c.shieldTank = IsShieldTank(c.classId, c.role);
             if (c.shieldTank && proto->InventoryType == INVTYPE_2HWEAPON)
@@ -211,7 +224,11 @@ namespace GearUpgrade
                         mine += BestBagOffHand(c, self);
                 }
                 else
+                {
+                    if (LighterArmorBlocked(player, proto, c.role, WornAt(player, slot)))
+                        continue;
                     replaced = WornScore(c, slot);
+                }
 
                 float gain = mine - replaced;
                 if (mine <= 0.0f && replaced <= 0.0f && ScoredByItemLevel(proto))
