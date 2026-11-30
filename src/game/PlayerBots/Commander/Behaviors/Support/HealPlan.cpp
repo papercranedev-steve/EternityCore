@@ -206,7 +206,8 @@ namespace HealPlan
             a.boostHeld = true;
         }
 
-        if (t.chained)
+        // A chain goes on only while the gap now still takes one efficient heal (header "chain").
+        if (t.chained && missing >= minDeficit * (1.0f - OVERHEAL_MAX))
             a.need = Need::Chain;
         else
             a.need = missing >= a.deficit ? Need::Lift : Need::Rest;

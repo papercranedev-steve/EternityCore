@@ -36,8 +36,13 @@
  *             the boosted biggest heal x (1 - OVERHEAL_MAX) when that is at most max
  *             (2026-11-14, Divine Favor 2026-11-15). A HoT Swiftmend is about to eat
  *             (Target::waitDeficit): at least its deficit, at most max.
- *   chain     the last heal went to this target and ended just now: keep healing it until the
- *             next heal would overheal by more than OVERHEAL_MAX, then rest.
+ *   chain     the last heal went to this target and ended just now: keep healing it while the
+ *             health missing now is at least the efficient heal x (1 - OVERHEAL_MAX) (the
+ *             deficit's min), then rest until the deficit. User 2026-11-30,
+ *             angerforge-20261130-160625: with "until the next heal would overheal", the incoming
+ *             damage during each cast kept a near-full boss tank chained for 8 s in a lift + rest
+ *             fight (rest window 6 s), Greater Heal after Greater Heal at 230-300 missing.
+ *             A steady healer: the chain only orders the targets (below).
  *
  * Emergency-only options (Option::emergencyOnly) count only for an emergency: not for the
  * deficit, a lift, a chain or a non-instant boost.
