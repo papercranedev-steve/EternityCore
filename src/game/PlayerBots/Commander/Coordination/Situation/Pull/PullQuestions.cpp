@@ -56,7 +56,7 @@ namespace PullQuestions
             }
             if (q.kind == PullAskKind::Area)
             {
-                Camps::RememberAnswer(plan.autoClear.camps, q.entries, q.where, yes, nowMs);
+                Camps::RememberAnswer(plan.autoClear.camps, q.entries, q.where, yes, q.forQuest, nowMs);
                 Note(plan, yes ? "You want that camp cleared." : "Leaving that camp alone.");
                 return;
             }
@@ -169,6 +169,8 @@ namespace PullQuestions
         for (PackCreature const& c : areaPack->members)
             asked.pack.push_back(c.guid);
         asked.entries = Camps::EntriesOf(*areaPack);
+        asked.forQuest = std::any_of(areaPack->members.begin(), areaPack->members.end(),
+            [](PackCreature const& c) { return c.questNeeded; });
         asked.where = areaPack->center;
     }
 

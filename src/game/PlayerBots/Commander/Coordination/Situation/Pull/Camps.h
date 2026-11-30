@@ -9,6 +9,9 @@
  * CAMP_FORGET_YD from all its spots.
  *   a fight he started there (LeaderActivityFacts::engaged): pulled STARTED_MEMORY_MS from his last
  *   his answer to "clear them?": pulled / left alone ANSWER_MEMORY_MS
+ * Remembered while a member's quest needed its kinds (CampMemory::forQuest): "pulled" holds only
+ * while the quest still needs them (PackJudge); a fight of his there with no quest need makes
+ * it a camp he wants for itself.
  */
 
 #ifndef MANGOS_COMMANDER_PULL_CAMPS_H
@@ -38,7 +41,7 @@ namespace Commander
         void Forget(std::vector<CampMemory>& camps, Position3 const& leaderPos, uint32 nowMs);
         void RememberFight(std::vector<CampMemory>& camps, LeaderEngage const& fight, uint32 nowMs);
         void RememberAnswer(std::vector<CampMemory>& camps, std::vector<uint32> const& entries, Position3 const& where,
-                            bool clear, uint32 nowMs);
+                            bool clear, bool forQuest, uint32 nowMs);
         std::vector<uint32> EntriesOf(PackFacts const& pack);
     }
 }

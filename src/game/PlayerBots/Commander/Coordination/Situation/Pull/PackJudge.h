@@ -4,7 +4,7 @@
  *
  *   Pull     it comes anyway (PackCreature::comesAnyway), he has it selected (not an elite), a
  *            quest of a member still needs it (questNeeded; not an elite), or its camp is one
- *            he wants (Camps.h).
+ *            he wants (Camps.h; one wanted for a quest only while the quest still needs it).
  *   Ask      elites a quest needs or he selected (also while he travels); while he wanders
  *            (LeaderActivityFacts::wanders): packs that give experience and start fights.
  *   Exclude  bosses, other players' (tapped, claimed), more than MAX_LEVEL_ABOVE over him, a camp

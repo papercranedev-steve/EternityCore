@@ -28,6 +28,9 @@ namespace PackJudge
 
         // A camp he fought himself or answered about (also "别管" for a quest's elites).
         camp = Camps::Find(in.camps, pack);
+        // (a camp pulled for a quest that no longer needs it: judged as if never remembered)
+        if (camp >= 0 && in.camps[camp].pull && in.camps[camp].forQuest && !quest)
+            camp = -1;
         if (camp >= 0)
             return in.camps[camp].pull ? Verdict::Pull : Verdict::Exclude;
         if (quest || selected)

@@ -64,6 +64,8 @@ namespace Camps
             if (c.byPlayer && Has(c.entries, fight.entries.front()) && Near(c, fight.pos))
             {
                 c.untilMs = nowMs + STARTED_MEMORY_MS;
+                // (fighting them with no quest needing them: he wants the camp for itself)
+                c.forQuest = c.forQuest && fight.questNeeded;
                 if (c.spots.size() < MAX_CAMP_SPOTS)
                     c.spots.push_back(fight.pos);
                 return;
@@ -73,17 +75,19 @@ namespace Camps
         fresh.spots.push_back(fight.pos);
         fresh.pull = true;
         fresh.byPlayer = true;
+        fresh.forQuest = fight.questNeeded;
         fresh.untilMs = nowMs + STARTED_MEMORY_MS;
         camps.insert(camps.begin(), std::move(fresh));
     }
 
     void RememberAnswer(std::vector<CampMemory>& camps, std::vector<uint32> const& entries, Position3 const& where,
-                        bool clear, uint32 nowMs)
+                        bool clear, bool forQuest, uint32 nowMs)
     {
         CampMemory camp;
         camp.entries = entries;
         camp.spots.push_back(where);
         camp.pull = clear;
+        camp.forQuest = forQuest;
         camp.untilMs = nowMs + ANSWER_MEMORY_MS;
         camps.insert(camps.begin(), std::move(camp));
     }

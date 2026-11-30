@@ -1479,6 +1479,7 @@ namespace Commander
     {
         ObjectGuid creature;
         std::vector<uint32> entries;    // the kinds of its pack
+        bool questNeeded = false;       // a member's quest needed one of its pack (PackCreature::questNeeded)
         Position3 pos;                  // where it stood
     };
 

@@ -297,6 +297,7 @@ namespace Commander
         std::vector<ObjectGuid> pack;   // the pack it is about
         std::vector<NotReadyMember> notReady;   // NotReady: who has nothing to drink
         std::vector<uint32> entries;    // Area: its kinds (the camp the answer is about)
+        bool forQuest = false;          // Area: a member's quest needed one of them (CampMemory::forQuest)
         Position3 where;                // Area: its centre
         uint32 sinceMs = 0;
         // The asker showed it to the player (CommanderMgr::MarkPullQuestionShown). One that
@@ -314,6 +315,9 @@ namespace Commander
         std::vector<Position3> spots;
         bool pull = false;              // "清" / he fought them himself; false: "别管"
         bool byPlayer = false;          // he started a fight there (else his answer)
+        // Remembered while a member's quest needed its kinds: a "pull" lasts only while it still
+        // does (PackJudge; quest done = the camp is judged as if never remembered).
+        bool forQuest = false;
         uint32 untilMs = 0;
     };
 

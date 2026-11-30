@@ -82,6 +82,8 @@ namespace Commander
                 }
                 m_watched.creature = c.guid;
                 m_watched.entries = EntriesOf(pack);
+                m_watched.questNeeded = std::any_of(pack.members.begin(), pack.members.end(),
+                    [](PackCreature const& m) { return m.questNeeded; });
                 m_watched.pos = c.pos;
                 return;
             }
