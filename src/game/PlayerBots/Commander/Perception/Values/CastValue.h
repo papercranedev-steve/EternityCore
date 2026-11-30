@@ -79,6 +79,10 @@ namespace Commander
         // (EventAI health events only near their threshold) and its last cast this fight.
         CastValue PlannedCast(WorldModel const& world, EnemyFacts const& enemy);
 
+        // Seconds from the start of `spellId` (spell profile) to its end: the cast time, a
+        // channel's duration. 0 when unknown or instant.
+        float CastSecOf(uint32 spellId);
+
         // Benefit of interrupting the enemy's current cast (or, when it is not casting,
         // PlannedCast for planning), times the chance it lives long enough to complete it.
         // A live channel is worth the part still to come (castRemainingMs / castTotalMs).

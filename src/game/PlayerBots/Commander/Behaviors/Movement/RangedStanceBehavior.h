@@ -86,6 +86,11 @@
  * a spell cast on the enemy): only cells within the control's range of that enemy (less
  * CONTROL_RANGE_MARGIN_YD) first, any cell when none passes (CrowdControlBehavior walks it
  * back in range; 2026-11-29, kromcrush-20261129-213515).
+ * Primary of a planned interrupt duty (TeamPlan::interrupts, not casting now; user
+ * 2026-11-30): every cell and the spot here also cost the caster out of the interrupt's reach
+ * (its range + the caster's bounding radius - INTERRUPT_RANGE_MARGIN_YD), priced by
+ * StandLoss::InterruptReachLoss (the walk in once the cast starts, the whole duty when that
+ * walk ends after the cast); the move's reason "out of reach of its interrupt duty".
  * The spot here costs its exposure + its sight margin (in reach only); the move's reason
  * "sees the victim only narrowly" when the margin saved more than the exposure.
  * Line of sight as the spell checks it (SightCache::Live: collision height to target + 1 yd;
@@ -132,6 +137,8 @@ namespace Commander
         static constexpr uint32 HOLD_EXTRA_MS = 500;
         // A spot kept this far inside its control duty's range (header "Where").
         static constexpr float CONTROL_RANGE_MARGIN_YD = 3.0f;
+        // A spot kept this far inside its planned interrupt's range (header).
+        static constexpr float INTERRUPT_RANGE_MARGIN_YD = 2.0f;
 
         char const* GetId() const override { return "rangedstance"; }
         bool AppliesTo(TeamBotAI const* bot) const override;

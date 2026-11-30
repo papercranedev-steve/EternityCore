@@ -82,7 +82,9 @@ namespace RangedSpot
                     s.anchor = SpotCost::Walk(world, self, AnchorWalkYd(q, c.pos) * PATH_FACTOR / speed);
                 if (q.lockout)
                     s.lockout = StandLoss::LockoutLoss(world, self, c.pos, horizon);
-                s.loss = SpotCost::Walk(world, self, s.walkSec) + s.exposure + s.sight + s.guard + s.anchor + s.lockout;
+                if (q.interrupt)
+                    s.interrupt = StandLoss::InterruptReachLoss(world, self, *q.interrupt, c.pos);
+                s.loss = SpotCost::Walk(world, self, s.walkSec) + s.exposure + s.sight + s.guard + s.anchor + s.lockout + s.interrupt;
                 s.viewed = field.SeesEstimate(q.at, c.pos);
                 s.taken = c.taken;
                 s.reached = c.reached;

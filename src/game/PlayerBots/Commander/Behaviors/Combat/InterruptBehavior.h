@@ -5,6 +5,10 @@
  *
  *  Primary - interrupt as soon as the cast is seen. Melee primaries out of range switch
  *            to the caster so the original chase logic brings them in.
+ *  Step in - a ranged primary (not the tank) out of range walks straight towards the caster
+ *            to STEP_MARGIN_YD inside its longest ready interrupt's range (user 2026-11-30;
+ *            InterruptAssigner made it primary only when that walk ends before the cast).
+ *            Before the cast, RangedStanceBehavior keeps a planned primary in reach.
  *  Backup  - interrupt when the primary cannot (controlled, no ready ability that the enemy
  *            is not immune to, busy casting, gone) or the cast is past BACKUP_AFTER_PROGRESS.
  *  Abilities the enemy is immune to (CastValues::CanStop) are never proposed; each ability's
@@ -32,6 +36,9 @@ namespace Commander
         // Own cast: from its end to the interrupt going out (the next frame's bot update and
         // the cast). An enemy cast ending sooner than own cast left + this is missed by waiting.
         static constexpr uint32 CAST_BREAK_SLACK_MS = 300;
+        // Ranged primary out of range: walks to this far inside the range (header "Step in").
+        static constexpr float STEP_MARGIN_YD = 2.0f;
+        static constexpr uint32 STEP_HOLD_EXTRA_MS = 300;
 
         char const* GetId() const override { return "interrupt"; }
         bool AppliesTo(TeamBotAI const* bot) const override;

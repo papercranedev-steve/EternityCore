@@ -30,6 +30,7 @@ namespace Commander
             bool live = false;
             CastValue cast;
             uint8 category = 0;
+            float castSec = 0.0f;       // planned: the cast's time once it starts (0 = unknown)
         };
 
         // The doctrine stamped `enemy` NoMez and `a` leaves a control that ends on the next hit
@@ -130,14 +131,20 @@ namespace Commander
                 }
                 c.score = score;
 
-                // A 3 s cast and a melee 20 yards away: it arrives after the cast (scenario 2, 3.5 item 2).
-                if (target.live && outOfRange > 0.0f && !noSight && !notInFront && !failing)
+                // A 3 s cast and a melee 20 yards away: it arrives after the cast (scenario 2, 3.5
+                // item 2). Planned too (user 2026-11-30): the primary picked before the cast must
+                // reach it within its cast time once it starts.
+                bool const ranged = a.maxRange > WorldModelBuilder::MELEE_INTERRUPT_RANGE;
+                // A planned ranged damage dealer takes a spot with the caster in reach
+                // (RangedStanceBehavior, InterruptDuty::plannedCastSec): no walk to count.
+                bool const placed = !target.live && ranged && m.role == ROLE_RANGE_DPS;
+                float const windowSec = target.live ? e.castRemainingMs / 1000.0f : target.castSec;
+                if (outOfRange > 0.0f && !noSight && !notInFront && !failing && !placed && (target.live || windowSec > 0.0f))
                 {
-                    // Only a melee interrupt of a bot that is not the tank walks to the caster
-                    // (InterruptBehavior "go to caster"); the others wait where they are.
-                    bool const walks = a.maxRange <= WorldModelBuilder::MELEE_INTERRUPT_RANGE && m.role != ROLE_TANK;
+                    // A bot that is not the tank walks in once the cast runs (InterruptBehavior
+                    // "go to caster": melee chase it, ranged step into range); the tank stays.
                     float const reachSec = outOfRange / CastValues::RUN_YARDS_PER_SEC + InterruptAssigner::REACTION_SEC;
-                    c.canBePrimary = walks && reachSec <= e.castRemainingMs / 1000.0f;
+                    c.canBePrimary = m.role != ROLE_TANK && reachSec <= windowSec;
                 }
                 out.push_back(c);
             }
@@ -173,6 +180,8 @@ namespace Commander
                 c.category = e.castCategory;
             else if (std::shared_ptr<SpellProfile const> p = sProfileStore.GetSpell(c.cast.spellId))
                 c.category = uint8(p->category);
+            if (!c.live)
+                c.castSec = CastValues::CastSecOf(c.cast.spellId);
 
             // Live casts first, most valuable first, shortest remaining time first (DutyAllocator
             // order). By value, not by category: one interrupter must kick the sleep on the healer
@@ -222,7 +231,6 @@ namespace Commander
             r.group = next.enemy;
             r.spellId = next.spellId;
             r.points = next.points;
-            r.waitSec = next.waitSec;
             bool safe = false;      // a cover that is back before it comes: spending it loses nothing
             for (PartyMemberFacts const& m : world.party)
             {
@@ -232,8 +240,7 @@ namespace Commander
                 {
                     // On cooldown now: counted on only when it is back before the cast can come
                     // (it cannot be spent now, so it is never `spent`: the reserve loses
-                    // nothing while it stands, ReserveLoss). Its owner keeps the power for it
-                    // (TeamBotAI::IsHeldFromRotation).
+                    // nothing while it stands, ReserveLoss).
                     bool const back = !a.ready && a.readyInMs != InterruptAbility::NOT_SOON &&
                                       float(a.readyInMs) / 1000.0f <= next.waitSec;
                     if ((!a.ready && !back) || !CastValues::CanStop(a, *e) || !DoctrineForbids(plan, a, e->guid).empty() ||
@@ -254,9 +261,11 @@ namespace Commander
         }
     }
 
-    void InterruptAssigner::Apply(WorldModel const& /*world*/, std::vector<DutyResult> const& results, TeamPlan& plan) const
+    void InterruptAssigner::Apply(WorldModel const& world, std::vector<DutyResult> const& results, TeamPlan& plan) const
     {
         std::vector<InterruptDuty> duties;
+        std::vector<CastValues::ExpectedCast> expected;
+        bool expectedBuilt = false;
         for (DutyResult const& r : results)
         {
             if (r.kind != DutyKind::Interrupt)
@@ -265,10 +274,27 @@ namespace Commander
             duty.enemy = r.target;
             duty.castingNow = r.now;
             duty.category = r.detail;
+            duty.points = r.points;
             duty.primary = r.primary;
             duty.primarySpellId = r.primarySpellId;
             duty.backup = r.backup;
             duty.backupSpellId = r.backupSpellId;
+            // Planned: the cast Offer valued (InterruptBenefit = PlannedCast while it does not
+            // cast), its cast time and its repeat delay left (ExpectedCasts).
+            if (!r.now && !r.primary.IsEmpty())
+                if (EnemyFacts const* e = world.FindEnemy(r.target))
+                {
+                    duty.plannedSpellId = CastValues::InterruptBenefit(world, *e).spellId;
+                    duty.plannedCastSec = CastValues::CastSecOf(duty.plannedSpellId);
+                    if (!expectedBuilt)
+                    {
+                        expected = CastValues::ExpectedCasts(world);
+                        expectedBuilt = true;
+                    }
+                    for (CastValues::ExpectedCast const& x : expected)
+                        if (x.enemy == r.target && x.spellId == duty.plannedSpellId && x.waitSec > 0.0f)
+                            duty.dueAtMs = world.refreshedAtMs + uint32(x.waitSec * 1000.0f);
+                }
             duties.push_back(duty);
         }
         plan.interrupts = std::move(duties);

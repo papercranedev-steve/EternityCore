@@ -535,14 +535,23 @@ namespace WorldModelBuilder
             Powers const powerType = Powers(spell->powerType);
             a.powerType = uint8(powerType);
             a.powerCost = powerType == POWER_HEALTH ? 0 : Spell::CalculatePowerCost(spell, me, nullptr, nullptr, false);
-            // Everything but the cooldown: power, form, not asleep / stunned, not silenced for
-            // a spell that silence blocks (Kick still works).
-            bool const usable = (powerType == POWER_HEALTH || me->GetPower(powerType) >= a.powerCost) &&
-                                spell->GetErrorAtShapeshiftedCast(me->GetShapeshiftForm()) == SPELL_CAST_OK &&
-                                !f.controlled && !(f.silenced && spell->PreventionType == SPELL_PREVENTION_TYPE_SILENCE);
-            a.ready = usable && me->IsSpellReady(spell);
+            // Everything but the cooldown and the power: form, not asleep / stunned, not silenced
+            // for a spell that silence blocks (Kick still works).
+            bool const free = spell->GetErrorAtShapeshiftedCast(me->GetShapeshiftForm()) == SPELL_CAST_OK &&
+                              !f.controlled && !(f.silenced && spell->PreventionType == SPELL_PREVENTION_TYPE_SILENCE);
+            uint32 const power = powerType == POWER_HEALTH ? 0 : me->GetPower(powerType);
+            bool const enough = powerType == POWER_HEALTH || power >= a.powerCost;
+            a.ready = free && enough && me->IsSpellReady(spell);
+            // Ready in: the cooldown left, and energy short of its cost comes back at
+            // ENERGY_PER_SEC (a rogue at 10 energy kicks a 3.5 s heal); rage and mana do not
+            // come back at a known pace.
             int32 const left = me->GetSpellCooldownLeft(spell);
-            a.readyInMs = a.ready ? 0 : (usable && left > 0 ? uint32(left) : InterruptAbility::NOT_SOON);
+            uint32 inMs = left > 0 ? uint32(left) : 0;
+            if (!enough)
+                inMs = powerType == POWER_ENERGY
+                    ? std::max(inMs, uint32(float(a.powerCost - power) * 1000.0f / ENERGY_PER_SEC))
+                    : InterruptAbility::NOT_SOON;
+            a.readyInMs = a.ready ? 0 : (free && inMs > 0 ? inMs : InterruptAbility::NOT_SOON);
             f.interrupts.push_back(a);
         }
 

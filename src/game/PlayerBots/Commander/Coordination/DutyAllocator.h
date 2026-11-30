@@ -157,9 +157,6 @@ namespace Commander
         ObjectGuid group;
         uint32 spellId = 0;             // the cast expected (log)
         float points = 0.0f;
-        // Seconds before it can come (its repeat delay; 0 = any time): the covers' owners keep
-        // the power for it from POWER_KEEP_SEC before (Constraints::PowerKept). Not used here.
-        float waitSec = 0.0f;
         std::vector<Cover> covers;
     };
 

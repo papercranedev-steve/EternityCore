@@ -5,6 +5,7 @@
 #include "Commander/Perception/Values/Exposure.h"
 #include "Commander/Perception/Values/SpotCost.h"
 #include "Commander/Perception/Values/ValueModel.h"
+#include "Commander/Perception/Values/CastValue.h"
 #include "Commander/Perception/Profiles/SpellProfile.h"
 #include "Commander/Perception/Profiles/CreatureProfile.h"
 #include "Commander/Perception/Profiles/ProfileStore.h"
@@ -14,6 +15,7 @@
 #include "ScriptMgr.h"          // ScriptCommands.h: TARGET_T_x (creature_spells castTarget)
 #include "SpellMgr.h"
 #include <algorithm>
+#include <cmath>
 
 namespace Commander
 {
@@ -214,6 +216,19 @@ namespace StandLoss
     float RangedHorizonSec(WorldModel const& world)
     {
         return std::max(1.0f, std::min(HORIZON_SEC, Value::FightRemainingSec(world)));
+    }
+
+    float InterruptReachLoss(WorldModel const& world, PartyMemberFacts const& member, InterruptReach const& r, Position3 const& p)
+    {
+        float const dx = p.x - r.at.x;
+        float const dy = p.y - r.at.y;
+        float const out = std::sqrt(dx * dx + dy * dy) - r.reachYd;
+        if (out <= 0.0f || r.points <= 0.0f)
+            return 0.0f;
+        float const walkSec = out / CastValues::RUN_YARDS_PER_SEC + INTERRUPT_REACTION_SEC;
+        if (r.castSec > 0.0f && walkSec > r.castSec)
+            return r.points;
+        return std::min(r.points, Value::LostAction(world, member, walkSec));
     }
 
     bool Blocked(std::vector<HazardZone> const& zones, uint8 roleBit, Position3 const& p)

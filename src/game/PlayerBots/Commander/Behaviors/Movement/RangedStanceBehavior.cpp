@@ -236,7 +236,32 @@ namespace Commander
         // In reach of an enemy's interrupt aimed at a random caster (StandLoss::LockoutLoss,
         // Tortheldrin's Counterspell), in the fight like the exposure.
         float const lockoutHere = useExposure ? StandLoss::LockoutLoss(world, *self, here, StandLoss::RangedHorizonSec(world)) : 0.0f;
-        float const lossHere = exposureHere + sightHere + guardHere + anchorHere + lockoutHere;
+        // The caster of its planned interrupt duty in the interrupt's reach (header), in the
+        // fight like the exposure.
+        StandLoss::InterruptReach interruptReach;
+        bool hasInterruptReach = false;
+        if (useExposure)
+            for (InterruptDuty const& d : plan.interrupts)
+            {
+                if (d.castingNow || d.primary != self->guid)
+                    continue;
+                EnemyFacts const* caster = world.FindEnemy(d.enemy);
+                if (!caster)
+                    continue;
+                for (InterruptAbility const& a : self->interrupts)
+                    if (a.spellId == d.primarySpellId)
+                    {
+                        interruptReach.at = caster->pos;
+                        interruptReach.reachYd = std::max(1.0f, a.maxRange + caster->boundingRadius - INTERRUPT_RANGE_MARGIN_YD);
+                        interruptReach.castSec = d.plannedCastSec;
+                        interruptReach.points = d.points;
+                        hasInterruptReach = true;
+                    }
+                if (hasInterruptReach)
+                    break;
+            }
+        float const interruptHere = hasInterruptReach ? StandLoss::InterruptReachLoss(world, *self, interruptReach, here) : 0.0f;
+        float const lossHere = exposureHere + sightHere + guardHere + anchorHere + lockoutHere + interruptHere;
         // The spot here is still good (header "When"): a cell must save more than the margin.
         bool const hereValid = !unsafe && (inReach || placed);
         float const margin = SpotCost::Walk(world, *self, MOVE_MARGIN_SEC);
@@ -267,6 +292,7 @@ namespace Commander
         q.anchor = anchorQuery.anchor;
         q.anchorFreeYd = anchorQuery.anchorFreeYd;
         q.lockout = useExposure;
+        q.interrupt = hasInterruptReach ? &interruptReach : nullptr;
         q.unsafe = unsafe;
         // The hard line (SafeRoute::TIGHT_MARGIN): in the fight, the victim out of range or sight
         // and no cell on the preferred line (stockade-20261114-203133: the mage stood in the
@@ -336,6 +362,8 @@ namespace Commander
                 p.reason = backup ? "victim out of reach, no walk of the area phase" :
                            inDeadZone ? "inside the minimum range of its attack" :
                            !inReach ? (found.tight ? "victim out of range or sight (spot on the hard line)" : "victim out of range or sight") :
+                           interruptHere - s.interrupt > std::max({ lockoutHere - s.lockout, guardHere - s.guard, sightHere - s.sight, exposureHere - s.exposure }) ?
+                               "out of reach of its interrupt duty" :
                            lockoutHere - s.lockout > std::max({ guardHere - s.guard, sightHere - s.sight, exposureHere - s.exposure }) ?
                                "in reach of an enemy's interrupt" :
                            guardHere - s.guard > std::max(sightHere - s.sight, exposureHere - s.exposure) ? "stand with the healer" :
@@ -343,7 +371,7 @@ namespace Commander
                 // Out of reach: it cannot do its job for the rest of the fight (SpotCost::OutOfReach).
                 // Plus the exposure, sight margin, walk to the healer and interrupt reach it saves.
                 float benefit = inReach ? 0.0f : SpotCost::OutOfReach(world, *self);
-                benefit += std::max(0.0f, lossHere - s.exposure - s.sight - s.guard - s.lockout);
+                benefit += std::max(0.0f, lossHere - s.exposure - s.sight - s.guard - s.lockout - s.interrupt);
                 p.SetValue(benefit, SpotCost::Walk(world, *self, walkSec));
             }
             out.push_back(p);

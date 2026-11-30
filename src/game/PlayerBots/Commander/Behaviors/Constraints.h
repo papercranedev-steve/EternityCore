@@ -97,9 +97,15 @@ namespace Commander
         // The power of such an interrupt (user 2026-11-30, thaurissan-20261130-140120: the rogue
         // spent 60 energy on Backstab 0.2 s before Kick came back, Moira's heal landed): `spell`
         // costs the power an interrupt of `bot` needs and would leave less than its cost, while
-        // the bot holds a live interrupt duty with it (ready or back before the cast ends) or
-        // it covers a cast that can come within POWER_KEEP_SEC (DutyReserve::waitSec). Never
-        // for the bot's own interrupts. For the class rotations, as InterruptKept.
+        //  - the bot is primary or backup of a live interrupt duty with it (ready or back
+        //    before the cast ends), or
+        //  - it is the primary of a planned duty (one bot per caster, not every bot that could
+        //    stop it; user 2026-11-30) whose cast can come within the time the power takes to
+        //    come back (InterruptDuty::dueAtMs): energy at WorldModelBuilder::ENERGY_PER_SEC
+        //    plus InterruptAssigner::REACTION_SEC, rage and mana POWER_KEEP_SEC. Not a bot that
+        //    holds the enemies (FUNCTION_HOLD: its rage is its threat), and not for a cast that
+        //    can come any time (dueAtMs 0 or passed: the live duty keeps it once it starts).
+        // Never for the bot's own interrupts. For the class rotations, as InterruptKept.
         static constexpr float POWER_KEEP_SEC = 3.0f;
         char const* PowerKept(TeamBotAI const* bot, WorldModel const& world, TeamPlan const& plan, SpellEntry const* spell);
 

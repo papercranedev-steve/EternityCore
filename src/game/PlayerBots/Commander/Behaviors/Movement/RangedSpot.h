@@ -19,7 +19,8 @@
  *  - loss per cell: SpotCost::Walk + Exposure::LossAt (Query::turnable) + SightMargin::LossAt
  *    (Query::points) + the walk to the healer under a lasting aura (Query::guard,
  *    StandLoss::GUARD_YD) + the walk to the boss module's place (Query::anchor) + the reach of
- *    enemies' interrupts (Query::lockout, StandLoss::LockoutLoss); cells estimated in sight of `at` first (PositionField::SeesEstimate),
+ *    enemies' interrupts (Query::lockout, StandLoss::LockoutLoss) + the caster of its own
+ *    planned interrupt out of reach (Query::interrupt, StandLoss::InterruptReachLoss); cells estimated in sight of `at` first (PositionField::SeesEstimate),
  *    each part by loss, equally good cells shared out (FieldSpots::PreferFree).
  *  - one pass in that order: this bot's own idle scan, paths that failed a moment ago skipped
  *    (SightCache::PathFailed), cells the bot stood on and did not see `at` from
@@ -70,7 +71,8 @@ namespace Commander
             float guard = 0.0f;     // points: the walk to the healer (Query::guard, StandLoss::GUARD_YD)
             float anchor = 0.0f;    // points: the walk to the anchor (Query::anchor)
             float lockout = 0.0f;   // points: StandLoss::LockoutLoss there (Query::lockout)
-            float loss = 0.0f;      // points: SpotCost::Walk + exposure + sight + guard + anchor + lockout, lower first
+            float interrupt = 0.0f; // points: StandLoss::InterruptReachLoss there (Query::interrupt)
+            float loss = 0.0f;      // points: SpotCost::Walk + exposure + sight + guard + anchor + lockout + interrupt, lower first
             bool viewed = false;    // PositionField::SeesEstimate from `at`
             bool taken = false;     // FieldSpots::Spot::taken
             bool reached = true;    // FieldSpots::Spot::reached
@@ -95,6 +97,8 @@ namespace Commander
             float anchorFreeYd = 0.0f;
             // Price the reach of enemies' interrupts aimed at a random caster (StandLoss::LockoutLoss).
             bool lockout = false;
+            // The caster of the bot's planned interrupt duty (StandLoss::InterruptReachLoss); null = none.
+            StandLoss::InterruptReach const* interrupt = nullptr;
             bool unsafe = false;        // the bot stands in an idle creature's reach: the walk starts inside it
             bool mayTighten = false;    // the hard line when nothing on the preferred one
             bool hereValid = false;     // header: a cell must save more than `margin` on `lossHere`

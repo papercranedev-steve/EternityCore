@@ -42,9 +42,12 @@ namespace Commander
         // IsFailingCast): never primary, last choice as backup, until a cast of it goes out or
         // the failures are BotDirectives::CAST_FAILURE_MEMORY_MS old.
         static constexpr float SCORE_FAILING = -5.0f;
-        // Live cast out of range: primary only for a bot that walks in (a melee ability of a
-        // bot that is not the tank, InterruptBehavior "go to caster") and only if walking in
-        // plus this reaction time ends before the cast does (it can still be backup).
+        // Out of range: primary only for a bot that walks in (not the tank: InterruptBehavior
+        // "go to caster" for melee, "step in" for ranged) and only if walking in plus this
+        // reaction time ends before the cast does: the time left of a live cast, the planned
+        // cast's whole cast time (InterruptDuty::plannedCastSec; unknown: no limit). Planned,
+        // a ranged damage dealer counts as in reach (RangedStanceBehavior keeps the caster in
+        // its range). It can still be backup.
         static constexpr float REACTION_SEC = 0.5f;
 
         char const* GetId() const override { return "interrupt"; }

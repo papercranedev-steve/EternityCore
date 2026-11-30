@@ -123,6 +123,23 @@ namespace StandLoss
     // as the healer's HealerWeights::horizon.
     float RangedHorizonSec(WorldModel const& world);
 
+    // The caster of a planned interrupt duty of a member (user 2026-11-30: the primary stood
+    // too far to stop the cast once it came): its position, the interrupt's reach (yards,
+    // 2D), how long the cast runs once it starts and what stopping it is worth.
+    struct InterruptReach
+    {
+        Position3 at;
+        float reachYd = 0.0f;
+        float castSec = 0.0f;
+        float points = 0.0f;
+    };
+    // Points `member` loses standing at `p`: 0 within reachYd; beyond it the walk in once the
+    // cast starts (yards out / CastValues::RUN_YARDS_PER_SEC + INTERRUPT_REACTION_SEC, the
+    // assigner's InterruptAssigner::REACTION_SEC; Value::LostAction, at most `points`), or
+    // the whole `points` when that walk ends after the cast (castSec 0 = unknown: the walk).
+    float const INTERRUPT_REACTION_SEC = 0.5f;
+    float InterruptReachLoss(WorldModel const& world, PartyMemberFacts const& member, InterruptReach const& r, Position3 const& p);
+
     struct HealerWeights
     {
         float speed = 7.0f;

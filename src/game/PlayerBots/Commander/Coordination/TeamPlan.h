@@ -981,6 +981,15 @@ namespace Commander
         uint32 backupSpellId = 0;
         bool castingNow = false;     // enemy has an interruptible cast in progress
         uint8 category = 0;          // CastCategory of the current or last cast
+        float points = 0.0f;         // what stopping the cast is worth (the need's points)
+        // Planned (not castingNow): the cast expected (CastValues::PlannedCast), its cast time
+        // (the time a bot has to reach the caster once it starts: RangedStanceBehavior's
+        // interrupt reach) and when it can come at the earliest (WorldTimer ms, its repeat
+        // delay; 0 = any time). The primary keeps its interrupt's power only shortly before
+        // that (Constraints::PowerKept).
+        uint32 plannedSpellId = 0;
+        float plannedCastSec = 0.0f;
+        uint32 dueAtMs = 0;
     };
 
     // Enemy the damage dealers kill first (FocusAssigner). Empty enemy = no focus.

@@ -655,6 +655,12 @@ namespace CastValues
         return cost + worst;
     }
 
+    float CastSecOf(uint32 spellId)
+    {
+        std::shared_ptr<SpellProfile const> p = spellId ? sProfileStore.GetSpell(spellId) : nullptr;
+        return p ? CastSec(*p) : 0.0f;
+    }
+
     float InterruptActionCost(WorldModel const& world, PartyMemberFacts const& who,
                               InterruptAbility const& ability, EnemyFacts const& enemy)
     {

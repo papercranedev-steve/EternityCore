@@ -53,6 +53,9 @@ namespace WorldModelBuilder
     // tank stood 6 yd off a loose enemy, the brain counted it in Taunt range and nobody walked
     // in (strat-20261108-200046).
     float const COMBAT_RANGE = 2.5f;
+    // Energy a rogue (or cat) gets back per second (20 per 2 s regen tick): an interrupt short
+    // of energy is ready in (cost - energy) / this (InterruptAbility::readyInMs).
+    float const ENERGY_PER_SEC = 10.0f;
 
     // Party members, pets, allies, enemies and their threat lists. No grid search: allies come
     // from the last scan (allyCandidates), the previous allies, and the threat lists of enemies.

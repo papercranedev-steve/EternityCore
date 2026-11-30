@@ -9,6 +9,7 @@
 #include "Spell.h"
 #include "SpellMgr.h"
 #include <algorithm>
+#include <cmath>
 
 namespace Commander
 {
@@ -78,6 +79,41 @@ namespace Commander
                 return false;
             return std::any_of(m->interrupts.begin(), m->interrupts.end(),
                 [&enemy](InterruptAbility const& a) { return a.ready && CastValues::CanStop(a, enemy); });
+        }
+
+        // The ready ranged ability (beyond MELEE_ABILITY_RANGE) with the longest range that stops
+        // `enemy`, or null.
+        InterruptAbility const* LongestReady(std::vector<InterruptAbility> const& abilities, EnemyFacts const& enemy)
+        {
+            InterruptAbility const* best = nullptr;
+            for (InterruptAbility const& a : abilities)
+                if (a.ready && a.maxRange > InterruptBehavior::MELEE_ABILITY_RANGE && CastValues::CanStop(a, enemy) &&
+                    (!best || a.maxRange > best->maxRange))
+                    best = &a;
+            return best;
+        }
+
+        // `me` out of `range` of `enemy` (edge to edge, Unit::GetDistance2d): the point on the
+        // straight line to it STEP_MARGIN_YD inside the range, on the ground. False when in range.
+        bool StepInto(Player* me, Unit const* enemy, float range, Position3& to, float& walkYd)
+        {
+            float const out = me->GetDistance2d(enemy) - (range - InterruptBehavior::STEP_MARGIN_YD);
+            if (out <= 0.0f)
+                return false;
+            float const dx = me->GetPositionX() - enemy->GetPositionX();
+            float const dy = me->GetPositionY() - enemy->GetPositionY();
+            float const centre = std::sqrt(dx * dx + dy * dy);
+            if (centre <= out)
+                return false;
+            float const keep = (centre - out) / centre;     // share of the line left from the enemy
+            to.x = enemy->GetPositionX() + dx * keep;
+            to.y = enemy->GetPositionY() + dy * keep;
+            to.z = enemy->GetPositionZ() + (me->GetPositionZ() - enemy->GetPositionZ()) * keep;
+            float const ground = me->GetMap()->GetHeight(to.x, to.y, to.z + 2.0f);
+            if (ground > INVALID_HEIGHT)
+                to.z = ground;
+            walkYd = out;
+            return true;
         }
 
         // The same, counting a member busy casting as able: it stops its own cast for this
@@ -199,6 +235,31 @@ namespace Commander
                 p.SetValue(benefit, (melee ? CostOf(world, *myFacts, *melee, live, value, duty) : benefit) + 0.05f);
                 made.push_back(p);
             }
+
+            // Ranged primary out of range (user 2026-11-30): step in, the assigner made it
+            // primary only when the walk ends before the cast does.
+            if (isPrimary && !anyMelee && bot->GetRole() != ROLE_TANK && !me->HasUnitState(UNIT_STATE_ROOT))
+                if (InterruptAbility const* ranged = LongestReady(abilities, live))
+                {
+                    Position3 to;
+                    float walkYd = 0.0f;
+                    if (StepInto(me, enemy, ranged->maxRange, to, walkYd))
+                    {
+                        Proposal p;
+                        p.tier = tier;
+                        p.source = "interrupt";
+                        p.reason = "step into range of the caster";
+                        p.action.type = BotActionType::MoveTo;
+                        p.action.x = to.x;
+                        p.action.y = to.y;
+                        p.action.z = to.z;
+                        p.action.holdMs = uint32(walkYd / CastValues::RUN_YARDS_PER_SEC * 1000.0f) + STEP_HOLD_EXTRA_MS;
+                        // After the cast proposals (they fail out of range), as "go to caster".
+                        p.SetValue(value.points + CastValues::LockoutBenefit(world, live, *ranged, value.spellId),
+                                   CostOf(world, *myFacts, *ranged, live, value, duty) + 0.05f);
+                        made.push_back(p);
+                    }
+                }
         }
 
         out.insert(out.end(), made.begin(), made.end());

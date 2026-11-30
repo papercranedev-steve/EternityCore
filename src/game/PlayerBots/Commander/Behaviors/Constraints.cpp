@@ -1,6 +1,8 @@
 #include "Commander/Behaviors/Constraints.h"
 #include "Commander/Behaviors/Combat/AreaDamageBehavior.h"
 #include "Commander/Coordination/TeamPlan.h"
+#include "Commander/Coordination/Duties/InterruptAssigner.h"
+#include "Commander/Perception/WorldModelBuilder.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
 #include "Commander/Perception/Profiles/SpellTags.h"
 #include "Commander/Perception/Profiles/Tags.h"
@@ -229,17 +231,28 @@ namespace Commander
                                power < cost + a.powerCost;
                 return false;
             };
+            bool const holds = (facts->functions & FUNCTION_HOLD) != 0;
+            uint32 const nowMs = WorldTimer::getMSTime();
             for (InterruptDuty const& d : plan.interrupts)
-                if (d.castingNow && ((d.primary == self && short_(d.primarySpellId)) ||
-                                     (d.backup == self && short_(d.backupSpellId))))
-                    return "power kept for an interrupt";
-            for (DutyReserve const& r : plan.reserves)
             {
-                if (r.waitSec > POWER_KEEP_SEC)
+                if (d.castingNow)
+                {
+                    if ((d.primary == self && short_(d.primarySpellId)) || (d.backup == self && short_(d.backupSpellId)))
+                        return "power kept for an interrupt";
                     continue;
-                for (DutyReserve::Cover const& c : r.covers)
-                    if (c.bot == self && short_(c.spellId))
-                        return "power kept for a later interrupt";
+                }
+                if (d.primary != self || holds || !d.dueAtMs || !short_(d.primarySpellId))
+                    continue;
+                int32 const dueMs = int32(d.dueAtMs - nowMs);
+                if (dueMs <= 0)
+                    continue;       // any time now: kept once it starts
+                float leadSec = POWER_KEEP_SEC;
+                for (InterruptAbility const& a : facts->interrupts)
+                    if (a.spellId == d.primarySpellId && a.powerType == POWER_ENERGY)
+                        leadSec = float(cost + a.powerCost - power) / WorldModelBuilder::ENERGY_PER_SEC +
+                                  InterruptAssigner::REACTION_SEC;
+                if (float(dueMs) / 1000.0f <= leadSec)
+                    return "power kept for a coming interrupt";
             }
             return nullptr;
         }

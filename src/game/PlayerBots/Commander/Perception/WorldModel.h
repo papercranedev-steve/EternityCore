@@ -39,9 +39,10 @@ namespace Commander
         // A target immune to all of them is not stopped (stun on a stun-immune boss).
         uint32 mechanicMask = 0;
         bool ready = false;          // off cooldown and enough power (target checks happen at cast time)
-        // Ms until it is ready when only its cooldown holds it (0 = ready now); NOT_SOON when
-        // something else does (power, form, control, silence, a permanent cooldown). A Kick
-        // back in 0.2 s answers a heal with 2 s left (thaurissan-20261130-140120).
+        // Ms until it is ready when only its cooldown or energy holds it (0 = ready now; energy
+        // at WorldModelBuilder::ENERGY_PER_SEC); NOT_SOON when something else does (rage, mana,
+        // form, control, silence, a permanent cooldown). A Kick back in 0.2 s answers a heal
+        // with 2 s left (thaurissan-20261130-140120).
         static constexpr uint32 NOT_SOON = 0xFFFFFFFFu;
         uint32 readyInMs = NOT_SOON;
         uint8 powerType = 0;         // Powers of its cost (TeamBotAI::IsHeldFromRotation keeps it)
