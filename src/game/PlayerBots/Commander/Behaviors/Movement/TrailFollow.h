@@ -102,7 +102,7 @@ namespace Commander
         // and the landing alone it played the jump in place and the bot appeared at the landing
         // (user 2026-11-30). A client sends a heartbeat every 500 ms; the arc is short, so this
         // one is faster.
-        constexpr uint32 JUMP_BEAT_MS = 100;
+        constexpr uint32 JUMP_BEAT_MS = 50;
 
         // Bot update while following. True: walking the trail (no MoveFollow, no follow spot check).
         bool Consider(TeamBotAI* bot, TrailFollowState& state, Player const* leader);

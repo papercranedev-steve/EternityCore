@@ -1209,6 +1209,15 @@ void PartyBotAI::UpdateAI(uint32 const diff)
     if (UpdateBody())
         return;
 
+    // Walking the leader's recorded way (Commander/Behaviors/Movement/TrailFollow.h): nothing
+    // else moves the bot until it is there. The errands, the travel, the arrival walk and the
+    // Commander's walks started their own MovePoint (generator 9) and ended the trail walk
+    // (the log said "other movement"): the bot stood in the air over the gap, or walked
+    // straight to the leader through the rock (user 2026-11-30). A fight ends the walk
+    // (TrailFollow::Update), then everything runs as before.
+    if (IsTrailFollowing() && !me->IsInCombat() && !me->GetVictim() && !IsStanceControlled())
+        return;
+
     // Hidden on its way in (Life/Errands/Travel): nothing else until it shows itself out of
     // sight (no errand by the leader while invisible next to him).
     if (Life::Travel::IsHidden(m_travel) && !me->IsInCombat())
@@ -1500,6 +1509,10 @@ void PartyBotAI::UpdateAI(uint32 const diff)
         // stance module took over (fight start): the same.
         StopTakenOverMovement();
     }
+
+    // (the trail walk may have started just above, Consider)
+    if (IsTrailFollowing() && !me->IsInCombat() && !me->GetVictim() && !IsStanceControlled())
+        return;
 
     // The Commander's tick: its behaviors pick the target, the place, the cast (TeamBotAI).
     if (RunCommanderHook(commanderOutOfCombat, needsRest, commanderResting))
