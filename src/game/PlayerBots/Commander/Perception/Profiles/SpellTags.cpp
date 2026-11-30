@@ -389,5 +389,17 @@ namespace SpellTags
         uint32 const mask = StopMechanicMask(spell);
         return mask && (mask & ~mechanicImmuneMask) == 0;
     }
+
+    SpellEntry const* HitSpell(SpellEntry const* spell)
+    {
+        if (!spell)
+            return nullptr;
+        for (uint32 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+            if (spell->Effect[i] == SPELL_EFFECT_APPLY_AURA &&
+                spell->EffectApplyAuraName[i] == SPELL_AURA_PERIODIC_TRIGGER_SPELL && spell->EffectTriggerSpell[i])
+                if (SpellEntry const* triggered = sSpellMgr.GetSpellEntry(spell->EffectTriggerSpell[i]))
+                    return triggered;
+        return spell;
+    }
 }
 }

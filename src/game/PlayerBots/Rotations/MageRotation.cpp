@@ -39,6 +39,7 @@
 #include "Commander/Team.h"
 #include "TeamBotAI.h"
 #include "Commander/Classes/ClassKit.h"
+#include "Commander/Perception/Profiles/SpellTags.h"
 #include "Player.h"
 #include "Map.h"
 #include "Spell.h"
@@ -129,17 +130,18 @@ namespace
         // The first of ClassKit::Fillers the victim is not immune to (a frost immune elemental:
         // Fireball). Only immunity moves on: a filler that cannot go now for another reason
         // (cooldown, range, the plan's cast rules) is not replaced by a worse spell.
-        // Damage immunity too, asked without the spell: Arcane Missiles' channel is a self
-        // aura (positive), so IsImmuneToSpell and IsImmuneToDamage(mask, spell) let it through
-        // a positive magic immunity (Thaurissan's Avatar of Flame) while every missile it
-        // triggers is immune (thaurissan-20261130-140120).
+        // Judged on the spell that hits (SpellTags::HitSpell): the Arcane Missiles channel has
+        // SPELL_ATTR_NO_IMMUNITIES, so it passed both checks through Thaurissan's Avatar of
+        // Flame while every missile it triggers was immune (thaurissan-20261130-140120, -143449).
         SpellEntry const* FillerFor(Unit const* pVictim) const
         {
             for (SpellEntry const* pSpell : m_bot.Kit().Fillers())
-                if (pSpell && !pVictim->IsImmuneToSpell(pSpell, false) &&
-                    (pSpell->HasAttribute(SPELL_ATTR_NO_IMMUNITIES) ||
-                     !pVictim->IsImmuneToDamage(pSpell->GetSpellSchoolMask())))
+            {
+                SpellEntry const* hit = Commander::SpellTags::HitSpell(pSpell);
+                if (hit && !pVictim->IsImmuneToSpell(hit, false) &&
+                    !pVictim->IsImmuneToDamage(hit->GetSpellSchoolMask(), hit))
                     return pSpell;
+            }
             return nullptr;
         }
 

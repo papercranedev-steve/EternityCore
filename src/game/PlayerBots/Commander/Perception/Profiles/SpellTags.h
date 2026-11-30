@@ -129,6 +129,12 @@ namespace Commander
         // every stopping mechanic is immune (stun on a stun-immune boss), or the spell's
         // school is immune. Same bit rules as Creature::IsImmuneToSpell / IsImmuneToSpellEffect.
         bool IsStopImmune(SpellEntry const* spell, uint32 mechanicImmuneMask, uint32 schoolImmuneMask);
+
+        // The spell whose hits land on the target: the triggered spell of a periodic trigger
+        // aura (Arcane Missiles 10212 -> its missile 10274), else `spell` itself. Immunity is
+        // judged on it: the Arcane Missiles channel has SPELL_ATTR_NO_IMMUNITIES, its missiles
+        // do not (Avatar of Flame, thaurissan-20261130-143449).
+        SpellEntry const* HitSpell(SpellEntry const* spell);
     }
 }
 
