@@ -461,6 +461,10 @@ namespace Commander
         // with everyone rested (full tank, full healer mana), again before the tank goes with
         // the party as it is (patrols joining included). No estimate: false.
         bool hard = false;
+        // The same estimate with nobody healing keeps the tank high (PullPlanner::EASY_TANK_LOW_PCT),
+        // patrols joining excluded: no threat, the tank goes without saying so (PartyVoice).
+        // Set with `hard`; never both. No estimate: false.
+        bool easy = false;
         // The boss's door shuts when he starts (BossPrep::seal, PullPlanner::Plan): a walk-in
         // fought in the room; the others walk in behind the tank (PullBehavior), and nobody
         // takes a place for the fight before (PullFightSpot: the place would be through the door).

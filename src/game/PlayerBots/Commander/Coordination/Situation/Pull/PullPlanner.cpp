@@ -140,6 +140,17 @@ namespace Commander
             return haveLoad && !FightLoad::Bearable(FightLoad::Simulate(Rested(input), "too hard? (rested)"));
         }
 
+        // PullPlan::easy: the tank as he is carries it with no heals at all, never below
+        // PullPlanner::EASY_TANK_LOW_PCT. No estimate: not easy.
+        bool EasyWithoutHeals(FightLoad::Input input, bool haveLoad)
+        {
+            if (!haveLoad)
+                return false;
+            input.healers.clear();
+            FightLoad::Result const r = FightLoad::Simulate(input, "easy? (no heals)");
+            return !r.tankDies && !r.unfinished && r.lowestTankPct >= PullPlanner::EASY_TANK_LOW_PCT;
+        }
+
         float HealerManaNeededPct(FightLoad::Input const& load, bool haveLoad)
         {
             if (!haveLoad || load.healers.empty())
@@ -751,6 +762,7 @@ namespace Commander
         pull.phase = skipReady ? PullPhase::Approach : PullPhase::WaitReady;
         pull.healerManaPct = HealerManaNeededPct(load, haveLoad);
         pull.hard = HardEvenRested(load, haveLoad);
+        pull.easy = !pull.hard && EasyWithoutHeals(load, haveLoad);
         // `pull now` means now: no second prediction, no waiting for patrols.
         pull.recheckOnApproach = !skipReady;
         if (best.ambush)
@@ -1143,7 +1155,8 @@ namespace Commander
 
         // The fight with the party as it is now (everyone ready), patrols left to step 2.
         FightLoad::Input nowLoad;
-        bool const hardNow = FightLoad::Build(world, map, expected, nowLoad) &&
+        bool const haveNowLoad = FightLoad::Build(world, map, expected, nowLoad);
+        bool const hardNow = haveNowLoad &&
             !FightLoad::Bearable(FightLoad::Simulate(nowLoad, "too hard? (before the tank goes)"));
 
         // A clear holds a pull that is too hard (or over a limit the player gave) and gives it
@@ -1250,6 +1263,8 @@ namespace Commander
         pull.hard = !patrols.considered ? hardNow
                   : patrols.Held()      ? !patrols.bearableAtStart
                                         : !patrols.bearableNow;
+        // A patrol joining is worth a word; otherwise the fight as it is now.
+        pull.easy = !pull.hard && !patrols.considered && EasyWithoutHeals(nowLoad, haveNowLoad);
         if (pull.recheckWaitSinceMs)
             plan.notes.push_back(Format("%s would bring %u now and the party can carry it, pulling.", target->GetName(),
                 uint32(expected.size())));

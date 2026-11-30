@@ -180,8 +180,10 @@ namespace Commander
             Say("voice.pull.patrol", pull.tank, VoiceTier::Essential, nowMs, {}, "patrolwait:" + G(pull.patrolWaitingFor), 120000);
 
         // Going: the tank tells the party (a corner fight: where to stand; a fight the estimate
-        // says is too hard, the player's order or his yes: a warning).
-        if (pull.phase == PullPhase::Approach && (m_pullPhase == PullPhase::None || m_pullPhase == PullPhase::WaitReady))
+        // says is too hard, the player's order or his yes: a warning). A fight with no threat
+        // (PullPlan::easy, user 2026-12-01) goes without a word, unless where to stand matters.
+        if (pull.phase == PullPhase::Approach && (m_pullPhase == PullPhase::None || m_pullPhase == PullPhase::WaitReady) &&
+            (pull.corner || !pull.easy))
             Say(pull.corner ? "voice.pull.go.corner" : pull.hard ? "voice.pull.go.hard" : "voice.pull.go", pull.tank,
                 VoiceTier::Essential, nowMs, {}, "go:" + pullKey, 120000);
 
