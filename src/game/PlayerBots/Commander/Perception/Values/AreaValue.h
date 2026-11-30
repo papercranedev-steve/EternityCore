@@ -73,6 +73,10 @@
  * the best one target's kill value from the filler's own damage in the same time (max(GCD, n x
  * period) x PartyMemberFacts::fillerDps). One enemy in the area is worth the damage it takes
  * and no more; a pile is worth what the spell kills beyond the one the filler would.
+ * Vanishes with (EnemyFacts::vanishesWith, user 2026-11-30: Archaedas' minions despawn when he
+ * dies, "single target is faster"): while that enemy lives, damage on the enemy counts nothing
+ * and it has no kill value. It still is a target: its threat turns and its hits on the caster
+ * cost as for any other, and it can still die (deaths, busy time).
  * Cone (AreaSpellFacts::coneArc, user 2026-11-29: Cone of Cold is an area spell too when it
  * kills): targets within the arc around Request::facing from `from` (SpellTags::InCone,
  * radius to their edge); the caster turns first.

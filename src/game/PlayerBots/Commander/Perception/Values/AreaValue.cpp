@@ -29,6 +29,9 @@ namespace AreaValue
             float speed = 0.0f;
             PartyMemberFacts const* holder = nullptr;
             Position3 pos;      // when the spell starts (header "Later")
+            // Goes away when an enemy that is alive dies (EnemyFacts::vanishesWith): its damage
+            // and kill value are worth nothing (header "Vanishes with").
+            bool vanishes = false;
         };
 
 
@@ -218,6 +221,7 @@ namespace AreaValue
             Target t;
             t.facts = &e;
             t.pos = pos;
+            t.vanishes = !e.vanishesWith.IsEmpty() && world.FindEnemy(e.vanishesWith) != nullptr;
             t.free = e.victim.IsEmpty() || e.victim == self.guid || (r.noHold && r.noHold(e));
             if (!t.free)
             {
@@ -324,7 +328,7 @@ namespace AreaValue
                 if (o.enemy == t.facts->guid)
                     otherPerSec += o.perSec;
             float const otherPerTick = otherPerSec * spell.periodSec;
-            float const harm = KillHarm(r, *t.facts);
+            float const harm = t.vanishes ? 0.0f : KillHarm(r, *t.facts);
             // (a spell starting later, Request::inSec: what is left of its life then)
             float const life = harm > 0.0f ? std::max(0.0f, LifeSec(*t.facts, self.guid, otherPerSec) - r.inSec) : 0.0f;
             // healthAfter[n - 1]: its health after n ticks (theirs, then mine, each tick).
@@ -338,7 +342,8 @@ namespace AreaValue
                 float const d = std::min(spell.perTick, hp);
                 hp -= d;
                 dealt += d;
-                damage[n - 1] += dealt;
+                if (!t.vanishes)
+                    damage[n - 1] += dealt;
                 healthAfter[n - 1] = hp;
                 if (harm > 0.0f && health > 0.0f)
                 {

@@ -24,6 +24,7 @@
 #include "Commander/Encounters/StratholmeAnastari.h"
 #include "Commander/Encounters/StratholmeRivendare.h"
 #include "Commander/Encounters/SunkenTempleHakkar.h"
+#include "Commander/Encounters/UldamanArchaedas.h"
 #include "Commander/Encounters/ZulFarrakPyramid.h"
 
 namespace Commander
@@ -70,6 +71,7 @@ namespace Commander
             { StratholmeAnastari::MAP_ID,       &Make<StratholmeAnastari> },
             { StratholmeRivendare::MAP_ID,      &Make<StratholmeRivendare> },
             { SunkenTempleHakkar::MAP_ID,       &Make<SunkenTempleHakkar> },
+            { UldamanArchaedas::MAP_ID,         &Make<UldamanArchaedas> },
             { ZulFarrakPyramid::MAP_ID,         &Make<ZulFarrakPyramid> },
         };
     }

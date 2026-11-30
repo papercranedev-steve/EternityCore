@@ -326,6 +326,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Encounters/StratholmeRivendare.cpp
   ${COMMANDER_DIR}/Encounters/SunkenTempleHakkar.h
   ${COMMANDER_DIR}/Encounters/SunkenTempleHakkar.cpp
+  ${COMMANDER_DIR}/Encounters/UldamanArchaedas.h
+  ${COMMANDER_DIR}/Encounters/UldamanArchaedas.cpp
   ${COMMANDER_DIR}/Encounters/ZulFarrakPyramid.h
   ${COMMANDER_DIR}/Encounters/ZulFarrakPyramid.cpp
   ${COMMANDER_DIR}/Perception/Spatial/HazardZones.h

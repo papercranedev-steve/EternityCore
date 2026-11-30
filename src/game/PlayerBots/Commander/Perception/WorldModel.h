@@ -1226,6 +1226,11 @@ namespace Commander
         // area spells' kill value (AreaValue.h "Kill value") read it.
         float expiresInSec = 0.0f;
         float expiryPoints = 0.0f;
+        // It goes away when this enemy dies (Archaedas' minions: the instance script despawns
+        // them with him). While that enemy is alive, area damage on it is worth nothing: the
+        // damage that counts is the one that kills him (AreaValue.h "Vanishes with").
+        // Boss modules fill it (IEncounter::AddFacts). Empty = it stays.
+        ObjectGuid vanishesWith;
         // The member it is about to turn to (a boss module's plan, IEncounter::AddFacts:
         // Rivendare's skeletons run to the healer that heals the tank they hit). Empty = its
         // victim. Runners::PosAfter runs it there; a heal that turns it to that member is no
