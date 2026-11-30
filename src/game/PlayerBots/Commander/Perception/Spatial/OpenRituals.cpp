@@ -20,6 +20,28 @@ namespace OpenRituals
         return info && info->summoningRitual.spellId && info->summoningRitual.reqParticipants > 1;
     }
 
+    bool IsDone(GameObject* go, Player const* member)
+    {
+        // (a warlock's portal has an owner: its object is deleted when the ritual ends, which ends the helpers' channel)
+        if (!go || !go->IsInWorld() || go->GetGoType() != GAMEOBJECT_TYPE_SUMMONING_RITUAL ||
+            !go->GetOwnerGuid().IsEmpty() || go->GetGoState() != GO_STATE_ACTIVE)
+            return false;
+        GameObjectInfo const* info = go->GetGOInfo();
+        if (!info)
+            return false;
+        // (the first user casts the object's spell right as it turns active: still casting = not done)
+        for (Player* other : Team::Members(member))
+        {
+            if (!other || !other->IsInWorld() || other->GetMap() != go->GetMap())
+                continue;
+            Spell const* cast = other->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+            if (cast && cast->m_spellInfo && cast->m_spellInfo->Id == info->summoningRitual.spellId &&
+                cast->m_targets.getGOTargetGuid() == go->GetObjectGuid())
+                return false;
+        }
+        return true;
+    }
+
     std::vector<OpenRitual> Of(Player* anchor)
     {
         std::vector<OpenRitual> out;

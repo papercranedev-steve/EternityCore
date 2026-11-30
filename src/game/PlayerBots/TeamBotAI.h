@@ -126,6 +126,10 @@ public:
     // The hands at a ritual object (a warlock's portal, an altar): walk to it, click it, then
     // keep still in the channel it gives. True: busy with it (nothing else this tick).
     bool ClickRitualObject(GameObject* go);
+    // Ends its helper's channel on a ritual object that has gone off (a persistent altar keeps
+    // the channel for ten minutes: a bot in it neither fights nor heals), or that it must leave
+    // for a fight.
+    void LeaveRitualChannel();
     void FightVictim(Unit* pVictim);
     // `pVictim` is the creature its team of bots hunts (TeamPlan::hunt) and not fighting yet:
     // the rotation opens on it out of combat.

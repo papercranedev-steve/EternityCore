@@ -144,6 +144,17 @@ bool TeamBotAI::ClickRitualObject(GameObject* go)
     return true;
 }
 
+void TeamBotAI::LeaveRitualChannel()
+{
+    Spell const* channel = me->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+    if (!channel || !channel->IsChannelingVisual())
+        return;
+    ObjectGuid const goGuid = channel->m_targets.getGOTargetGuid();
+    GameObject* go = goGuid.IsEmpty() ? nullptr : me->GetMap()->GetGameObject(goGuid);
+    if (me->IsInCombat() || Commander::OpenRituals::IsDone(go, me))
+        me->InterruptSpell(CURRENT_CHANNELED_SPELL);
+}
+
 bool TeamBotAI::UpdateBody()
 {
     PublishGearRole();
@@ -174,6 +185,9 @@ bool TeamBotAI::UpdateBody()
         return true;
     }
     Commander::CorpseRun::OnAlive(me, m_corpseRun);
+
+    // (before every cast check below: the helper's channel counts as a cast there)
+    LeaveRitualChannel();
 
     // The pet (a triggered summon, no cast time; a companion warlock casts Summon Imp): before
     // the walk back, resting and mounting.

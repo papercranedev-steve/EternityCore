@@ -41,6 +41,10 @@ namespace Commander
         std::vector<OpenRitual> Of(Player* anchor);
         // `go` is such a ritual object, not done yet (not GO_STATE_ACTIVE).
         bool IsOpen(GameObject* go);
+        // The ownerless ritual `go` has gone off: the object is GO_STATE_ACTIVE and nobody of
+        // `member`'s team is still casting its spell. A helper's visual channel on it does not
+        // end by itself (a persistent altar stays), so the helper has to let go.
+        bool IsDone(GameObject* go, Player const* member);
     }
 }
 
