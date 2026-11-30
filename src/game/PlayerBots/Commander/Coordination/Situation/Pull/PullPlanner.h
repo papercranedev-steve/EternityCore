@@ -145,6 +145,9 @@ namespace Commander
         // PullPlan::easy (user 2026-12-01: no "pulling" line for a fight with no threat): the
         // fight estimate with nobody healing keeps the tank at least this high. Untested guess.
         float const EASY_TANK_LOW_PCT = 60.0f;
+        // PullPlan::noManaWait: the tank's lowest health in that estimate (user 2026-12-01: 20,
+        // "the forecast is pessimistic anyway").
+        float const NO_MANA_WAIT_TANK_LOW_PCT = 20.0f;
         // Next to the leader, a pack further than this may be brought back to the fight spot:
         // when PullOdds::FightThere says the party should not fight it where it stands, and
         // the spot has less add risk than the pack. With a ranged pull spell the tank then

@@ -151,6 +151,17 @@ namespace Commander
             return !r.tankDies && !r.unfinished && r.lowestTankPct >= PullPlanner::EASY_TANK_LOW_PCT;
         }
 
+        // PullPlan::noManaWait: open world, nobody heals, the damage dealers' mana as it is now.
+        bool NoManaWait(WorldModel const& world, FightLoad::Input input, bool haveLoad)
+        {
+            if (!haveLoad || world.mapKind != MapKind::World)
+                return false;
+            input.healers.clear();
+            FightLoad::LimitByMana(world, input);
+            FightLoad::Result const r = FightLoad::Simulate(input, "no mana wait? (no heals, mana as it is)");
+            return !r.tankDies && !r.unfinished && r.lowestTankPct >= PullPlanner::NO_MANA_WAIT_TANK_LOW_PCT;
+        }
+
         float HealerManaNeededPct(FightLoad::Input const& load, bool haveLoad)
         {
             if (!haveLoad || load.healers.empty())
@@ -342,9 +353,19 @@ namespace Commander
         bool const hasPlanned = plan.PlannedFightSpot(planned);
         std::vector<Issue> issues = CheckReady(world, plan.pull.healerManaPct, hasPlanned ? &planned : nullptr);
         uint32 const nowMs = world.refreshedAtMs;
-        issues.erase(std::remove_if(issues.begin(), issues.end(), [&plan, nowMs](Issue const& i)
+        // A fight the tank carries with nobody healing and the casters as they are
+        // (PullPlan::noManaWait): no mana is waited for, but a player who sat down to drink
+        // (PartyMemberFacts::resting: sitting or a regeneration aura).
+        issues.erase(std::remove_if(issues.begin(), issues.end(), [&plan, &world, nowMs](Issue const& i)
         {
-            return !strcmp(i.what, "mana") && plan.readyWaiver.Covers(i.who, nowMs);
+            if (strcmp(i.what, "mana"))
+                return false;
+            if (plan.readyWaiver.Covers(i.who, nowMs))
+                return true;
+            if (!plan.pull.noManaWait)
+                return false;
+            PartyMemberFacts const* m = world.FindMember(i.who);
+            return m && (m->isBot || !m->resting);
         }), issues.end());
         return issues;
     }
@@ -451,7 +472,8 @@ namespace Commander
         // Went early: until the pull is over, a drink that ran out starts again up to what
         // the go counted on (else only below the bot's own drink start share).
         bool const waits = pull.phase == PullPhase::WaitReady || (pull.wentEarly && pull.phase != PullPhase::None);
-        if (!waits || !m.isBot)
+        // (no mana waited for: no line raised either, PullPlan::noManaWait)
+        if (!waits || !m.isBot || pull.noManaWait)
             return 0.0f;
         return (m.role == ROLE_HEALER ? pull.healerManaPct : READY_MANA_PCT) / 100.0f;
     }
@@ -763,6 +785,7 @@ namespace Commander
         pull.healerManaPct = HealerManaNeededPct(load, haveLoad);
         pull.hard = HardEvenRested(load, haveLoad);
         pull.easy = !pull.hard && EasyWithoutHeals(load, haveLoad);
+        pull.noManaWait = !pull.hard && NoManaWait(world, load, haveLoad);
         // `pull now` means now: no second prediction, no waiting for patrols.
         pull.recheckOnApproach = !skipReady;
         if (best.ambush)
@@ -903,7 +926,11 @@ namespace Commander
                 report.push_back(PatrolVerdict(patrols, "The pull waits"));
         }
 
-        if (!skipReady)
+        if (!skipReady && pull.noManaWait)
+            report.push_back(Format("Waiting until everyone is ready (%.0f%% hp, within %.0f yd). No mana needed: "
+                "the tank carries it with no heals and the casters' mana as it is. '.partybot ai pull now' skips this.",
+                READY_HEALTH_PCT, READY_MAX_DISTANCE));
+        else if (!skipReady)
             report.push_back(Format("Waiting until everyone is ready (%.0f%% hp, healers %.0f%% mana for this fight, "
                 "others %.0f%%, within %.0f yd). '.partybot ai pull now' skips this.",
                 READY_HEALTH_PCT, pull.healerManaPct, READY_MANA_PCT, READY_MAX_DISTANCE));

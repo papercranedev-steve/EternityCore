@@ -465,6 +465,11 @@ namespace Commander
         // patrols joining excluded: no threat, the tank goes without saying so (PartyVoice).
         // Set with `hard`; never both. No estimate: false.
         bool easy = false;
+        // Open world only (user 2026-12-01): the estimate with nobody healing and every damage
+        // dealer at its mana now (FightLoad::LimitByMana: casters go on with the wand or in
+        // melee) keeps the tank at least PullPlanner::NO_MANA_WAIT_TANK_LOW_PCT. Nobody's mana
+        // is waited for then (PullPlanner::CheckPullReady), only a player drinking. Set at planning.
+        bool noManaWait = false;
         // The boss's door shuts when he starts (BossPrep::seal, PullPlanner::Plan): a walk-in
         // fought in the room; the others walk in behind the tank (PullBehavior), and nobody
         // takes a place for the fight before (PullFightSpot: the place would be through the door).
