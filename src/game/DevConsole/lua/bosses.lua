@@ -43,7 +43,7 @@ local function killEntries(leader, radius, entries)
     end
 end
 
--- Bosses from .kiro/docs/2026-11-28-dungeon-boss-encounters.md that a recording has to verify
+-- Bosses from .kiro/docs/dungeon-encounters/README.md that a recording has to verify
 -- (sections 2, 2.4, 3 and 7). Spawns checked against `creature` 2026-11-28. Party level: the
 -- boss's level - 2 (see the loop at the bottom).
 local bosses = {

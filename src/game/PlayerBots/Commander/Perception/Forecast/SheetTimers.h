@@ -1,6 +1,6 @@
 /*
  * PartyBot Commander layer 1: estimated timers of a C++ boss script's abilities (dungeon boss doc
- * .kiro/docs/2026-11-28-dungeon-boss-encounters.md, gap G1). A C++ script keeps its timers in
+ * .kiro/docs/dungeon-encounters/README.md, gap G1). A C++ script keeps its timers in
  * its own members, so EnemyFacts::spellList is empty for it; this fills spellList from its
  * ability sheet (Profiles/BossSheets.h, profile spells of source Sheet) with an estimate of
  * each row's cooldown, and sets EnemyFacts::spellListEstimated. IncomingTimeline and

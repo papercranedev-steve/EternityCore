@@ -1,6 +1,6 @@
 /*
  * PartyBot Commander layer 2: which bot takes which buff off an enemy ("purge" duties, boss
- * doc G11 .kiro/docs/2026-11-28-dungeon-boss-encounters.md). Removals: shaman Purge and
+ * doc G11 .kiro/docs/dungeon-encounters/README.md). Removals: shaman Purge and
  * priest Dispel Magic (magic), hunter Tranquilizing Shot (enrage: Frenzy), ClassKit::Purges.
  *
  * In a fight (WorldModel::HasPartyEnemy), each buff of an acting enemy (EnemyFacts::buffs) is

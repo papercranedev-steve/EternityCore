@@ -1,6 +1,6 @@
 /*
  * PartyBot Commander layer 1: hand-written boss data (dungeon boss doc
- * .kiro/docs/2026-11-28-dungeon-boss-encounters.md, gaps G1 and G12; encounter layers doc step 4).
+ * .kiro/docs/dungeon-encounters/README.md, gaps G1 and G12; encounter layers doc step 4).
  *
  * Two tables, both read by CreatureProfiles::Build:
  *

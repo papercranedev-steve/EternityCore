@@ -1,6 +1,6 @@
 /*
  * PartyBot Commander layer 2: whom each dwarf priest bot keeps Fear Ward on ("fear ward"
- * assigner, boss doc G8 .kiro/docs/2026-11-28-dungeon-boss-encounters.md). Fear Ward (6346):
+ * assigner, boss doc G8 .kiro/docs/dungeon-encounters/README.md). Fear Ward (6346):
  * the next fear on the target does nothing; one charge, 10 min, 30 s cooldown.
  *
  * Points of a member: the fears sure to reach it within the timeline's horizon
