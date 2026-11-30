@@ -1146,6 +1146,15 @@ void TeamBotAI::StopHandsOffVictims()
         me->AttackStop();
         if (me->GetCurrentSpell(CURRENT_AUTOREPEAT_SPELL))
             me->InterruptSpell(CURRENT_AUTOREPEAT_SPELL);
+        // AttackStop leaves the chase generator running: it walked on to the victim it was told
+        // to leave (arugal-20261130-165353: a rogue ran 12 s after Arugal had gone to a ledge).
+        if (me->GetMotionMaster()->GetCurrentMovementGeneratorType() == CHASE_MOTION_TYPE)
+        {
+            if (!me->IsStopped())
+                me->StopMoving();
+            me->GetMotionMaster()->Clear(false, true);
+            me->GetMotionMaster()->MoveIdle();
+        }
     }
     // The pet at its stop line: back to the bot (the Follow button, as Arbiter's PetFollow).
     if (pPetVictim)

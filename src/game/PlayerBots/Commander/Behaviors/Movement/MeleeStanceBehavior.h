@@ -55,7 +55,9 @@
  * LostAction(walk seconds saved), cost LostAction(GCD); the arbiter takes the better one.
  * No enemy it can walk to: wait near the tank (Tanks::Main, else the leader). Farther than
  * WAIT_NEAR_YD: walk to a position field cell WAIT_MIN_YD..WAIT_MAX_YD from it (since
- * 2026-11-10, step C; FieldSpots::Collect: ground linked to the party, no idle creature, no
+ * 2026-11-10, step C), within WAIT_MAX_DZ_YD of its height (since 2026-11-30: a rogue stood on
+ * the floor under the tank's platform, arugal-20261130-165353;
+ * FieldSpots::Collect: ground linked to the party, no idle creature, no
  * patrol before the fight ends, a grid walk there), shortest walk first, then this bot's own
  * idle scan and a safe path (SafeRoute::PathIsSafe); value LostAction(walk seconds) as the
  * walk saved later, cost 0. Nothing found, or no field: it stays (trace "stance": why). The
@@ -102,6 +104,9 @@ namespace Commander
         // Band of position field cells around the tank while waiting (the rings before: 6 and 10).
         static constexpr float WAIT_MIN_YD = 5.0f;
         static constexpr float WAIT_MAX_YD = 11.0f;
+        // The cells also lie within this height of the tank (the band is 2D: a floor under the
+        // tank's platform is not "near" it).
+        static constexpr float WAIT_MAX_DZ_YD = 6.0f;
         static constexpr uint32 MAX_GEOMETRY_CHECKS = 4;    // pathfinding each
         static constexpr float MAX_WAIT_SCAN_YD = 130.0f;   // = MeleeRoutes::MAX_SCAN_YD
         static constexpr float HORIZON_SEC = 8.0f;

@@ -34,7 +34,8 @@
  *    Where the chase ended is where the tank stands: the next refresh judges the spot again
  *    from there (FightSpot), it does not walk back on its own (doc 9, answer 4).
  *  - Before all that (not while the pull or the fight spot walks it, not while hiding): an
- *    enemy whose victim is this tank has found no way to it for UNREACHED_MS
+ *    enemy (not one stamped STAMP_NO_MELEE: the party keeps off it on purpose, Arugal on a
+ *    ledge, arugal-20261130-165353) whose victim is this tank has found no way to it for UNREACHED_MS
  *    (EnemyFacts::unreachedMs: the tank stands in a wall, behind bars, off the navmesh; the
  *    core then makes it evade every hit and go home after 24 s, stockade-20261125-221049: the
  *    tank stepped 2 yd while chasing another enemy, stood 4 yd off it for 25 s, it reset).

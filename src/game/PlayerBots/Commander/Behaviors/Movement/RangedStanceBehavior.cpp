@@ -226,8 +226,9 @@ namespace Commander
         float const guardHere = guard ? SpotCost::Walk(world, *self, StandLoss::GuardWalkYd(*guard, here) *
                                                                       RangedSpot::PATH_FACTOR / speed) : 0.0f;
         // Near the boss module's place for the ranged (BossLayout::rangedAt), in the fight like
-        // the exposure.
-        BossLayout const* const layout = useExposure ? plan.FightLayout() : nullptr;
+        // the exposure, and before it (the pull's layout: arugal-20261130-165353, the mages
+        // waited on a ledge 56 yd of walking from the place they fight at).
+        BossLayout const* const layout = (useExposure || prepare) ? plan.FightLayout() : nullptr;
         RangedSpot::Query anchorQuery;
         if (layout)
         {

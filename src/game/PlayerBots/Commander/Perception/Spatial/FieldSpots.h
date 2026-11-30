@@ -61,6 +61,10 @@ namespace Commander
             Position3 center;
             float minYd = 0.0f;         // 2D distance band around `center`
             float maxYd = 0.0f;
+            // Cells more than this above or below `center` are dropped (0 = no limit). The band
+            // is 2D, so a floor under a platform's edge passes for "near the tank" on the
+            // platform (arugal-20261130-165353: a rogue waited 15 s on the floor below the tank).
+            float maxDzYd = 0.0f;
             float patrolBeforeSec = 0.0f;
             // The hard line (FieldCell::idleTight, SafeRoute::TIGHT_MARGIN) for the cell and the
             // grid walk: a member who finds nothing otherwise and cannot do its job where it is.

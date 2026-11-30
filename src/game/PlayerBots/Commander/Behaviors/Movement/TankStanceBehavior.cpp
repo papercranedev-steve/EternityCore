@@ -279,13 +279,18 @@ namespace Commander
     namespace
     {
         // The nearest enemy hitting this tank that has found no way to it (header).
-        EnemyFacts const* Unreached(WorldModel const& world, ObjectGuid tank, Position3 const& here)
+        EnemyFacts const* Unreached(WorldModel const& world, TeamPlan const& plan, ObjectGuid tank, Position3 const& here)
         {
             EnemyFacts const* best = nullptr;
             float bestYd = 0.0f;
             for (EnemyFacts const& e : world.enemies)
             {
                 if (e.victim != tank || e.unreachedMs < TS::UNREACHED_MS)
+                    continue;
+                // The doctrine keeps the party's melee off it (a boss rooted on a ledge nobody
+                // walks up to): no walk to it either (arugal-20261130-165353: the tank walked
+                // to the floor under the ledge for 35 s).
+                if (plan.doctrine.Has(e.guid, STAMP_NO_MELEE))
                     continue;
                 float const yd = SafeRoute::Distance2d(here, e.pos);
                 if (!best || yd < bestYd)
@@ -427,7 +432,7 @@ namespace Commander
         if (plan.HidingFor(self->guid))
             return;
 
-        if (EnemyFacts const* stuck = Unreached(world, self->guid, Here(me)))
+        if (EnemyFacts const* stuck = Unreached(world, plan, self->guid, Here(me)))
         {
             Proposal p = Make(ProposalTier::Urgent, BotActionType::MoveTo,
                               "it finds no way to the tank: walk to it");

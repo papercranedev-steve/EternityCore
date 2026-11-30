@@ -329,6 +329,7 @@ namespace Commander
             q.center = a;
             q.minYd = MS::WAIT_MIN_YD;
             q.maxYd = MS::WAIT_MAX_YD;
+            q.maxDzYd = MS::WAIT_MAX_DZ_YD;
             q.patrolBeforeSec = RouteGuard::StaySec(world, plan);
             std::vector<FieldSpots::Spot> spots = FieldSpots::Collect(world, self, q);
             auto const walk = [](FieldSpots::Spot const& s) { return s.WalkEstimate(MS::PATH_FACTOR); };

@@ -37,6 +37,8 @@ namespace FieldSpots
                 float const d = SafeRoute::Distance2d(s.pos, q.center);
                 if (d < q.minYd || d > q.maxYd)
                     continue;
+                if (q.maxDzYd > 0.0f && std::fabs(s.pos.z - q.center.z) > q.maxDzYd)
+                    continue;
                 s.straightYd = SafeRoute::Distance2d(s.pos, member.pos);
                 s.patrolSec = c->patrolSec;
                 for (Position3 const& h : held)
