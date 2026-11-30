@@ -3591,7 +3591,8 @@ void CombatBotBaseAI::BreakCrowdControlEffects(bool emergencyCooldowns)
         case CLASS_MAGE:
         {
             // Fix: no Blink (uncontrolled direction) when every stun on us is a
-            // sleep-style one that the next hit breaks anyway.
+            // sleep-style one that the next hit breaks anyway, or our own (Ice Block stuns its
+            // caster; Blink does not lift it, mechanic freeze, and only wastes the jump).
             bool onlyBreakableStuns = false;
             auto const& stunAuras = me->GetAurasByType(SPELL_AURA_MOD_STUN);
             if (!stunAuras.empty())
@@ -3599,7 +3600,8 @@ void CombatBotBaseAI::BreakCrowdControlEffects(bool emergencyCooldowns)
                 onlyBreakableStuns = true;
                 for (auto const& pAura : stunAuras)
                 {
-                    if (!pAura->GetSpellProto()->HasAuraInterruptFlag(AURA_INTERRUPT_DAMAGE_CANCELS))
+                    if (pAura->GetCasterGuid() != me->GetObjectGuid() &&
+                        !pAura->GetSpellProto()->HasAuraInterruptFlag(AURA_INTERRUPT_DAMAGE_CANCELS))
                     {
                         onlyBreakableStuns = false;
                         break;
