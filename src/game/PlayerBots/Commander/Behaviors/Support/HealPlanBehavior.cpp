@@ -165,11 +165,12 @@ namespace Commander
                                               c.Missing(), c.target.intake),
                         Trace::Format("{\"g\":\"%s\",\"hp\":%.0f,\"max\":%.0f,\"missing\":%.0f,\"intake\":%.1f,\"burst\":%.0f,"
                                       "\"need\":\"%s\",\"deficit\":%.0f,\"reserve\":%.0f,\"ttd\":%.1f,\"worstTtd\":%.1f,\"ttr\":%.1f,"
-                                      "\"chained\":%s,\"cantWait\":%s,\"opts\":[%s]}",
+                                      "\"chained\":%s,\"cantWait\":%s,\"banked\":%s,\"bankSec\":%.1f,\"opts\":[%s]}",
                                       Trace::Guid(c.guid).c_str(), c.target.health, c.target.maxHealth, c.Missing(),
                                       c.target.intake, c.target.burst, NeedText(a.need), a.deficit, a.reserve,
                                       TraceSec(a.timeToDie), TraceSec(a.worstTimeToDie), TraceSec(a.timeToReserve),
-                                      c.target.chained ? "true" : "false", a.cantWait ? "true" : "false", opts.c_str()));
+                                      c.target.chained ? "true" : "false", a.cantWait ? "true" : "false",
+                                      a.banked ? "true" : "false", a.bankWindowSec, opts.c_str()));
         }
 
         // "healorder": the order of a proposal and its value terms.
@@ -672,6 +673,9 @@ namespace Commander
                 return ea;
             if (ea)
                 return a.assessment.timeToDie < b.assessment.timeToDie;
+            // A banked heal ahead of its lift comes after every heal that is due.
+            if (a.assessment.banked != b.assessment.banked)
+                return !a.assessment.banked;
             if (a.last != b.last)
                 return !a.last;
             // A chain and a lift by who reaches the reserve first: until 2026-11-02 a chain came
@@ -1014,6 +1018,8 @@ namespace Commander
         // Always for the paladin; for the others once the targets are known (header "Steady").
         healer.steady = bot->Kit().HealsSteadily();
         healer.fiveSecondLeftSec = float(myFacts->fiveSecondRuleMs) / 1000.0f;
+        healer.mana = float(myFacts->mana);
+        healer.maxMana = float(myFacts->maxMana);
         // The mana does not last the fight: a free boost is spent now (HealPlan::Boost::spendNow).
         bool const manaShort = tension > 1.0f;
         // Heals that cost more than the mana left are options for a free boost (Option::freeOnly).
@@ -1353,13 +1359,17 @@ namespace Commander
 
             // Swiftmend first (instant; in an emergency before Nature's Swiftness), then the
             // healer's HoT on a lift target, then the heal.
-            HotPlan::EatUse const eatUse = HotPlan::Decide(c.eat, c.RawMissing(), c.assessment.need);
+            // A banked heal (HealPlan.h "Banked") is one direct heal checked against the mana it
+            // may spend: no Swiftmend, HoT or boost on its account; it counts as resting there.
+            bool const banked = c.assessment.banked;
+            HotPlan::EatUse const eatUse = HotPlan::Decide(c.eat, c.RawMissing(),
+                                                           banked ? HealPlan::Need::Rest : c.assessment.need);
             if (eatUse != HotPlan::EatUse::None)
             {
                 ProposeEat(bot, world, c, eatUse, healer.tickSec, out);
                 return;
             }
-            if (!emergency && ProposeHot(bot, world, c, healer.manaWeight, out))
+            if (!emergency && !banked && ProposeHot(bot, world, c, healer.manaWeight, out))
                 return;
             // Emergencies prefer heals that do not pull, but take one that does (HealPlan::Pick).
             if (checkAggro && c.unit->GetHealthPercent() >= ThreatBehavior::HEAL_IGNORE_THREAT_PCT)
@@ -1371,7 +1381,7 @@ namespace Commander
             // A ready heal boost that suits this heal: cast with the heal it waits for.
             SpellEntry const* boostSpell = nullptr;
             HealPlan::Boost boost;
-            int const boosted = PickBoost(bot, c, index, manaShort, boostSpell, boost);
+            int const boosted = banked ? -1 : PickBoost(bot, c, index, manaShort, boostSpell, boost);
             if (boosted >= 0)
                 index = boosted;
             if (index < 0)
@@ -1404,7 +1414,8 @@ namespace Commander
             p.source = "heal";
             p.reason = boostSpell ? (boost.instant ? "emergency: boost, instant big heal" : "big deficit: boost, big heal")
                        : emergency && !urgent ? "emergency heal, can wait a global cooldown"
-                                              : ReasonOf(c.assessment.need);
+                       : banked ? "banked heal: its mana is regenerated before the lift is due"
+                                : ReasonOf(c.assessment.need);
             p.action.type = BotActionType::Cast;
             p.action.target = c.guid;
             p.action.spell = c.spells[index];
@@ -1412,6 +1423,7 @@ namespace Commander
             p.action.prepResets = o.freeOnly;           // castable once the free boost is up
             p.action.preCast = healer.steady;           // CastWatch's snipe (header "Steady")
             p.action.pullAccepted = o.pulls;            // an emergency that had no other heal in time
+            p.action.banked = banked;                   // starts no heal chain (BotDirectives::IsHealChain)
             // Benefit: the health it restores, plus the death it prevents when the target would
             // not last until the next chance to heal it. Cost: the overheal and the mana (none
             // with a free boost). A chained heal's jumps count on both sides (Option::otherHeal).
@@ -1423,7 +1435,9 @@ namespace Commander
                 nextChanceSec = std::max(nextChanceSec, healer.NextChanceSec(castSec));
             if (emergency && c.assessment.timeToDie < nextChanceSec)
                 benefit += c.deathPenalty;
-            SetHealValue(p, world, myFacts, benefit, heal - effective, boostSpell && boost.free ? 0.0f : o.mana);
+            // No mana cost in the score for a free boost or a banked heal (it comes back anyway).
+            SetHealValue(p, world, myFacts, benefit, heal - effective,
+                         (boostSpell && boost.free) || banked ? 0.0f : o.mana);
             TraceOrder(c.unit, p, heal, effective, castSec);
             out.push_back(p);
             return;

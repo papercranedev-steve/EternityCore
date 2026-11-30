@@ -157,6 +157,9 @@ namespace Commander
         //                 other heal in time, a pull heal): not cancelled for that
         bool preCast = false;
         bool pullAccepted = false;
+        //   banked        a heal ahead of its lift because its mana comes back (HealPlan.h
+        //                 "Banked"): starts no heal chain, the next heal is judged again
+        bool banked = false;
         // UseItem: the item entry.
         uint32 itemId = 0;
     };

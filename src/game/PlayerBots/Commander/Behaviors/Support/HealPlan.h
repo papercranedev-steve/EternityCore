@@ -70,6 +70,20 @@
  * ticks against the gap plus HOT_INTAKE_SHARE of the damage over its duration, its heal per
  * second over that duration, no LIFT_MAX_SEC. Never for an emergency or a boost.
  *
+ * Banked heal (user 2026-11-30: "the tank sank to 50%, no heal yet, the priest sat on full mana;
+ * one heal first, then wait for the mana to come back"). Not steady, being hit, resting before its
+ * lift (not a boost or HoT wait): the lift is still bankWindowSec away (the gap to the deficit /
+ * the damage, at most the time to the reserve), and the target's heal buys that much more
+ * (its effective health / the damage). While resting the mana regenerates only up to the pool: at
+ * the cap it is thrown away. A heal is banked when the mana it spends is back by the end of that
+ * time plus BANK_SLACK_SEC, compared with idling (BankFits: min(pool, mana + regeneration out of
+ * the five second rule) against the pool after the cast + regeneration after its own rule).
+ * Not by the mana level: with the pool below the cap the idle regeneration is not wasted and the
+ * check fails; with a long fight ahead nothing changes either (the mana is back by then or the
+ * heal is not cast). Need::Lift with Assessment::banked; Pick takes only the banked options, by
+ * mana per health healed (no LIFT_MAX_SEC: it starts the gap, the lift finishes it), and a banked
+ * heal starts no chain (BotAction::banked): the next one is checked again with the mana it left.
+ *
  * Steady healer (Healer::steady, ClassKit::HealsSteadily: paladin, user 2026-11-16; resting
  * regains it little, so the lift + rest cycle only left it idle and favoured one big Holy Light
  * over Flash of Light, strat-20261116-005955):
@@ -134,6 +148,8 @@ namespace HealPlan
     // A pure HoT option (Option::hotSec): the part of the damage over its duration its ticks
     // are counted against (as HotPlan::MATCH_SHARE).
     static constexpr float HOT_INTAKE_SHARE = 0.8f;
+    // A banked heal's mana must be back this long after the lift would start (header "Banked").
+    static constexpr float BANK_SLACK_SEC = 10.0f;
 
     struct Target
     {
@@ -177,6 +193,9 @@ namespace HealPlan
         // Seconds left in the five second rule (PartyMemberFacts::fiveSecondRuleMs, 0 = spirit
         // regeneration runs): what a cast now takes from the rest (CastCost).
         float fiveSecondLeftSec = 0.0f;
+        // The mana pool now and at most (maxMana 0 = unknown: nothing is banked).
+        float mana = 0.0f;
+        float maxMana = 0.0f;
 
         // When a heal of `castSec` started now, or the first one after the lockout, can land
         // last: the next chance to save a target (Assess's outrun, the death penalty).
@@ -234,6 +253,9 @@ namespace HealPlan
         bool boostHeld = false;          // the deficit is Target::boostDeficit (a ready boost waits)
         // Header "urgent": the heal cannot wait one global cooldown (an Emergency then too).
         bool cantWait = false;
+        // Header "Banked": a Lift that is not due yet; its seconds until the due lift.
+        bool banked = false;
+        float bankWindowSec = 0.0f;
     };
 
     // tension: ManaBudget tension of the fight (0 if unknown). Low mana counts on its own:
@@ -255,6 +277,10 @@ namespace HealPlan
     float EffectiveAtLanding(Target const& t, Option const& o);
     // Damage on `t` before the direct heal `o` lands (Option::coming, else intake x cast).
     float Coming(Target const& t, Option const& o);
+
+    // Header "Banked": `o` now costs no mana that would not have been regenerated anyway
+    // (a.bankWindowSec filled). Option::pulls as filled by the caller.
+    bool BankFits(Target const& t, Healer const& h, Assessment const& a, Option const& o);
 
     Assessment Assess(Target const& t, Healer const& h, std::vector<Option> const& options);
 

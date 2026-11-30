@@ -166,6 +166,7 @@ namespace Commander
             m_lastHealSpellId = order.spell ? order.spell->Id : 0;
             m_lastHealPreCast = order.preCast;
             m_lastHealPullAccepted = order.pullAccepted;
+            m_lastHealBanked = order.banked;
         }
         // The heal order whose single-target heal of `spellId` on `target` is being cast now
         // (CastWatch; started within twice its cast time: pushback lengthens it). False = the
@@ -184,9 +185,10 @@ namespace Commander
             out.pullAccepted = m_lastHealPullAccepted;
             return true;
         }
+        // A banked heal (BotAction::banked) starts no chain.
         bool IsHealChain(ObjectGuid target, uint32 nowMs, uint32 gapMs) const
         {
-            return !m_lastHealTarget.IsEmpty() && m_lastHealTarget == target &&
+            return !m_lastHealBanked && !m_lastHealTarget.IsEmpty() && m_lastHealTarget == target &&
                    WorldTimer::getMSTimeDiff(m_lastHealMs, nowMs) <= m_lastHealBusyMs + gapMs;
         }
 
@@ -364,6 +366,7 @@ namespace Commander
         uint32 m_lastHealSpellId = 0;
         bool m_lastHealPreCast = false;
         bool m_lastHealPullAccepted = false;
+        bool m_lastHealBanked = false;
         uint32 m_lastDecisionMs = 0;
         std::string m_lastDecision;
         ExecutedAction m_lastExecuted;

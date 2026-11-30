@@ -128,6 +128,27 @@ namespace HealPlan
         return lockoutEndSec + now;
     }
 
+    bool BankFits(Target const& t, Healer const& h, Assessment const& a, Option const& o)
+    {
+        if (h.maxMana <= 0.0f || t.intake <= 0.0f || o.heal <= 0.0f || o.hotSec > 0.0f || o.emergencyOnly ||
+            o.freeOnly || o.pulls || o.mana > h.mana)
+            return false;
+        float const effective = EffectiveAtLanding(t, o);
+        float const total = o.heal + o.otherHeal;
+        if (effective <= 0.0f || total - effective - o.otherEffective > OVERHEAL_MAX * total)
+            return false;
+        // The heal also buys time before the lift is due; then BANK_SLACK_SEC more.
+        float const horizon = a.bankWindowSec + effective / t.intake + BANK_SLACK_SEC;
+        // Idling: spirit regeneration once the rule ends, up to the pool.
+        float const idle = h.regen * std::max(0.0f, horizon - h.fiveSecondLeftSec);
+        float const without = std::min(h.maxMana, h.mana + idle);
+        // Casting: the rule runs from the landing; regeneration inside it, then outside.
+        float const ruleEnd = o.castSec + FIVE_SECOND_RULE_SEC;
+        float const after = h.regenCasting * std::min(horizon, ruleEnd) + h.regen * std::max(0.0f, horizon - ruleEnd);
+        float const with = std::min(h.maxMana, h.mana - o.mana + after);
+        return with >= without - 0.5f;
+    }
+
     Assessment Assess(Target const& t, Healer const& h, std::vector<Option> const& options)
     {
         Assessment a;
@@ -211,6 +232,22 @@ namespace HealPlan
             a.need = Need::Chain;
         else
             a.need = missing >= a.deficit ? Need::Lift : Need::Rest;
+
+        // Resting before a plain lift, being hit: a heal whose mana is regenerated before the
+        // lift is due costs nothing (header "Banked").
+        if (a.need == Need::Rest && !a.boostHeld && t.waitDeficit <= 0.0f && t.intake > 0.0f)
+        {
+            a.bankWindowSec = std::max(0.0f, std::min((a.deficit - missing) / t.intake, a.timeToReserve));
+            for (Option const& o : options)
+            {
+                if (BankFits(t, h, a, o))
+                {
+                    a.banked = true;
+                    a.need = Need::Lift;
+                    break;
+                }
+            }
+        }
         return a;
     }
 
@@ -335,10 +372,15 @@ namespace HealPlan
             if (o.pulls || o.emergencyOnly || o.freeOnly || o.effective <= 0.0f || !overhealOk(o) ||
                 (pass == 0 && !fills(o)))
                 continue;
+            // A banked heal: only what costs no mana that would not come back (header "Banked").
+            if (a.banked && !BankFits(t, h, a, o))
+                continue;
             float const hps = o.heal / Busy(o);
             bool const hot = o.hotSec > 0.0f;
             float rate;
-            if (t.intake > 0.0f)
+            if (a.banked)
+                rate = CastCost(h, o) / (o.effective + o.otherEffective);   // mana per health healed
+            else if (t.intake > 0.0f)
             {
                 float const net = hps - t.intake;
                 if (h.steady)
@@ -372,7 +414,7 @@ namespace HealPlan
             best = int(i);
             bestRate = rate;
         }
-        if (best >= 0)
+        if (best >= 0 || a.banked)
             return best;
 
         // Nothing lifts in time: the fastest heal that does not overheal or pull.
