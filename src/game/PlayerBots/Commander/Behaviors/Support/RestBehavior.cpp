@@ -62,6 +62,9 @@ namespace Commander
             uint32 const since = WorldTimer::getMSTimeDiff(workMs, WorldTimer::getMSTime());
             if (since < RestBehavior::WORK_SETTLE_MS)
                 return true;
+            // The next buff of a row comes when the global cooldown of this one ends.
+            if (since < RestBehavior::WORK_GCD_MAX_MS && bot->me->HasGCD(nullptr))
+                return true;
             if (since >= RestBehavior::RES_ANSWER_WAIT_MS)
                 return false;
             for (CorpseFacts const& c : world.corpses)

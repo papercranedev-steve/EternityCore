@@ -50,9 +50,10 @@
  * the rest is over (TeamBotAI::HoldsFormForRest).
  * Out-of-combat work first, then one rest (user 2026-11-28): a bot not seated yet does not sit
  * down while its out-of-combat AI (resurrection, dispel, buffs, top-up heal) cast something
- * within WORK_SETTLE_MS, or, within RES_ANSWER_WAIT_MS, while a resurrection waits for its
- * answer. It stands (Hold) and spends its mana on that work; with no mana left the casts stop
- * and it sits after WORK_SETTLE_MS. Not with the party fighting.
+ * within WORK_SETTLE_MS (or while that cast's global cooldown runs, WORK_GCD_MAX_MS), or,
+ * within RES_ANSWER_WAIT_MS, while a resurrection waits for its answer. It stands (Hold) and
+ * spends its mana on that work; with no mana left the casts stop and it sits after
+ * WORK_SETTLE_MS. Not with the party fighting.
  * Not while the retreat runs, while casting, or in combat (a hit stands the bot up and puts it
  * in combat; the game does not allow eating or drinking then).
  */
@@ -69,8 +70,13 @@ namespace Commander
     public:
         static constexpr float LOS_EYE_HEIGHT = 2.0f;
         // Its out-of-combat work settled: no cast for this long (longer than RestTopUp::
-        // STABLE_MS, the wait of a heal gap after a buff changed max health).
-        static constexpr uint32 WORK_SETTLE_MS = 4000;
+        // STABLE_MS, the wait of a heal gap after a buff changed max health). Under a second
+        // (user 2026-11-30: standing 4 s before every drink was too slow); a row of buffs is
+        // covered by the global cooldown wait below, not by a longer settle time.
+        static constexpr uint32 WORK_SETTLE_MS = 1000;
+        // While the global cooldown of its last cast still runs, the next buff may follow: it
+        // keeps standing, up to this long after that cast.
+        static constexpr uint32 WORK_GCD_MAX_MS = 2000;
         // A resurrection waiting for its answer holds the rest at most this long after the
         // last cast (a human may leave the request open).
         static constexpr uint32 RES_ANSWER_WAIT_MS = 15000;

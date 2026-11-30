@@ -51,7 +51,9 @@ namespace Commander
     {
         static constexpr float WAIT_SEC = 8.0f;
         static constexpr float MAX_DEFICIT_PCT = 50.0f;
-        static constexpr uint32 STABLE_MS = 2500;
+        // Short (user 2026-11-30: the rest waits for the top-up heal, which must come within
+        // RestBehavior::WORK_SETTLE_MS): a few perception ticks after the max health changed.
+        static constexpr uint32 STABLE_MS = 500;
 
         // Missing health at which a member out of combat is worth a heal (header: deficit).
         float Deficit(float maxHealth, float efficientHeal);
