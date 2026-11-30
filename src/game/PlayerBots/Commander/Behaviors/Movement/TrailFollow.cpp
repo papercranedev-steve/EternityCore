@@ -102,6 +102,7 @@ namespace TrailFollow
             state.jumpSpeedXY = along / sec;
             state.jumpSec = sec;
             state.jumpStartMs = WorldTimer::getMSTime();
+            state.jumpBeatMs = state.jumpStartMs;
             state.leg = TrailFollowState::Leg::Jump;
             state.legEnd = land;
             // Nothing starts a follow or a chase in the air.
@@ -149,6 +150,12 @@ namespace TrailFollow
             float const z = state.jumpFrom.z + JumpCast::JUMP_Z_SPEED * t - 0.5f * JumpCast::GRAVITY * t * t;
             me->m_movementInfo.fallTime = uint32(t * 1000.0f);
             me->SetPosition(x, y, z, state.jumpFacing);
+            uint32 const now = WorldTimer::getMSTime();
+            if (WorldTimer::getMSTimeDiff(state.jumpBeatMs, now) >= JUMP_BEAT_MS)
+            {
+                me->SendHeartBeat(false);
+                state.jumpBeatMs = now;
+            }
             return true;
         }
 

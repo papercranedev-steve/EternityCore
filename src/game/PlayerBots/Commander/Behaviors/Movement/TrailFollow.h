@@ -26,7 +26,8 @@
  *             spline (the 1.12 spline has no arc: the bot flew straight). MSG_MOVE_JUMP with
  *             the real jump speed up (JumpCast::JUMP_Z_SPEED), the way to the landing at the
  *             speed that lands there on time (the descent through the landing's height), the
- *             position every frame along that arc (as JumpCast), MSG_MOVE_FALL_LAND on the
+ *             position every frame along that arc (as JumpCast) and a MSG_MOVE_HEARTBEAT every
+ *             JUMP_BEAT_MS (what the clients around draw it by), MSG_MOVE_FALL_LAND on the
  *             landing point. A landing the jump cannot reach (higher than its top) falls to
  *             the Fall leg's straight spline.
  *   Fall      Takeoff -> Land of a walk off an edge as a falling spline (MoveSplineInit::SetFall:
@@ -68,6 +69,7 @@ namespace Commander
         float jumpSpeedXY = 0.0f;
         float jumpSec = 0.0f;
         uint32 jumpStartMs = 0;
+        uint32 jumpBeatMs = 0;          // the last heartbeat sent in the air
 
         bool active = false;
         std::vector<TrailPoint> route;  // the trail from the entry point on
@@ -96,6 +98,11 @@ namespace Commander
         constexpr float LEG_END_YD = 3.0f;
         constexpr float FALL_MIN_DROP_YD = 1.0f;
         constexpr float JUMP_MIN_YD = 0.5f;        // a shorter jump (straight up) is a plain leg
+        // The 1.14 client moves another player only by the packets it gets: with the jump packet
+        // and the landing alone it played the jump in place and the bot appeared at the landing
+        // (user 2026-11-30). A client sends a heartbeat every 500 ms; the arc is short, so this
+        // one is faster.
+        constexpr uint32 JUMP_BEAT_MS = 100;
 
         // Bot update while following. True: walking the trail (no MoveFollow, no follow spot check).
         bool Consider(TeamBotAI* bot, TrailFollowState& state, Player const* leader);
