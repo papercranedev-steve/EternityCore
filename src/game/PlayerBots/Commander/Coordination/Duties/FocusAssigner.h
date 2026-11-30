@@ -32,6 +32,10 @@
  * mage "intercepted" a 13,920 health elite on the player, pulled it onto itself and kept the
  * tank's Taunt away).
  * Until then: ranged first, then melee, nearest first.
+ * A hostile totem near the party (WorldModel::targeted with `listed`, WorldModelBuilder::ListTotems:
+ * it has no threat list, so it is never in `enemies`) is an intercept too (since 2026-11-30,
+ * jammalan-20261130-163124): its spell's harm per second (CastValues::TotemHarmRate) over
+ * ONE_OFF_HORIZON_SEC, each candidate worth the part after its own kill time.
  */
 
 #ifndef MANGOS_COMMANDER_FOCUS_ASSIGNER_H

@@ -655,6 +655,35 @@ namespace CastValues
         return cost + worst;
     }
 
+    float TotemHarmRate(WorldModel const& world, EnemyFacts const& totem)
+    {
+        CreatureInfo const* info = sObjectMgr.GetCreatureTemplate(totem.entry);
+        SpellEntry const* spell = info && info->totem_spell_id ? sSpellMgr.GetSpellEntry(info->totem_spell_id) : nullptr;
+        if (!spell)
+            return 0.0f;
+        float period = CAST_INTERVAL_SEC;
+        for (uint32 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+            if (spell->Effect[i] == SPELL_EFFECT_APPLY_AURA && spell->EffectApplyAuraName[i] == SPELL_AURA_PERIODIC_TRIGGER_SPELL &&
+                spell->EffectAmplitude[i] > 0)
+                period = std::max(1.0f, spell->EffectAmplitude[i] / 1000.0f);
+        SpellEntry const* hit = SpellTags::HitSpell(spell);
+        std::shared_ptr<SpellProfile const> profile = hit ? sProfileStore.GetSpell(hit->Id) : nullptr;
+        if (!profile)
+            return 0.0f;
+        float pulse = Evaluate(world, totem, hit->Id, ObjectGuid()).points;
+        // An area around the totem (Earthgrab's root, a fire nova) hits each of us inside it;
+        // Evaluate gives one target (the party average for a control).
+        if (profile->radius > 0.0f && (profile->category == CastCategory::Control || profile->category == CastCategory::Damage))
+        {
+            uint32 inside = 0;
+            for (PartyMemberFacts const& m : world.party)
+                if (!m.isPet && m.alive && PackResolver::Distance(m.pos, totem.pos) <= profile->radius)
+                    ++inside;
+            pulse *= float(inside);
+        }
+        return pulse / period;
+    }
+
     float CastSecOf(uint32 spellId)
     {
         std::shared_ptr<SpellProfile const> p = spellId ? sProfileStore.GetSpell(spellId) : nullptr;

@@ -1217,6 +1217,8 @@ namespace Commander
         bool onProtected = false;
         // In WorldModel::targeted because the boss module listed it (IEncounter::ListEnemies):
         // the party must kill it though it does not fight us (Flamelash's Burning Spirits).
+        // Also every hostile totem near the party while it fights (WorldModelBuilder::ListTotems;
+        // a totem has no threat list, so it is never in `enemies`).
         bool listed = false;
         // It goes away by itself this many seconds from now, and the party loses `expiryPoints`
         // if it is still alive then (Rivendare's Death Pact: each skeleton left heals him).

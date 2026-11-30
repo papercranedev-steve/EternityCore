@@ -1031,6 +1031,53 @@ namespace WorldModelBuilder
             });
         }
 
+        // Grid visitor: the totems standing in the world (ListTotems).
+        struct TotemCollector
+        {
+            std::vector<Creature*>& found;
+
+            void Visit(CreatureMapType& m)
+            {
+                for (auto& itr : m)
+                {
+                    Creature* c = itr.getSource();
+                    if (c->IsInWorld() && c->IsAlive() && c->IsTotem())
+                        found.push_back(c);
+                }
+            }
+            template<class T> void Visit(GridRefManager<T>&) {}
+        };
+
+        // Hostile totems within ALLY_RANGE of `reference` while the party fights: into
+        // WorldModel::targeted with EnemyFacts::listed. A totem never attacks, so no member is
+        // on its threat list and the enemy lists never hold it (jammalan-20261130-163124: the
+        // Earthgrab Totems rooted the tank three times and only the player hit them). One the
+        // party already targets only gets the flag. FocusAssigner offers the kill.
+        void ListTotems(Player* me, Unit const* reference, std::vector<Unit*> const& partyUnits, WorldModel& world)
+        {
+            std::vector<Creature*> found;
+            TotemCollector collector{ found };
+            Cell::VisitGridObjects(reference, collector, ALLY_RANGE);
+            for (Creature* c : found)
+            {
+                ObjectGuid const guid = c->GetObjectGuid();
+                if (reference->GetDistance(c) > ALLY_RANGE || c->IsFriendlyTo(me) || !me->IsValidAttackTarget(c) ||
+                    world.FindEnemy(guid))
+                    continue;
+                auto const known = std::find_if(world.targeted.begin(), world.targeted.end(),
+                    [guid](EnemyFacts const& t) { return t.guid == guid; });
+                if (known != world.targeted.end())
+                {
+                    known->listed = true;
+                    continue;
+                }
+                EnemyFacts e;
+                FillEnemy(c, partyUnits, e);
+                e.listed = true;
+                world.targeted.push_back(std::move(e));
+            }
+        }
+
         // Creatures whose threat list holds `unit` (reverse lookup through its HostileRefManager),
         // alive and on `map`, appended to `out` unless already there. Stops at `limit` entries.
         void CollectAttackers(Unit* unit, Map const* map, std::vector<Creature*>& out, size_t limit,
@@ -2619,7 +2666,10 @@ namespace WorldModelBuilder
         }
 
         if (!world.enemies.empty())
+        {
             FillGroundAreas(me, reference, world);
+            ListTotems(me, reference, partyUnits, world);
+        }
 
         UpdateCastStarts(world, partyUnits, WorldTimer::getMSTime());
     }

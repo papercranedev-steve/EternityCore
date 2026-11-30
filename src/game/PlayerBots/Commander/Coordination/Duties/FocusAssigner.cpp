@@ -8,6 +8,7 @@
 #include "Commander/Perception/Profiles/CreatureProfile.h"
 #include "Commander/Perception/Profiles/SpellProfile.h"
 #include "Commander/Perception/Profiles/SpellTags.h"
+#include "Commander/Perception/Profiles/Tags.h"
 #include "Commander/Perception/Tanks.h"
 #include "Commander/Perception/Values/SwitchCost.h"
 #include "Creature.h"
@@ -134,6 +135,9 @@ namespace Commander
             // (SavedByKill), one of these set.
             PartyMemberFacts const* victimMember = nullptr;
             AllyFacts const* victimAlly = nullptr;
+            // A hostile totem (TotemKill): each candidate is worth the harm of the pulses its own
+            // kill prevents, the part of `points` (ONE_OFF_HORIZON_SEC of them) after its kill time.
+            bool totem = false;
         };
 
         // What `m` killing the loose summon `n` saves its victim: the hits between m's kill
@@ -202,6 +206,27 @@ namespace Commander
             return true;
         }
 
+        // A hostile totem near the party (WorldModelBuilder::ListTotems): worth what its spell does
+        // to us per second (CastValues::TotemHarmRate) over the horizon. It has no threat list, so
+        // the damage dealers' target rule never takes it (DamageTargets "nobody fights it: the
+        // tank's first") and the tank cannot see it: one bot kills it as an intercept (the
+        // doctrine's kill order does not reach it, it is not in the fight's enemies).
+        // jammalan-20261130-163124: three Earthgrab Totems rooted the tank and two others, the
+        // player killed them all.
+        bool TotemKill(WorldModel const& world, EnemyFacts const& e, InterceptNeed& out)
+        {
+            if (!e.listed || !(Tags::RolesOf(e.entry) & TAG_TOTEM) || !e.acting || !e.health)
+                return false;
+            float const rate = CastValues::TotemHarmRate(world, e);
+            if (rate <= 0.0f)
+                return false;
+            out.enemy = &e;
+            out.reason = "totem";
+            out.points = rate * FocusAssigner::ONE_OFF_HORIZON_SEC;
+            out.totem = true;
+            return true;
+        }
+
         // Judged on facts only (simple version, see design doc "limits"):
         //  - melee off and a self-destruct spell in its profile: walks up and explodes (scenario 8).
         //  - a summon whose victim is a member that is not a tank (Perception/Tanks.h; players
@@ -265,6 +290,7 @@ namespace Commander
         // intercept is worth more than their switch (points > SwitchCost) are offered.
         void OfferIntercepts(WorldModel const& world, TeamPlan const& plan, std::vector<DutyNeed>& out)
         {
+            std::vector<InterceptNeed> needs;
             for (EnemyFacts const& e : world.enemies)
             {
                 InterceptNeed n;
@@ -273,9 +299,19 @@ namespace Commander
                     found = PatrolKill(world, plan, e, n = InterceptNeed());
                 if (!found)
                     found = CastKill(world, plan, e, n = InterceptNeed());
-                if (!found)
-                    continue;
+                if (found)
+                    needs.push_back(n);
+            }
+            for (EnemyFacts const& e : world.targeted)
+            {
+                InterceptNeed n;
+                if (TotemKill(world, e, n))
+                    needs.push_back(n);
+            }
 
+            for (InterceptNeed const& n : needs)
+            {
+                EnemyFacts const& e = *n.enemy;
                 ObjectGuid previousBot;
                 for (InterceptDuty const& d : plan.intercepts)
                     if (d.enemy == e.guid)
@@ -328,7 +364,15 @@ namespace Commander
                     if (n.killBeforeSec > 0.0f &&
                         FocusAssigner::CastKillSec(m, e, distance - e.boundingRadius - reach) > n.killBeforeSec)
                         continue;
-                    float const worth = n.loose ? SavedByKill(world, n, m, distance - e.boundingRadius - reach) : n.points;
+                    float worth = n.points;
+                    if (n.loose)
+                        worth = SavedByKill(world, n, m, distance - e.boundingRadius - reach);
+                    else if (n.totem)
+                    {
+                        // The pulses before its own kill do not count (as SavedByKill).
+                        float const killSec = FocusAssigner::CastKillSec(m, e, distance - e.boundingRadius - reach);
+                        worth = n.points * std::max(0.0f, 1.0f - killSec / FocusAssigner::ONE_OFF_HORIZON_SEC);
+                    }
                     float const cost = SwitchCost::Of(world, m, e, reach);
                     if (worth <= cost)
                         continue;

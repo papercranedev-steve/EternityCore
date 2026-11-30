@@ -71,6 +71,13 @@ namespace Commander
         // fight lasting as long as it takes us to kill them. < 0 when the creature is unknown.
         float SummonCreaturePoints(WorldModel const& world, uint32 level, uint32 entry, float count, uint32 lifeMs);
 
+        // Points per second the party loses while the hostile totem `totem` stands: the spell it
+        // keeps hitting with (creature_template.totem_spell_id, a periodic trigger aura; its hit
+        // spell is valued like any cast, Evaluate with no target) per pulse, times the members
+        // inside the spell's radius when it is an area spell, over the pulse period (the aura's
+        // amplitude, else CAST_INTERVAL_SEC). 0: no totem spell, or nobody of us in its area.
+        float TotemHarmRate(WorldModel const& world, EnemyFacts const& totem);
+
         // Drops every thread's planning cache at its next use. Call after the profile store
         // changes without a world refresh (`.partybot ai reload overrides`).
         void InvalidateCache();
