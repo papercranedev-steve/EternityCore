@@ -672,6 +672,145 @@
   "first.opt.no": "I'd rather go it alone for now.",
   "first.yes": "Awesome! Good to have a partner out here!",
   "first.no": "Alright... I'll be around here if you change your mind.",
+  "drill.speech.human": [
+    "Stand tall! You represent Stormwind now!",
+    "Wolves are roaming the woods outside. Keep a firm grip on your weapons!",
+    "Fargodeep Mine is crawling with kobolds. Don't think a rusty sword makes you invincible!",
+    "Defias thugs are lurking nearby. Keep your eyes sharp!",
+    "May the Light protect you, but it won't block a strike from behind for you!",
+    "Marshal McBride doesn't have time to baby reckless greenhorns!",
+    "You won't last long fighting alone. Keep an eye out for a reliable adventurer to team up with!",
+    "If a passing hero offers to take you along, be smart and jump at the chance!",
+    "Remember, a good party is your strongest shield!",
+    "For Stormwind and the Alliance! Look alive!",
+    "Don't just stand there daydreaming. If a passing adventurer calls on you, show them what you've got!",
+    "Steady your breathing! Once you leave Northshire Abbey, survival takes real skill!"
+  ],
+  "drill.speech.dwarf": [
+    "Chest out, lads! Folk of Ironforge never bow their backs!",
+    "The snow in Coldridge Valley will freeze your whiskers off—wrap up tight!",
+    "Frostmane trolls and troggs are right over the ridge. Keep your axes sharp!",
+    "For King Magni Bronzebeard! Show some mountain grit!",
+    "Chin up about Gnomeregan, gnome friends. We'll help you take it back one day!",
+    "Survive the day, and there's a pint of ale waiting for you in Kharanos!",
+    "Mountain blizzards show no mercy to loners. Team up with a seasoned adventurer!",
+    "Look at those adventurers passing by! If one needs a hand, jump in and learn the ropes!",
+    "A long beard's no good without quick steel! Don't embarrass the Bronzebeards!",
+    "Plant your boots firm! You can't swing a hammer if you're slipping on ice!",
+    "When an adventurer comes looking for a companion, step forward and prove your worth!",
+    "Stand shoulder to shoulder, and no trogg or boar in Dun Morogh can stop us!"
+  ],
+  "drill.speech.gnome": [
+    "Watch your spacing! Exactly one point five yards, three percent tolerance maximum!",
+    "Gnomeregan fell to radiation and troggs, but High Tinker Mekkatorque will never give up!",
+    "Being short is a tactical advantage! Enemy axes swing right over our heads!",
+    "Keep your wrenches away from the explosives—and stop mistaking fuses for screws!",
+    "Stay optimistic! According to my calculations, our survival probability is rising!",
+    "The troggs outside have zero intellect, but plenty of muscle. Keep your distance!",
+    "Solo exploration has an estimated survival rate of twelve percent. Pair up with an adventurer!",
+    "A passing adventurer is looking for companions! Demonstrate your technical value!",
+    "Check your gears and calibrate your goggles! Intellect conquers brute force!",
+    "Even against a hulking foe, superior engineering always wins the day!",
+    "Field experience is vital! If an adventurer invites you along, join up and gather data!",
+    "For Gnomeregan! Let technology illuminate our future!"
+  ],
+  "drill.speech.nightelf": [
+    "Be still and listen to the forest. Restlessness only invites death.",
+    "Shadowglen is troubled. Grellkin and vile sprites stir in the underbrush.",
+    "The Gnarlpine furbolgs have lost their minds. Show no mercy to the corrupted.",
+    "May Elune's silver light guide your arrows and blades.",
+    "The Sentinels know no cowardice. Stand proud and uphold our dignity.",
+    "Darnassus watches over us. Protecting the World Tree is every Kaldorei's sacred oath.",
+    "Peril lurks in the mist. Rather than wander alone, seek out a capable traveler.",
+    "If a passing adventurer offers you a place at their side, accept their journey.",
+    "The wind betrays every hidden foe. Soften your breath and tread lightly.",
+    "The balance of nature must not fall. Purge the corruption with your own hands!",
+    "A true Sentinel recognizes an ally. Do not hesitate when an adventurer invites you.",
+    "For millennia we have guarded these lands. Today, that mantle falls upon you."
+  ],
+  "drill.speech.orc": [
+    "For the Horde! Shout louder, I can barely hear you!",
+    "There is no room for weaklings in the Valley of Trials! Victory or death—Lok'tar ogar!",
+    "Warchief Thrall watches from Orgrimmar. Do not disgrace the Horde!",
+    "The scorpids and quilboars out there will gladly gut you. Tighten your grip!",
+    "Burning Blade scum lurk in the shadows. Any traitor to honor deserves only death!",
+    "The sands of Durotar will temper your flesh. Blood and thunder is our way!",
+    "Wandering the wastes alone is pure foolishness! Find a fierce adventurer to fight beside!",
+    "See those warriors passing by? If one calls upon you, prove your worth in battle!",
+    "Scars are a warrior's finest medals! Let me not hear a single whimper!",
+    "Strength and honor! Make our enemies tremble at the sound of your battle cry!",
+    "Eager to leave the training grounds? Let a passing adventurer lead you into real battle!",
+    "Stand tall! The ancestors are watching every single spine in these ranks!"
+  ],
+  "drill.speech.troll": [
+    "Stand tall, mon! De spirits be watchin' ya.",
+    "Chieftain Vol'jin didn't lead de Darkspear dis far for ya to nap! Straighten up, mon!",
+    "We got debts to settle on de Echo Isles. Keep dat fire burnin' hot in ya blood!",
+    "De witch doctors in Sen'jin can mend flesh, but not a fool stung through de heart!",
+    "Stay loose, mon. Huntin' is like dancin'—keep ya feet light and don't trip!",
+    "Dem razormane quilboars got no humor, mon. Strike quicker dan a venomous viper!",
+    "Don't go wanderin' de dunes all alone, mon. Find ya a trusty adventurer to roll with!",
+    "If a passin' hero gives ya de nod, hop to it, mon! Good mojo don't wait around!",
+    "De loa smile on brave souls, mon. Cowards won't catch a whiff of good voodoo!",
+    "Show dem tusks, mon! Darkspear never back down under dis fiery sun!",
+    "Wanna see de wider world, mon? Wave down one of dem passin' travelers and head out!",
+    "Heed de voodoo whisper: no prey runs faster dan a flyin' Darkspear axe!"
+  ],
+  "drill.speech.tauren": [
+    "The Earth Mother watches over you, young ones. Keep your spirit calm as the plains.",
+    "High Chieftain Cairne Bloodhoof led us here. The glory of Thunder Bluff is yours to defend.",
+    "Bristleback quilboars harass Camp Narache. Hold your totems and spears firm.",
+    "The wind whispers through the grass. A true hunter listens with the soul.",
+    "Mulgore's plains are vast, but wild beasts offer no warning before they strike.",
+    "The hunt is not just for survival, but a sacred honor to the balance of life.",
+    "A lone brave is easily lost in the wilds. Travel with a passing companion, young ones.",
+    "If an experienced adventurer invites you along, walk beside them with an open heart.",
+    "Plant your hooves deep. A tauren's strength flows from reverence for the Earth.",
+    "The rites of passage have only begun. Do not let doubt cloud your eyes.",
+    "The open plains call to you. Seek out a steadfast companion and begin your journey.",
+    "May the Earth Mother grant you peace, and may the winds guide your spear true."
+  ],
+  "drill.speech.undead": [
+    "Ignore whatever just dropped off your shoulder. Pick it up and get back in line.",
+    "The Dark Lady Sylvanas gave us freedom. Don't waste your second life rotting in a coffin!",
+    "The Lich King's chains are shattered. We are Forsaken, and our fate is our own!",
+    "Scarlet fanatics prowl outside Deathknell. They won't listen to reason, and you've got no heart anyway.",
+    "The gates of Undercity open to the worthy. The weak are only good for feeding abominations!",
+    "Mind the wild ghouls in Tirisfal. Maggots or not, that rotting brain still belongs to you!",
+    "Rotting flesh breaks easily alone. Find an adventurer to partner with—at least someone can carry your bones.",
+    "Passing adventurers are looking for fresh hands. Step up—it beats molding in this courtyard!",
+    "Stop standing there like corpses! If your jaw falls off, pop it back in and listen!",
+    "Pain means nothing to us now. Turn your curse into a weapon against the living!",
+    "Eager to leave this grim graveyard? Wave down a passing adventurer and get moving!",
+    "We died once already. Don't go embarrassing the Dark Lady by dying like a joke again!"
+  ],
+  "drill.hello": "These recruits just reported in and haven't been assigned anywhere yet. If someone catches your eye, go have a word and take them out to see the world—just try to bring them back in one piece.",
+  "recruit.ask": {
+    "default": [
+      "Hey, heading out to explore? Take me along!",
+      "I've heard this drill speech a hundred times. Got room for one more?",
+      "Looking for a partner, friend? I'm ready to roll!",
+      "Take me with you! I swear I won't slow you down!",
+      "I'd love to see the world out there. Mind if I tag along?"
+    ],
+    "chatty": [
+      "You look amazing! Please take me with you—the sergeant's voice is drilling a hole in my head!",
+      "Hey hero! Bring me along! I'm quick on my feet and I promise great company on the road!",
+      "Going out hunting? Take me! I follow orders, keep watch, and never pull extra trouble!"
+    ],
+    "quiet": [
+      "...Take me along. I can help.",
+      "...I need field experience. May I join you?"
+    ],
+    "lazy": [
+      "Ugh, my legs are killing me... Take me along, anything beats standing at attention.",
+      "Get me out of here, will you? Standing like a statue is boring me to death."
+    ],
+    "diligent": [
+      "I'm fully trained and ready for battle! Please allow me to accompany you!",
+      "Real combat is the only true test. Take me along, and I won't let you down!"
+    ]
+  },
   "trait.diligent": "Diligent",
   "trait.diligent.text": "Recovers faster after long battles.",
   "trait.nightowl": "Night Owl",
