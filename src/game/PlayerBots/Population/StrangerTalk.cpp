@@ -235,6 +235,13 @@ namespace StrangerTalk
         }
 
         Talk::Page page;
+        // A start area's instructor: who the recruits behind him are (nothing to choose).
+        if (ai->GetRequest().role == CityRole::Instructor)
+        {
+            page.text = Say(ai, player, "drill.hello");
+            Talk::SendPage(player, bot, page);
+            return true;
+        }
         if (opt == "meet:chat")
         {
             page.text = Say(ai, player, ChatKey(ai));

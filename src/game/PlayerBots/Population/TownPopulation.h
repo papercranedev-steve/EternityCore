@@ -16,7 +16,9 @@
  * leave the same way. Nobody near for PopBot.City.EmptyGraceSec: the town empties.
  * A start area also has newcomers (user 2026-11-30): level 1, one of every class and gender its
  * races can be, waiting near the start spot away from the creatures, so a new player picks
- * the first companion he likes (StrangerTalk). They are not counted as residents.
+ * the first companion he likes (StrangerTalk). They are not counted as residents. They stand in
+ * ranks before an instructor who keeps talking to them (user 2026-12-01, DrillGround.h): a
+ * player sees at once that they wait for someone to take them along.
  * World thread only.
  */
 
@@ -25,6 +27,7 @@
 
 #include "Common.h"
 #include "Population/CityPopulation.h"
+#include "Population/DrillGround.h"
 #include "Population/FieldSpots.h"
 #include "Population/PopulationTypes.h"
 #include <vector>
@@ -57,6 +60,9 @@ namespace Population
         Settlement const* settlement = nullptr;
         std::vector<TownAnchor> anchors;
         std::vector<NewcomerSlot> newcomers;    // start areas only
+        // Where the newcomers line up before their instructor (planned the first time it is filled).
+        DrillGround drill;
+        bool drillPlanned = false;
         PlaceMenu places;                   // the anchors, for the residents' day (TownLife.h)
         uint8 levelMin = 0, levelMax = 0;   // creatures around the place (0: none)
         bool playerPresent = false;
@@ -97,9 +103,12 @@ namespace Population
         void FillResident(TownState const& town, CityRole role, SpawnRequest& out) const;
         bool BuildRequest(TownState const& town, CityRole role, CityCounts const& counts, SpawnRequest& out) const;
         // A start area keeps one newcomer of every slot (TownState::newcomers), apart from the
-        // residents: level 1, waiting near the start spot, away from the creatures there.
-        void TickNewcomers(PopulationMgr& mgr, TownState const& town, CityCounts const& counts);
-        bool BuildNewcomer(TownState const& town, NewcomerSlot const& slot, SpawnRequest& out);
+        // residents: level 1, in the ranks of the drill ground before their instructor (no
+        // drill ground: anywhere near the start spot, away from the creatures there).
+        void TickNewcomers(PopulationMgr& mgr, TownState& town, CityCounts const& counts);
+        bool BuildNewcomer(TownState const& town, size_t slotIndex, SpawnRequest& out);
+        // The instructor: a warrior of one of the place's races, at the head of the drill ground.
+        bool BuildInstructor(TownState const& town, SpawnRequest& out) const;
         // A talking group of `size` (CityRole::Gatherer, one shared ChatCircle): every slot on
         // flat ground in sight of the middle.
         bool BuildCircle(TownState const& town, uint32 size, std::vector<SpawnRequest>& out) const;

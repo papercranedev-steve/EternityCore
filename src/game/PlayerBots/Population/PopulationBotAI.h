@@ -17,8 +17,10 @@
 #include "Life/Errands/Prowl.h"
 #include "Life/Errands/Trip/RoadWalk.h"
 #include "Population/TownLife.h"
+#include "Life/Pastimes/Drill.h"
 #include "Life/Pastimes/EmoteReply.h"
 #include "Life/Pastimes/Gesture.h"
+#include "Life/Pastimes/Notice.h"
 #include "Timer.h"
 #include <deque>
 #include <memory>
@@ -86,7 +88,11 @@ namespace Population
         // partner, or `bonded` as a companion at once (the first one, FirstCompanion).
         void Join(Player* player, bool bonded);
         // A roster member (or stranger): he can join someone; random test bots cannot.
-        bool CanJoin() const { return m_request.rosterId != 0 && m_request.kind != BotKind::Test; }
+        // (a start area's instructor stays with his recruits)
+        bool CanJoin() const
+        {
+            return m_request.rosterId != 0 && m_request.kind != BotKind::Test && m_request.role != CityRole::Instructor;
+        }
         // His answer to one player asking him to join, rolled once while he is online.
         enum class JoinAnswer : uint8 { Unasked, Yes, No };
         JoinAnswer& AnswerTo(uint32 playerGuid) { return m_joinAnswers[playerGuid]; }
@@ -147,6 +153,18 @@ namespace Population
         void UpdateSocial(uint32 diff);
         void UpdateIdle();
         void UpdateCrafter();
+        // A start area's drill ground (DrillGround.h). A recruit (CityRole::Newcomer) keeps his
+        // place in the ranks facing the instructor: a word or a nod now and then, a look at a
+        // player walking by (Life/Pastimes/Notice), sometimes asking him to be taken along
+        // (AskToComeAlong, his side only). The instructor (CityRole::Instructor) talks to them
+        // (Life/Pastimes/Drill, lines of his race).
+        void UpdateRecruit();
+        bool AskToComeAlong(Player* him);
+        void UpdateInstructor();
+        // Standing (up again) at the spot; false in a fight or walking.
+        bool KeepToSpot();
+        // Facing its face point again after looking at someone (more than FACE_AGAIN_RAD away).
+        void FaceSpotAgain();
         // Standers, movers and sitters of a city or town live their day there (TownLife.h).
         bool LivesTownLife() const;
         void SetupProfession();
@@ -207,6 +225,16 @@ namespace Population
         float m_homeX = 0.0f, m_homeY = 0.0f, m_homeZ = 0.0f;   // the spawn spot
 
         TownLife m_townLife;
+
+        // Drill ground: the recruit's looks at passers-by, the instructor's talk.
+        static constexpr uint32 RECRUIT_IDLE_MIN_MS = 20 * IN_MILLISECONDS, RECRUIT_IDLE_MAX_MS = 60 * IN_MILLISECONDS;
+        // Of his greetings (Notice: a share of the recruits, one greeting per player at a time):
+        // asking to come along, else a wave or a bow.
+        static constexpr uint32 RECRUIT_ASK_PCT = 60;
+        static constexpr float FACE_AGAIN_RAD = 0.2f;
+        Life::Pastimes::NoticeState m_notice;
+        bool m_noticeInit = false;
+        Life::Pastimes::DrillState m_drill;
 
         // Crafter: casts a real recipe in batches (reagents are added, products thrown away).
         uint32 m_professionSkill = 0;

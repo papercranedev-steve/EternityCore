@@ -11,6 +11,8 @@
  *    join (first:yes / first:no): a yes makes him a companion at once.
  *  - a start area newcomer (CityRole::Newcomer) asked to join by a new player without a
  *    companion (FirstCompanion::MayChoose) always comes, as a companion at once.
+ *  - their instructor (CityRole::Instructor) tells him the recruits wait for someone to take
+ *    them along; he never joins himself.
  *
  * Map thread of the bot (chat commands, his AI).
  */

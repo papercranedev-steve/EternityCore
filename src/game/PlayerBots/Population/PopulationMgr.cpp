@@ -97,6 +97,7 @@ namespace Population
             case CityRole::Sitter:   return "sitter";
             case CityRole::Gatherer: return "gatherer";
             case CityRole::Newcomer: return "newcomer";
+            case CityRole::Instructor: return "instructor";
         }
         return "?";
     }
@@ -527,8 +528,8 @@ namespace Population
         query.team = request.team == HORDE ? HORDE : ALLIANCE;
         query.preferHigh = request.role == CityRole::Showcase;
         // (the first companion is of the player's race, of the class he lacks; a start area's
-        // newcomers are one of each class and gender)
-        if (request.kind == BotKind::Herald || request.role == CityRole::Newcomer)
+        // newcomers are one of each class and gender, their instructor a warrior of the place)
+        if (request.kind == BotKind::Herald || request.role == CityRole::Newcomer || request.role == CityRole::Instructor)
         {
             query.race = request.race;
             query.classId = request.classId;
@@ -646,6 +647,11 @@ namespace Population
                 counts.newcomers.push_back(CityCounts::NewcomerKey(r.classId, r.gender));
                 return;
             }
+            if (r.role == CityRole::Instructor)
+            {
+                ++counts.instructor;
+                return;
+            }
             ++counts.total;
             switch (r.role)
             {
@@ -681,10 +687,11 @@ namespace Population
 
     bool PopulationMgr::DespawnOnePlace(PlaceKey place)
     {
-        // Drop a queued request first: nobody saw it yet. (Newcomers are not residents: they stay.)
+        // Drop a queued request first: nobody saw it yet. (Newcomers and their instructor are not
+        // residents: they stay.)
         for (auto it = m_queue.rbegin(); it != m_queue.rend(); ++it)
         {
-            if (place.Has(*it) && it->role != CityRole::Newcomer)
+            if (place.Has(*it) && it->role != CityRole::Newcomer && it->role != CityRole::Instructor)
             {
                 m_queue.erase(std::next(it).base());
                 return true;

@@ -58,6 +58,8 @@ set(LIFE_SRCS
   ${LIFE_DIR}/Pastimes/ChatCircle.cpp
   ${LIFE_DIR}/Pastimes/Notice.h
   ${LIFE_DIR}/Pastimes/Notice.cpp
+  ${LIFE_DIR}/Pastimes/Drill.h
+  ${LIFE_DIR}/Pastimes/Drill.cpp
   ${LIFE_DIR}/Pastimes/Admire.h
   ${LIFE_DIR}/Pastimes/Admire.cpp
   ${LIFE_DIR}/Pastimes/EmoteReply.h

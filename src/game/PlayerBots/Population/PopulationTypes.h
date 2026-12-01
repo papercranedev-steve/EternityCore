@@ -54,7 +54,10 @@ namespace Population
         Gatherer,   // stands in a talking group (SpawnRequest::circle), then lives its day there
         // Level 1, just arrived: waits near a start area's start spot, one of every class and
         // gender of its races, so a new player can pick his first companion (TownPopulation.h).
+        // In the ranks of the drill ground there (DrillGround.h).
         Newcomer,
+        // Talks to the newcomers lined up in front of him (DrillGround.h); never joins anyone.
+        Instructor,
     };
 
     char const* BotKindName(BotKind kind);

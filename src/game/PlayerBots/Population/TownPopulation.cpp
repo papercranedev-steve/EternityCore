@@ -49,6 +49,10 @@ namespace Population
         float const NEWCOMER_MIN_YD = 6.0f, NEWCOMER_MAX_YD = 25.0f;
         float const NEWCOMER_MOB_CLEAR_YD = 30.0f;
         uint32 const NEWCOMER_SPOT_TRIES = 8;
+        // Their instructor: a veteran, there as long as the place is filled (the town empties
+        // without a player: he goes too).
+        uint8 const INSTRUCTOR_LEVEL = 60;
+        uint32 const INSTRUCTOR_LIFETIME_MS = 6 * HOUR * IN_MILLISECONDS;
 
         // Where groups stand (weight per anchor type).
         uint32 CircleWeight(std::string const& type, bool object)
@@ -598,13 +602,44 @@ namespace Population
         return false;
     }
 
-    bool TownDirector::BuildNewcomer(TownState const& town, NewcomerSlot const& slot, SpawnRequest& out)
+    bool TownDirector::BuildInstructor(TownState const& town, SpawnRequest& out) const
+    {
+        Settlement const& s = *town.settlement;
+        std::vector<uint8> races;
+        for (uint8 race = 1; race < MAX_RACES; ++race)
+            if (((1u << (race - 1)) & s.raceMask) && Identity::IsValidCombo(race, CLASS_WARRIOR))
+                races.push_back(race);
+        if (races.empty() || !town.drill.ready)
+            return false;
+
+        FillResident(town, CityRole::Instructor, out);
+        out.places.reset();
+        out.race = races[urand(0, uint32(races.size()) - 1)];
+        out.raceMask = 1u << (out.race - 1);
+        out.classId = CLASS_WARRIOR;
+        out.level = INSTRUCTOR_LEVEL;
+        out.minLevel = INSTRUCTOR_LEVEL;
+        out.maxLevel = INSTRUCTOR_LEVEL;
+        out.lifetimeMs = INSTRUCTOR_LIFETIME_MS;
+        Waypoint const& w = town.drill.instructor;
+        out.x = w.x;
+        out.y = w.y;
+        out.z = w.z;
+        out.hasFacePoint = true;
+        out.faceX = w.faceX;
+        out.faceY = w.faceY;
+        out.o = FacingTo(w.x, w.y, w.faceX, w.faceY);
+        return true;
+    }
+
+    bool TownDirector::BuildNewcomer(TownState const& town, size_t slotIndex, SpawnRequest& out)
     {
         Settlement const& s = *town.settlement;
         Map* map = sMapMgr.FindMap(s.mapId, 0);
         if (!map)
             return false;
 
+        NewcomerSlot const& slot = town.newcomers[slotIndex];
         FillResident(town, CityRole::Newcomer, out);
         // He waits here (PopulationBotAI::UpdateIdle), no day in the place.
         out.places.reset();
@@ -615,7 +650,21 @@ namespace Population
         out.minLevel = 1;
         out.maxLevel = 1;
 
-        // Around the start spot, facing it, away from what the new players hunt.
+        // His place in the ranks, facing the instructor.
+        if (town.drill.ready && slotIndex < town.drill.ranks.size())
+        {
+            Waypoint const& w = town.drill.ranks[slotIndex];
+            out.x = w.x;
+            out.y = w.y;
+            out.z = w.z;
+            out.hasFacePoint = true;
+            out.faceX = w.faceX;
+            out.faceY = w.faceY;
+            out.o = FacingTo(w.x, w.y, w.faceX, w.faceY);
+            return true;
+        }
+
+        // No drill ground: around the start spot, facing it, away from what the new players hunt.
         CityAnchor start;
         start.x = s.x;
         start.y = s.y;
@@ -653,22 +702,46 @@ namespace Population
         return true;
     }
 
-    void TownDirector::TickNewcomers(PopulationMgr& mgr, TownState const& town, CityCounts const& counts)
+    void TownDirector::TickNewcomers(PopulationMgr& mgr, TownState& town, CityCounts const& counts)
     {
         if (town.newcomers.empty())
             return;
-        // Someone is about to log in here: everybody at once. Otherwise a few at a time.
-        uint32 const maxQueued = town.arriving ? uint32(town.newcomers.size()) : 3;
-        uint32 queued = 0;
-        for (NewcomerSlot const& slot : town.newcomers)
+
+        Settlement const& s = *town.settlement;
+        if (!town.drillPlanned)
         {
+            if (Map* map = sMapMgr.FindMap(s.mapId, 0))
+            {
+                town.drillPlanned = true;
+                if (!DrillGrounds::Plan(map, s.mapId, s.x, s.y, s.z, uint32(town.newcomers.size()), m_spots, town.drill))
+                    sLog.Out(LOG_BASIC, LOG_LVL_DETAIL, "[PopBot] No drill ground near the start spot of settlement %u.", s.id);
+            }
+        }
+
+        // Someone is about to log in here: everybody at once. Otherwise a few at a time.
+        uint32 const maxQueued = town.arriving ? uint32(town.newcomers.size()) + 1 : 3;
+        uint32 queued = 0;
+        if (!counts.instructor)
+        {
+            SpawnRequest request;
+            if (BuildInstructor(town, request))
+            {
+                request.prewarm = town.arriving;
+                if (!mgr.QueueSpawn(request))
+                    return;
+                ++queued;
+            }
+        }
+        for (size_t i = 0; i < town.newcomers.size(); ++i)
+        {
+            NewcomerSlot const& slot = town.newcomers[i];
             if (queued >= maxQueued)
                 return;
             uint32 const key = CityCounts::NewcomerKey(slot.classId, slot.gender);
             if (std::find(counts.newcomers.begin(), counts.newcomers.end(), key) != counts.newcomers.end())
                 continue;
             SpawnRequest request;
-            if (!BuildNewcomer(town, slot, request))
+            if (!BuildNewcomer(town, i, request))
                 continue;
             request.prewarm = town.arriving;
             if (!mgr.QueueSpawn(request))
@@ -686,7 +759,7 @@ namespace Population
         CityCounts counts = mgr.CountPlace(place, town.anchors.size());
         if (!town.playerPresent)
         {
-            if ((counts.total || !counts.newcomers.empty()) && nowMs - town.lastPlayerSeenMs >= m_emptyGraceMs)
+            if ((counts.total || !counts.newcomers.empty() || counts.instructor) && nowMs - town.lastPlayerSeenMs >= m_emptyGraceMs)
                 mgr.DespawnPlace(place);
             return;
         }

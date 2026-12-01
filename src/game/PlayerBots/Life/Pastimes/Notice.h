@@ -20,6 +20,7 @@
 #include "Common.h"
 #include "ObjectGuid.h"
 #include <deque>
+#include <functional>
 #include <utility>
 
 class Player;
@@ -51,9 +52,13 @@ namespace Pastimes
 
         // Once per bot: is it one of the attentive ones (seeded: the same bot stays so).
         void Init(NoticeState& state, uint64 seed);
+        // How a bot greets someone its own way (a start area recruit asks to be taken along):
+        // true when it did, false for the usual wave or bow.
+        using Greeting = std::function<bool(Player* him)>;
+
         // `free`: standing at a place, nothing else to do. True: it is looking at someone now
         // (the caller keeps still); false again once it looked back (the caller faces its place).
-        bool Update(Player* me, NoticeState& state, bool free, uint32 now);
+        bool Update(Player* me, NoticeState& state, bool free, uint32 now, Greeting const& greet = Greeting());
         // Stops looking (it walks on, sits down ...).
         void Stop(NoticeState& state);
     }

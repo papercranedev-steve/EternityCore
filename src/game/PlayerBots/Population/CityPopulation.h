@@ -65,6 +65,7 @@ namespace Population
         std::vector<uint32> anchorUse;      // stand + showcase bots per anchor
         // A start area's newcomers (CityRole::Newcomer, not in `total`): NewcomerKey of each.
         std::vector<uint32> newcomers;
+        uint32 instructor = 0;              // their instructor (CityRole::Instructor, not in `total`)
 
         static uint32 NewcomerKey(uint8 classId, uint8 gender) { return (uint32(classId) << 8) | gender; }
     };

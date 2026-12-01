@@ -47,6 +47,29 @@ namespace Population
             EMOTE_ONESHOT_EXCLAMATION, EMOTE_ONESHOT_BOW, EMOTE_ONESHOT_CHEER, EMOTE_ONESHOT_WAVE,
         };
 
+        // A recruit in the ranks (UpdateRecruit): a word to his neighbour, a nod, a salute.
+        uint32 const g_rankEmotes[] = {
+            EMOTE_ONESHOT_TALK, EMOTE_ONESHOT_TALK, EMOTE_ONESHOT_YES, EMOTE_ONESHOT_YES,
+            EMOTE_ONESHOT_SALUTE, EMOTE_ONESHOT_LAUGH, EMOTE_ONESHOT_QUESTION,
+        };
+
+        // The race in i18n keys ("drill.speech.<race>").
+        char const* RaceKey(uint8 race)
+        {
+            switch (race)
+            {
+                case RACE_HUMAN:    return "human";
+                case RACE_ORC:      return "orc";
+                case RACE_DWARF:    return "dwarf";
+                case RACE_NIGHTELF: return "nightelf";
+                case RACE_UNDEAD:   return "undead";
+                case RACE_TAUREN:   return "tauren";
+                case RACE_GNOME:    return "gnome";
+                case RACE_TROLL:    return "troll";
+            }
+            return "human";
+        }
+
         // Crafting recipes without tools or a spell focus (checked in the mangos DB, 2026-11-01).
         struct Recipe
         {
@@ -215,8 +238,10 @@ namespace Population
 
         switch (m_request.role)
         {
-            case CityRole::Crafter: UpdateCrafter(); break;
-            default:                UpdateIdle(); break;
+            case CityRole::Crafter:    UpdateCrafter(); break;
+            case CityRole::Newcomer:   UpdateRecruit(); break;
+            case CityRole::Instructor: UpdateInstructor(); break;
+            default:                   UpdateIdle(); break;
         }
     }
 
@@ -1014,6 +1039,67 @@ namespace Population
             me->SetStandState(UNIT_STAND_STATE_SIT);
         else if (roll < 85)
             me->SetFacingTo(me->GetOrientation() + frand(-1.2f, 1.2f));
+    }
+
+    bool PopulationBotAI::KeepToSpot()
+    {
+        if (me->IsInCombat() || me->IsMoving())
+            return false;
+        if (me->IsSittingDown())
+            me->SetStandState(UNIT_STAND_STATE_STAND);
+        return true;
+    }
+
+    void PopulationBotAI::FaceSpotAgain()
+    {
+        if (!m_request.hasFacePoint)
+            return;
+        float const ahead = std::atan2(m_request.faceY - me->GetPositionY(), m_request.faceX - me->GetPositionX());
+        float off = std::fabs(me->GetOrientation() - ahead);
+        off = std::min(off, 2.0f * float(M_PI) - off);
+        if (off > FACE_AGAIN_RAD)
+            FacePoint(m_request.faceX, m_request.faceY);
+    }
+
+    void PopulationBotAI::UpdateRecruit()
+    {
+        if (!KeepToSpot())
+            return;
+        uint32 const now = WorldTimer::getMSTime();
+        if (!m_noticeInit)
+        {
+            Life::Pastimes::Notice::Init(m_notice, me->GetObjectGuid().GetRawValue());
+            m_noticeInit = true;
+        }
+        // A player walking by: he turns to look, sometimes asks to be taken along.
+        if (Life::Pastimes::Notice::Update(me, m_notice, true, now, [this](Player* him) { return AskToComeAlong(him); }))
+            return;
+        // (back in line after a look, a talk)
+        FaceSpotAgain();
+
+        if (now < m_nextIdleAtMs)
+            return;
+        m_nextIdleAtMs = now + urand(RECRUIT_IDLE_MIN_MS, RECRUIT_IDLE_MAX_MS);
+        me->HandleEmoteCommand(g_rankEmotes[urand(0, uint32(sizeof(g_rankEmotes) / sizeof(g_rankEmotes[0])) - 1)]);
+    }
+
+    bool PopulationBotAI::AskToComeAlong(Player* him)
+    {
+        if (!CanJoin() || !Companions::CompanionMgr::SameSide(him, me) || urand(0, 99) >= RECRUIT_ASK_PCT)
+            return false;
+        std::string const line = BotShared::Phrases::Say(BotShared::I18n::Of(him), "recruit.ask", Tags(), {});
+        if (!BotShared::BotChat::Say(me, line))
+            return false;
+        me->HandleEmoteCommand(urand(0, 1) ? EMOTE_ONESHOT_WAVE : EMOTE_ONESHOT_TALK);
+        return true;
+    }
+
+    void PopulationBotAI::UpdateInstructor()
+    {
+        if (!KeepToSpot())
+            return;
+        Life::Pastimes::Drill::Update(me, m_drill, std::string("drill.speech.") + RaceKey(me->GetRace()),
+            m_request.faceX, m_request.faceY, WorldTimer::getMSTime());
     }
 
     void PopulationBotAI::PlayForReview(ReviewKind kind, uint32 id, Player* viewer)

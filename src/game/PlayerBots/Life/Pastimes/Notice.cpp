@@ -96,7 +96,7 @@ namespace Notice
         state.greetAtMs = 0;
     }
 
-    bool Update(Player* me, NoticeState& state, bool free, uint32 now)
+    bool Update(Player* me, NoticeState& state, bool free, uint32 now, Greeting const& greet)
     {
         if (!state.attentive)
             return false;
@@ -116,9 +116,10 @@ namespace Notice
                 state.greetAtMs = 0;
                 if (ClaimGreeting(p->GetObjectGuid(), now))
                 {
-                    if (urand(0, 99) < GREET_TEXT_PCT)
+                    bool const ownWay = greet && greet(p);
+                    if (!ownWay && urand(0, 99) < GREET_TEXT_PCT)
                         BotShared::BotChat::TextEmote(me, Pick(g_textGreetings), p);
-                    else
+                    else if (!ownWay)
                         me->HandleEmoteCommand(Pick(g_gestures));
                     state.lookUntilMs = std::max(state.lookUntilMs, now + GREET_HOLD_MS);
                 }

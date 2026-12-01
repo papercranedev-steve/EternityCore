@@ -1,10 +1,13 @@
 #include "Shared/BotChat.h"
 #include "Chat.h"
 #include "Group.h"
+#include "Map.h"
 #include "Player.h"
+#include "World.h"
 #include "WorldPacket.h"
 #include "WorldSession.h"
 #include "Packets/Misc.h"
+#include <algorithm>
 #include <memory>
 
 namespace BotShared
@@ -29,6 +32,38 @@ namespace BotChat
             return false;
         speaker->Say(text.c_str(), LANG_UNIVERSAL);
         return true;
+    }
+
+    bool SayToEach(Player* speaker, std::function<std::string(I18n::Lang)> const& textFor)
+    {
+        if (!speaker || !speaker->IsInWorld())
+            return false;
+        // (the range of Player::Say)
+        float const range = std::min(sWorld.getConfig(CONFIG_FLOAT_LISTEN_RANGE_SAY), speaker->GetYellRange());
+        std::string lines[I18n::COUNT];
+        bool picked[I18n::COUNT] = {};
+        bool heard = false;
+        for (auto const& ref : speaker->GetMap()->GetPlayers())
+        {
+            Player* p = ref.getSource();
+            if (!p || p->IsBot() || !p->GetSession() || !p->IsInWorld() || !speaker->IsWithinDist(p, range))
+                continue;
+            I18n::Lang const lang = I18n::Of(p);
+            uint8 const i = uint8(lang);
+            if (!picked[i])
+            {
+                lines[i] = textFor(lang);
+                picked[i] = true;
+            }
+            if (lines[i].empty())
+                continue;
+            WorldPacket data;
+            ChatHandler::BuildChatPacket(data, CHAT_MSG_SAY, lines[i].c_str(), LANG_UNIVERSAL, CHAT_TAG_NONE,
+                speaker->GetObjectGuid(), speaker->GetName());
+            p->GetSession()->SendPacket(&data);
+            heard = true;
+        }
+        return heard;
     }
 
     bool WhisperTo(Player* from, Player* to, std::string const& text)
