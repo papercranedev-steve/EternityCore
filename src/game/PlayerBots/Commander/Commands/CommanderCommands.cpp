@@ -232,7 +232,7 @@ namespace
         handler->PSendSysMessage("Fight place: %s, %s.", Commander::PullPlaceName(place),
             place == Commander::PullPlace::Corner
                 ? "the tank always takes the pack round a corner, out of the pulled enemies' sight"
-                : "where the pack stands, brought back, or round a corner when the fight looks hard");
+                : "where the pack stands, brought back, or round a corner when the fight looks hard and an enemy casts or shoots");
         handler->PSendSysMessage("PBOK;;pullplace;%s", Commander::PullPlaceName(place));
         return true;
     }

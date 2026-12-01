@@ -14,8 +14,11 @@
  *   Corner     the fight estimate is hard (IsHard: FightLoad says the tank drops below
  *              CORNER_TANK_PCT, the healers end below CORNER_MANA_LEFT_SHARE of their mana, or
  *              it is not bearable) and the pack is not brought back (user 2026-11-07: Auto takes
- *              the corner only under high pressure);
- *   Here       otherwise.
+ *              the corner only under high pressure), and some expected enemy stands back
+ *              (Tags::EngageOfEntry: a main ranged spell). Melee enemies run to the tank anyway:
+ *              a corner only adds the walk (user 2026-12-01, fight-20261201-233319: a wolf and
+ *              a bear taken round a corner);
+ *   Here       otherwise (hard but all melee: Choice::hard stays set, the report says why).
  *
  * LureTargets (in the fight, TacticalDoctrine every refresh while the pull is in Settle and the
  * line of sight break was not searched yet): the enemies the tank hides from so they walk to it.
@@ -67,6 +70,7 @@ namespace Commander
             bool fightThere = false;                // PullOdds::FightThere at the pack
             float packRisk = 0.0f;                  // PullOdds::AddRisk::total at the pack
             float spotRisk = 0.0f;                  // and at the leader's spot
+            bool standsBack = false;                // an expected enemy has a main ranged spell
             bool haveEstimate = false;              // FightLoad::Build succeeded
             FightLoad::Result estimate;
         };

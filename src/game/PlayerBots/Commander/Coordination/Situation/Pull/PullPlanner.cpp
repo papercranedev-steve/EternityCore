@@ -23,6 +23,7 @@
 #include "Commander/Perception/Spatial/BringBackLine.h"
 #include "Commander/Perception/Tanks.h"
 #include "Commander/Perception/Profiles/ProfileStore.h"
+#include "Commander/Perception/Profiles/Tags.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "Commander/Perception/Values/RestValue.h"
 #include "TeamBotAI.h"
@@ -711,6 +712,11 @@ namespace Commander
         placeIn.fightThere = fightThere;
         placeIn.packRisk = packRisk.total;
         placeIn.spotRisk = spotRisk.total;
+        placeIn.standsBack = std::any_of(best.expected.begin(), best.expected.end(), [map](ObjectGuid g)
+        {
+            Creature const* c = map->GetCreature(g);
+            return c && Tags::EngageOfEntry(c->GetEntry()) == Engage::StandBack;
+        });
         placeIn.haveEstimate = haveLoad;
         placeIn.estimate = estimate;
         FightPlace::Choice const place = FightPlace::Choose(placeIn);
@@ -885,6 +891,8 @@ namespace Commander
         if (pull.corner)
             report.push_back(Format("Corner: once they come, %s steps out of their sight so they walk round to it (%s).",
                 tank->GetName(), place.why.c_str()));
+        else if (place.hard && place.place == FightPlace::Kind::Here && !pull.ambush && !layout.active && !sealed.active)
+            report.push_back(Format("No corner: %s.", place.why.c_str()));
         report.insert(report.end(), notes.begin(), notes.end());
 
         // Fight spot too close to a creature that is not part of the pull.

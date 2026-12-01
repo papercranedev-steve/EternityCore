@@ -29,10 +29,16 @@ namespace FightPlace
             c.place = Kind::BringBack;
             c.why = "add risk at the pack, the leader's spot is safer";
         }
-        else if (c.hard)
+        else if (c.hard && in.standsBack)
         {
             c.place = Kind::Corner;
             c.why = "the fight looks hard: " + FightLoad::Describe(in.estimate);
+        }
+        else if (c.hard)
+        {
+            c.place = Kind::Here;
+            c.why = "the fight looks hard, but every enemy fights in melee: a corner gains nothing ("
+                  + FightLoad::Describe(in.estimate) + ")";
         }
         else
         {
