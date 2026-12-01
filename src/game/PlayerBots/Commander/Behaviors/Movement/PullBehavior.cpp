@@ -210,6 +210,14 @@ namespace Commander
             PullShotState& s = ShotState(pull);
             if (s.walkIn)
                 return false;
+            // Someone else started it (the player hit it first): it will not come to the tank's
+            // spot, go to it. Held, the tank stood next to the fight until the boar died
+            // (fight-20261201-225215).
+            if (target->IsInCombat() && target->GetVictim() && target->GetVictim() != bot->me)
+            {
+                s.walkIn = true;
+                return false;
+            }
             switch (WalkToStand(bot, s, now, out))
             {
                 case StandWalk::Walking:
