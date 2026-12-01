@@ -121,6 +121,9 @@ class PlayerBotMgr
         // turning in is done by logging in the bot's own account.
         // A real player accepted a quest: nearby bots of the group take it too.
         void OnPlayerAcceptedQuest(Player* pPlayer, Quest const* pQuest);
+        // A real player handed a quest in at `pGiver`: nearby bots of the group that finished it
+        // hand theirs in at once (before his accept of the next one, which they then follow).
+        void OnPlayerRewardedQuest(Player* pPlayer, Quest const* pQuest, WorldObject* pGiver);
         // A real player shared a quest with a bot: accept it like a client would.
         void OnQuestSharedWithBot(Player* pSharer, Player* pBot, Quest const* pQuest);
         // A real player looted a quest drop: nearby bots that still need it get their own copy.

@@ -149,6 +149,40 @@ namespace QuestPickUp
                 BotShared::BotChat::SystemTo(leader, "PBQUEST;" + std::string(me->GetName()) + ";accept;" +
                                              std::to_string(quest->GetQuestId()) + ";" + quest->GetTitle());
         }
+
+        // The leader's accepts it could not follow, now open to it: taken where it stands.
+        void TakeMissed(Player* me, QuestPickUpState& state, Player const* anchor, uint32 now)
+        {
+            if (state.missed.empty())
+                return;
+            bool const logRoom = me->SatisfyQuestLog(false);
+            auto& missed = state.missed;
+            missed.erase(std::remove_if(missed.begin(), missed.end(), [&](QuestPickUpState::Missed const& m)
+            {
+                Quest const* quest = sObjectMgr.GetQuestTemplate(m.questId);
+                if (!quest || !anchor || !anchor->IsCurrentQuest(m.questId) || me->GetQuestStatus(m.questId) != QUEST_STATUS_NONE ||
+                    WorldTimer::getMSTimeDiff(m.atMs, now) > MISSED_MS)
+                    return true;
+                if (!logRoom || !me->CanTakeQuest(quest, false) || !me->CanAddQuest(quest, false))
+                    return false;
+                TakeWithLeader(me, quest, anchor);
+                if (me->IsCurrentQuest(m.questId) && state.taken.size() < TAKEN_KEEP)
+                    state.taken.push_back(m.questId);
+                return true;
+            }), missed.end());
+        }
+    }
+
+    void NoteMissed(QuestPickUpState& state, uint32 questId)
+    {
+        auto& missed = state.missed;
+        missed.erase(std::remove_if(missed.begin(), missed.end(), [questId](QuestPickUpState::Missed const& m)
+        {
+            return m.questId == questId;
+        }), missed.end());
+        missed.push_back({ questId, WorldTimer::getMSTime() });
+        if (missed.size() > MISSED_KEEP)
+            missed.erase(missed.begin());
     }
 
     void AddLeaderQuests(Player const* me, Player* leader, std::vector<WantedQuest>& wanted)
@@ -202,6 +236,7 @@ namespace QuestPickUp
         }
 
         uint32 const now = WorldTimer::getMSTime();
+        TakeMissed(me, state, anchor, now);
         if (GiverVisit::Lingering(me, state.visit, now))
             return true;
 

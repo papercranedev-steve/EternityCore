@@ -13,7 +13,15 @@
  * within ANCHOR_YD of the anchor. What it handed in is kept for the caller (TakeTurnedIn: the
  * party voice's line, PartyBotAI).
  *
- * Same gate as the other errands (ErrandCommon::MayRun), safe walk, SEARCH_YD of the bot. A
+ * A quest the leader hands in is handed in by the bot at once (HandInWithLeader, PlayerBotMgr's hook
+ * on his reward): the next quest of the chain he takes right after is then open to the bot too
+ * (PlayerBotMgr::OnPlayerAcceptedQuest), and the leader walking off does not leave it undone
+ * (user 2026-12-01). The bot still visits the giver as above, only acting it out (shows); what it
+ * handed in is told at the act, as for its own turn-ins. Not a quest with rewards to choose from
+ * (the chooser may ask the player): that one waits for the visit as before.
+ *
+ * Once the bot stands at the giver it finishes there, even if the leader walks off (it follows
+ * him right after). Same gate as the other errands (ErrandCommon::MayRun), safe walk, SEARCH_YD of the bot. A
  * giver it could not reach in GIVE_UP_MS or that refused the reward is not tried again for
  * RETRY_MS (a giver stays where it is: from another spot, a floor lower, the walk may work).
  *
@@ -30,6 +38,8 @@
 #include <vector>
 
 class Player;
+class Quest;
+class WorldObject;
 
 namespace BotShared
 {
@@ -69,7 +79,9 @@ namespace Life
         uint32 startedMs = 0;
         uint32 nextSearchMs = 0;
         uint32 choiceSinceMs = 0;   // standing at the giver waiting for the chooser, 0 = not yet
+        bool showing = false;       // this visit acts out shows (nothing left to hand in)
         GiverVisitState visit;
+        std::vector<TurnedInQuest> shows;       // handed in with the leader, told at the giver visit
         std::vector<TurnedInQuest> turnedIn;    // not taken by the caller yet
         std::vector<RefusedQuest> refused;      // not taken by the caller yet
         Errands::DoneList done;
@@ -97,6 +109,10 @@ namespace Life
         bool Update(Player* me, QuestTurnInState& state, Player const* anchor, IRewardChooser& chooser,
                     BotShared::BagSorting::Rules const* bags = nullptr);
         void Stop(Player* me, QuestTurnInState& state, IRewardChooser& chooser);
+        // The leader handed `quest` in at `giver`: the bot hands in its own at once (complete, no
+        // reward to choose; bags as in Update). True: handed in (a show for the giver visit).
+        bool HandInWithLeader(Player* me, QuestTurnInState& state, WorldObject* giver, Quest const* quest,
+                              BotShared::BagSorting::Rules const* bags = nullptr);
 
         // The quests handed in since the last call, oldest first.
         std::vector<TurnedInQuest> TakeTurnedIn(QuestTurnInState& state);

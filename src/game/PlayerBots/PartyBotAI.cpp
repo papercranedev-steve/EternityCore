@@ -314,6 +314,17 @@ bool PartyBotAI::UpdateQuestPickUp(Player* pLeader, bool bonded)
     return busy;
 }
 
+void PartyBotAI::OnLeaderTurnedIn(Quest const* quest, WorldObject* giver)
+{
+    RefreshBagRules();
+    Life::QuestTurnIn::HandInWithLeader(me, m_questTurnIn, giver, quest, &m_bagRules);
+}
+
+void PartyBotAI::OnLeaderQuestMissed(uint32 questId)
+{
+    Life::QuestPickUp::NoteMissed(m_questPickUp, questId);
+}
+
 void PartyBotAI::SayQuestTaken()
 {
     // Several accepts at one giver: one line (the once key), by whichever bot the voice picks.

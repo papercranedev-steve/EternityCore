@@ -148,11 +148,31 @@ namespace QuestTurnIn
 
         void Clear(Player* me, QuestTurnInState& state, IRewardChooser& chooser)
         {
-            if (state.questId)
+            if (state.questId && !state.showing)
                 chooser.Done(me, state.questId);
             state.giver.Clear();
             state.questId = 0;
             state.choiceSinceMs = 0;
+            state.showing = false;
+        }
+
+        void Tell(QuestTurnInState& state, TurnedInQuest const& done)
+        {
+            state.turnedIn.push_back(done);
+            if (state.turnedIn.size() > TURNED_IN_KEEP)
+                state.turnedIn.erase(state.turnedIn.begin());
+        }
+
+        // The shows at `giver` (empty: all) are acted out or dropped: told now.
+        void ReleaseShows(QuestTurnInState& state, ObjectGuid giver)
+        {
+            auto const it = std::stable_partition(state.shows.begin(), state.shows.end(), [giver](TurnedInQuest const& s)
+            {
+                return !giver.IsEmpty() && s.giver != giver;
+            });
+            for (auto i = it; i != state.shows.end(); ++i)
+                Tell(state, *i);
+            state.shows.erase(it, state.shows.end());
         }
 
         // Bag slots the reward items take at most (none of them joining a stack).
@@ -206,8 +226,43 @@ namespace QuestTurnIn
         }
     }
 
+    bool HandInWithLeader(Player* me, QuestTurnInState& state, WorldObject* giver, Quest const* quest,
+                          BotShared::BagSorting::Rules const* bags)
+    {
+        uint32 const questId = quest->GetQuestId();
+        if (me->GetQuestStatus(questId) != QUEST_STATUS_COMPLETE || !me->CanRewardQuest(quest, false) ||
+            quest->GetRewChoiceItemsCount() > 1)
+            return false;
+
+        uint32 const slots = RewardSlots(quest, 0);
+        if (bags && BotShared::Inventory::FreeBagSlots(me) < slots)
+            BotShared::BagSorting::MakeRoom(me, *bags, slots, BotShared::BagSorting::PRICELESS);
+
+        TurnedInQuest done;
+        if (!TurnIn(me, giver, quest, 0, done))
+        {
+            // The errand tries again at the giver (and tells the bags).
+            return false;
+        }
+
+        // On its way to hand this one in: the visit goes on, only acting it out now.
+        if (state.questId == questId && !state.showing)
+        {
+            state.showing = true;
+            state.giver = giver->GetObjectGuid();
+        }
+        state.shows.push_back(done);
+        if (state.shows.size() > TURNED_IN_KEEP)
+        {
+            Tell(state, state.shows.front());
+            state.shows.erase(state.shows.begin());
+        }
+        return true;
+    }
+
     void Stop(Player* me, QuestTurnInState& state, IRewardChooser& chooser)
     {
+        ReleaseShows(state, ObjectGuid());
         bool const visiting = !state.giver.IsEmpty() || state.visit.lingerUntilMs;
         GiverVisit::End(state.visit);
         if (!visiting)
@@ -246,13 +301,33 @@ namespace QuestTurnIn
 
         WorldObject* giver = nullptr;
         Quest const* quest = nullptr;
+        if (!state.giver.IsEmpty() && state.showing)
+        {
+            // Handed in already: the visit only acts it out. Nothing is lost when it ends early.
+            giver = FindGiver(me, state.giver);
+            bool const leaderLeft = giver && !state.visit.arrivedMs && !GiverVisit::LeaderBy(anchor, giver);
+            if (!giver || leaderLeft || WorldTimer::getMSTimeDiff(state.startedMs, now) > GIVE_UP_MS)
+            {
+                Stop(me, state, chooser);
+                return false;
+            }
+            if (GiverVisit::Approach(me, state.visit, giver, anchor, now) != GiverVisit::Step::Act)
+                return true;
+            ReleaseShows(state, giver->GetObjectGuid());
+            GiverVisit::Acted(state.visit, now);
+            Clear(me, state, chooser);
+            state.nextSearchMs = 0;
+            return true;
+        }
         if (!state.giver.IsEmpty())
         {
             giver = FindGiver(me, state.giver);
             quest = sObjectMgr.GetQuestTemplate(state.questId);
             bool const waitingForChoice = state.choiceSinceMs != 0;
             // The leader walked away from the giver of a quest he has too: the bot follows him.
-            bool const leaderLeft = giver && WithLeader(anchor, state.questId) && !GiverVisit::LeaderBy(anchor, giver);
+            // Not once it stands at the giver: it finishes there first.
+            bool const leaderLeft = giver && !state.visit.arrivedMs && WithLeader(anchor, state.questId) &&
+                                    !GiverVisit::LeaderBy(anchor, giver);
             if (!giver || !quest || me->GetQuestStatus(state.questId) != QUEST_STATUS_COMPLETE || leaderLeft ||
                 (!waitingForChoice && WorldTimer::getMSTimeDiff(state.startedMs, now) > GIVE_UP_MS))
             {
@@ -266,6 +341,23 @@ namespace QuestTurnIn
         {
             if (now < state.nextSearchMs)
                 return false;
+            // Quests handed in with the leader: their giver is visited first (while he is there).
+            while (!state.shows.empty())
+            {
+                ObjectGuid const showGiver = state.shows.front().giver;
+                giver = FindGiver(me, showGiver);
+                if (giver && me->IsWithinDist(giver, SEARCH_YD, false) && GiverVisit::LeaderBy(anchor, giver))
+                {
+                    state.giver = showGiver;
+                    state.questId = state.shows.front().questId;
+                    state.showing = true;
+                    state.startedMs = now;
+                    state.choiceSinceMs = 0;
+                    return Update(me, state, anchor, chooser, bags);
+                }
+                ReleaseShows(state, showGiver);
+            }
+            giver = nullptr;
             uint32 questId = 0;
             giver = Pick(me, state, anchor, center, questId);
             quest = giver ? sObjectMgr.GetQuestTemplate(questId) : nullptr;
@@ -303,11 +395,7 @@ namespace QuestTurnIn
 
         TurnedInQuest done;
         if (TurnIn(me, giver, quest, reward, done))
-        {
-            state.turnedIn.push_back(done);
-            if (state.turnedIn.size() > TURNED_IN_KEEP)
-                state.turnedIn.erase(state.turnedIn.begin());
-        }
+            Tell(state, done);
         else
         {
             Errands::MarkDone(state.done, giver->GetObjectGuid(), DONE_KEEP);
@@ -318,6 +406,7 @@ namespace QuestTurnIn
                     state.refused.erase(state.refused.begin());
             }
         }
+        ReleaseShows(state, giver->GetObjectGuid());     // handed in with the leader meanwhile
         GiverVisit::Acted(state.visit, now);
         Clear(me, state, chooser);
         state.nextSearchMs = 0;     // the giver may end another of its quests

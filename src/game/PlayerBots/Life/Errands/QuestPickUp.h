@@ -15,6 +15,10 @@
  *    bot could (the next of a chain the bot finishes later, a bot that joined later) is taken
  *    when the party is at its giver again. The leader is told (PBQUEST;<bot>;accept, the addon).
  *
+ * A leader's quest the bot could not follow at his accept though it stood by (NoteMissed: the
+ * previous quest of the chain still to hand in, its log or bags full) is taken as soon as it
+ * may, wherever the party is, within MISSED_MS: it was there when he took it (user 2026-12-01).
+ *
  * Same gate and limits as the turn-in errand (QuestTurnIn.h), including RETRY_MS: a class
  * trainer seen from the street above (the search is 2D) fails the walk check there, and the bot
  * must still take the quest once it stands next to him. Map thread of the bot.
@@ -50,6 +54,12 @@ namespace Life
         GiverVisitState visit;
         Errands::DoneList done;
         std::vector<uint32> taken;  // the leader's quests it took, not taken by the caller yet
+        struct Missed
+        {
+            uint32 questId = 0;
+            uint32 atMs = 0;
+        };
+        std::vector<Missed> missed; // the leader's accepts it could not follow (NoteMissed)
     };
 
     namespace QuestPickUp
@@ -62,6 +72,10 @@ namespace Life
         constexpr size_t DONE_KEEP = 8;
         constexpr size_t TAKEN_KEEP = 8;
         constexpr uint32 RETRY_MS = 60000;      // a giver it gave up on is tried again after this
+        constexpr uint32 MISSED_MS = 10 * 60 * 1000;
+        constexpr size_t MISSED_KEEP = 16;
+        // The leader took `questId` by the bot, which could not take it then (PlayerBotMgr).
+        void NoteMissed(QuestPickUpState& state, uint32 questId);
 
         // Adds the quests in `leader`'s log the bot does not have and may take now.
         void AddLeaderQuests(Player const* me, Player* leader, std::vector<WantedQuest>& wanted);

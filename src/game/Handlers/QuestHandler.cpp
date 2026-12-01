@@ -276,6 +276,9 @@ void WorldSession::HandleQuestgiverChooseRewardOpcode(WorldPackets::Quest::Quest
         {
             _player->RewardQuest(pQuest, packet.reward, pObject);
 
+            // persistent party bots that finished it too hand theirs in (before he takes the next one)
+            sPlayerBotMgr.OnPlayerRewardedQuest(_player, pQuest, pObject);
+
             // Send next quest
             if (Quest const* nextquest = _player->GetNextQuest(guid, pQuest))
                 _player->PlayerTalkClass->SendQuestGiverQuestDetails(nextquest, guid, true);

@@ -148,6 +148,12 @@ public:
     // It took the human's quest (his accept, a share, a giver he stands by): one line for the
     // whole party per batch of accepts (user 2026-11-30), in the party voice.
     void SayQuestTaken();
+    // The human leader handed `quest` in at `giver` (PlayerBotMgr::OnPlayerRewardedQuest): the
+    // bot hands in its own at once, the giver visit only acts it out (Life/Errands/QuestTurnIn.h).
+    void OnLeaderTurnedIn(Quest const* quest, WorldObject* giver);
+    // The leader took `questId` by the bot, which could not take it then: taken once it may
+    // (Life/Errands/QuestPickUp.h, NoteMissed).
+    void OnLeaderQuestMissed(uint32 questId);
     // Combat, a Commander plan, a resurrection first: their trades and casts stop for now.
     void PauseProvisions();
     // Too far from its anchor to walk: another map, or beyond Summon::FAR_YD and out of his

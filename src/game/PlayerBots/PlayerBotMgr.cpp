@@ -3437,12 +3437,35 @@ void PlayerBotMgr::OnPlayerAcceptedQuest(Player* pPlayer, Quest const* pQuest)
         if (reason)
         {
             handler.PSendSysMessage("PBQUEST;%s;skip;%u;%s;%s", pBot->GetName(), pQuest->GetQuestId(), reason, pQuest->GetTitle().c_str());
+            // It stood by: taken once it may (the previous quest still to hand in, a full log).
+            if (strcmp(reason, "far") != 0)
+                static_cast<PartyBotAI*>(pBot->AI())->OnLeaderQuestMissed(pQuest->GetQuestId());
             continue;
         }
 
         BotShared::QuestRules::Take(pBot, pQuest);
         handler.PSendSysMessage("PBQUEST;%s;accept;%u;%s", pBot->GetName(), pQuest->GetQuestId(), pQuest->GetTitle().c_str());
         static_cast<PartyBotAI*>(pBot->AI())->SayQuestTaken();
+    }
+}
+
+void PlayerBotMgr::OnPlayerRewardedQuest(Player* pPlayer, Quest const* pQuest, WorldObject* pGiver)
+{
+    if (!pPlayer || !pQuest || !pGiver || pPlayer->IsBot())
+        return;
+
+    Group* pGroup = pPlayer->GetGroup();
+    if (!pGroup)
+        return;
+
+    for (GroupReference* itr = pGroup->GetFirstMember(); itr != nullptr; itr = itr->next())
+    {
+        Player* pBot = itr->getSource();
+        if (pBot == pPlayer || !IsPersistentPartyBot(pBot) || !pBot->IsInMap(pPlayer) || !pBot->IsAtGroupRewardDistance(pPlayer))
+            continue;
+        if (pBot->GetQuestStatus(pQuest->GetQuestId()) != QUEST_STATUS_COMPLETE)
+            continue;
+        static_cast<PartyBotAI*>(pBot->AI())->OnLeaderTurnedIn(pQuest, pGiver);
     }
 }
 
