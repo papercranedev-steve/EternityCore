@@ -14,7 +14,7 @@ namespace DrillGrounds
     namespace
     {
         // The instructor this far from the start spot.
-        float const INSTRUCTOR_MIN_YD = 13.0f, INSTRUCTOR_MAX_YD = 24.0f;
+        float const INSTRUCTOR_MIN_YD = 13.0f, INSTRUCTOR_MAX_YD = 30.0f;
         // The front rank this far in front of him, the next one behind it; side by side this far apart.
         float const FRONT_YD = 4.5f, RANK_GAP_YD = 2.2f, FILE_GAP_YD = 2.0f;
         // No rank spot this close to the start spot (new characters appear there).
@@ -22,15 +22,25 @@ namespace DrillGrounds
         // Ground of the ranks: this far above or below his feet at most.
         float const FLAT_YD = 2.5f;
         float const MOB_CLEAR_YD = 30.0f;
-        uint32 const TRIES = 12;
+        uint32 const TRIES = 30;
 
         float Dist2d(float ax, float ay, float bx, float by)
         {
             return std::sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by));
         }
 
-        // The ranks in front of `at` looking along `angle`; false when a spot is not on the ground.
-        bool Ranks(Map* map, Waypoint const& at, float angle, uint32 count, float startX, float startY, std::vector<Waypoint>& out)
+        bool Clear(float x, float y, std::vector<KeepAway> const& keepAway)
+        {
+            for (KeepAway const& k : keepAway)
+                if (Dist2d(x, y, k.x, k.y) < k.yd)
+                    return false;
+            return true;
+        }
+
+        // The ranks in front of `at` looking along `angle`; false when a spot is not on the ground
+        // or too near something of the camp.
+        bool Ranks(Map* map, Waypoint const& at, float angle, uint32 count, float startX, float startY,
+                   std::vector<KeepAway> const& keepAway, std::vector<Waypoint>& out)
         {
             out.clear();
             uint32 const files = (count + 1) / 2;
@@ -47,7 +57,7 @@ namespace DrillGrounds
                 w.y = at.y + ay * along + sy * side;
                 w.z = map->GetHeight(w.x, w.y, at.z + 4.0f);
                 if (w.z <= INVALID_HEIGHT || std::fabs(w.z - at.z) > FLAT_YD ||
-                    Dist2d(w.x, w.y, startX, startY) < START_CLEAR_YD ||
+                    Dist2d(w.x, w.y, startX, startY) < START_CLEAR_YD || !Clear(w.x, w.y, keepAway) ||
                     !map->isInLineOfSight(at.x, at.y, at.z + 2.0f, w.x, w.y, w.z + 1.5f))
                     return false;
                 // All facing him the same way (a formation, not a crowd).
@@ -59,7 +69,8 @@ namespace DrillGrounds
         }
     }
 
-    bool Plan(Map* map, uint32 mapId, float x, float y, float z, uint32 count, FieldSpots& creatures, DrillGround& out)
+    bool Plan(Map* map, uint32 mapId, float x, float y, float z, uint32 count, FieldSpots& creatures,
+              std::vector<KeepAway> const& keepAway, DrillGround& out)
     {
         out = DrillGround();
         if (!map || !count)
@@ -75,7 +86,8 @@ namespace DrillGrounds
         {
             start.o = frand(0.0f, 2.0f * float(M_PI));
             Waypoint at;
-            if (!CityDirector::PickStandSpot(map, start, INSTRUCTOR_MIN_YD, INSTRUCTOR_MAX_YD, float(M_PI), at))
+            if (!CityDirector::PickStandSpot(map, start, INSTRUCTOR_MIN_YD, INSTRUCTOR_MAX_YD, float(M_PI), at) ||
+                !Clear(at.x, at.y, keepAway))
                 continue;
             // The ranks towards the start spot (else beside him, else behind him).
             float const towardStart = std::atan2(y - at.y, x - at.x);
@@ -83,7 +95,7 @@ namespace DrillGrounds
             {
                 float const angle = towardStart + turn;
                 std::vector<Waypoint> ranks;
-                if (!Ranks(map, at, angle, count, x, y, ranks))
+                if (!Ranks(map, at, angle, count, x, y, keepAway, ranks))
                     continue;
                 float const midX = at.x + std::cos(angle) * (FRONT_YD + RANK_GAP_YD / 2.0f);
                 float const midY = at.y + std::sin(angle) * (FRONT_YD + RANK_GAP_YD / 2.0f);

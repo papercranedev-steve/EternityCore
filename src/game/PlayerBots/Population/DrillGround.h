@@ -33,9 +33,23 @@ namespace Population
 
     namespace DrillGrounds
     {
+        // Nobody of the drill ground stands within `yd` (2d) of this: the camp's NPCs (the quest
+        // givers new players crowd at), its fires and other objects (user 2026-12-01: two orcs
+        // stood in the Valley of Trials' fire, the ranks right by the first quest giver).
+        struct KeepAway
+        {
+            float x = 0.0f, y = 0.0f, yd = 0.0f;
+        };
+
+        // Planned around a start spot this far out at most (the camp's things to keep away from).
+        constexpr float REACH_YD = 55.0f;
+        // How far from: a quest giver (new players crowd there), another creature, a fire, another object.
+        constexpr float QUEST_GIVER_YD = 12.0f, CREATURE_YD = 4.0f, FIRE_YD = 5.0f, OBJECT_YD = 3.0f;
+
         // `count` rank spots and the instructor's near the start spot (x, y, z) of `mapId`.
         // False: no flat ground there (the newcomers then wait anywhere around it).
-        bool Plan(Map* map, uint32 mapId, float x, float y, float z, uint32 count, FieldSpots& creatures, DrillGround& out);
+        bool Plan(Map* map, uint32 mapId, float x, float y, float z, uint32 count, FieldSpots& creatures,
+                  std::vector<KeepAway> const& keepAway, DrillGround& out);
     }
 }
 

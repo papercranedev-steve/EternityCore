@@ -602,6 +602,55 @@ namespace Population
         return false;
     }
 
+    std::vector<DrillGrounds::KeepAway> TownDirector::DrillKeepAway(Settlement const& s) const
+    {
+        using DrillGrounds::KeepAway;
+        std::vector<KeepAway> out;
+        float const r = DrillGrounds::REACH_YD;
+        uint32 const patch = sWorld.GetWowPatch();
+
+        // Every creature of the camp (not only the anchors: guards, ambient NPCs), by its spawn.
+        std::unique_ptr<QueryResult> result = WorldDatabase.PQuery(
+            "SELECT `id`, `position_x`, `position_y` FROM `creature` WHERE `map` = %u AND `patch_min` <= %u AND `patch_max` >= %u "
+            "AND `position_x` BETWEEN %f AND %f AND `position_y` BETWEEN %f AND %f "
+            "AND `guid` NOT IN (SELECT `guid` FROM `game_event_creature`)",
+            s.mapId, patch, patch, s.x - r, s.x + r, s.y - r, s.y + r);
+        if (result)
+        {
+            do
+            {
+                Field* f = result->Fetch();
+                CreatureInfo const* info = sObjectMgr.GetCreatureTemplate(f[0].GetUInt32());
+                if (!info || info->type == CREATURE_TYPE_CRITTER)
+                    continue;
+                bool const giver = (info->npc_flags & UNIT_NPC_FLAG_QUESTGIVER) != 0;
+                out.push_back({ f[1].GetFloat(), f[2].GetFloat(), giver ? DrillGrounds::QUEST_GIVER_YD : DrillGrounds::CREATURE_YD });
+            } while (result->NextRow());
+        }
+
+        // Fires, tents, crates ... A fire is a cooking fire (spell focus 4) with a trap on it that
+        // burns (Valley of Trials: Fire 3084 + Campfire 2061 at one spot).
+        result = WorldDatabase.PQuery(
+            "SELECT `id`, `position_x`, `position_y` FROM `gameobject` WHERE `map` = %u AND `patch_min` <= %u AND `patch_max` >= %u "
+            "AND `position_x` BETWEEN %f AND %f AND `position_y` BETWEEN %f AND %f "
+            "AND `guid` NOT IN (SELECT `guid` FROM `game_event_gameobject`)",
+            s.mapId, patch, patch, s.x - r, s.x + r, s.y - r, s.y + r);
+        if (result)
+        {
+            do
+            {
+                Field* f = result->Fetch();
+                GameObjectInfo const* info = sObjectMgr.GetGameObjectTemplate(f[0].GetUInt32());
+                if (!info)
+                    continue;
+                bool const fire = (info->type == GAMEOBJECT_TYPE_SPELL_FOCUS && info->spellFocus.focusId == 4) ||
+                                  info->type == GAMEOBJECT_TYPE_TRAP;
+                out.push_back({ f[1].GetFloat(), f[2].GetFloat(), fire ? DrillGrounds::FIRE_YD : DrillGrounds::OBJECT_YD });
+            } while (result->NextRow());
+        }
+        return out;
+    }
+
     bool TownDirector::BuildInstructor(TownState const& town, SpawnRequest& out) const
     {
         Settlement const& s = *town.settlement;
@@ -713,7 +762,8 @@ namespace Population
             if (Map* map = sMapMgr.FindMap(s.mapId, 0))
             {
                 town.drillPlanned = true;
-                if (!DrillGrounds::Plan(map, s.mapId, s.x, s.y, s.z, uint32(town.newcomers.size()), m_spots, town.drill))
+                if (!DrillGrounds::Plan(map, s.mapId, s.x, s.y, s.z, uint32(town.newcomers.size()), m_spots,
+                                        DrillKeepAway(s), town.drill))
                     sLog.Out(LOG_BASIC, LOG_LVL_DETAIL, "[PopBot] No drill ground near the start spot of settlement %u.", s.id);
             }
         }

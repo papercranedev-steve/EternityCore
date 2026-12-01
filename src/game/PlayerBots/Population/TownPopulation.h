@@ -107,6 +107,8 @@ namespace Population
         // drill ground: anywhere near the start spot, away from the creatures there).
         void TickNewcomers(PopulationMgr& mgr, TownState& town, CityCounts const& counts);
         bool BuildNewcomer(TownState const& town, size_t slotIndex, SpawnRequest& out);
+        // What the drill ground of a start area keeps away from: its creatures and objects (world DB).
+        std::vector<DrillGrounds::KeepAway> DrillKeepAway(Settlement const& s) const;
         // The instructor: a warrior of one of the place's races, at the head of the drill ground.
         bool BuildInstructor(TownState const& town, SpawnRequest& out) const;
         // A talking group of `size` (CityRole::Gatherer, one shared ChatCircle): every slot on
