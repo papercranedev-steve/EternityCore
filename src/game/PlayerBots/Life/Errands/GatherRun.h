@@ -11,7 +11,9 @@
  *
  * Same rules as LootRun: out of combat, nobody of the group fighting, not mounted, standing,
  * within SEARCH_YD of the bot and ANCHOR_YD of the anchor, a safe walk. A target it gathered,
- * could not reach in GIVE_UP_MS, or failed on is not tried again.
+ * could not reach in GIVE_UP_MS, or failed on is not tried again. A rich ore vein holds several
+ * ores and re-arms after each open (LootHandler minSuccessOpens/maxSuccessOpens): the bot mines
+ * it again where it stands until it is empty (MAX_OPENS / GIVE_UP_MS cap the run).
  *
  * Map thread of the bot.
  */
@@ -34,6 +36,7 @@ namespace Life
         uint32 startedMs = 0;
         uint32 nextMoveMs = 0;
         uint32 nextSearchMs = 0;
+        uint32 opens = 0;           // times the current node was opened (a rich vein gives several)
         bool casting = false;       // the gathering cast was started
         bool atTarget = false;      // arrived (its moment before the cast began)
         Errands::Beat beat;         // at the target before the cast, after the gathering
@@ -51,6 +54,10 @@ namespace Life
         constexpr uint32 REPATH_MS = 2000;
         constexpr uint32 GIVE_UP_MS = 20000;
         constexpr size_t DONE_KEEP = 16;
+        // A rich ore vein re-arms and is mined again; a safety cap so a vein that keeps re-arming
+        // without emptying (or a mis-set gameobject) cannot hold the bot forever (GIVE_UP_MS also
+        // bounds the whole run). The richest classic veins sit well under this.
+        constexpr uint32 MAX_OPENS = 12;
         // Arrived: faces it, a moment, the cast; gathered: a moment, then on (Errands::Beat).
         constexpr uint32 ARRIVE_MIN_MS = 400, ARRIVE_MAX_MS = 1000;
         constexpr uint32 AFTER_MIN_MS = 800, AFTER_MAX_MS = 2000;

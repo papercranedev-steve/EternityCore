@@ -172,13 +172,24 @@ namespace GatherRun
             return corpse && skinning && me->CastSpell(corpse, skinning, false) == SPELL_CAST_OK;
         }
 
+        // Done with this target for good: marked so it is not picked again, the walk ended.
         void Finish(Player* me, GatherRunState& state)
         {
             Errands::MarkDone(state.done, state.target, DONE_KEEP);
             state.target.Clear();
+            state.opens = 0;
             state.casting = false;
             state.atTarget = false;
             Errands::StopWalk(me);
+        }
+
+        // One open of an ore vein that still holds more (it re-armed to GO_READY): the same node
+        // is gathered again, standing where it is, up to MAX_OPENS and until GIVE_UP_MS. Stays
+        // atTarget (already in reach, facing it): only the after-gather beat before the next
+        // cast, no second arrival beat.
+        void AfterOpen(GatherRunState& state)
+        {
+            state.casting = false;
         }
     }
 
@@ -186,6 +197,11 @@ namespace GatherRun
     {
         state.beat = Errands::Beat();
         state.atTarget = false;
+        state.opens = 0;
+        // A loot window it opened on a node stays open on the server with no client to close it:
+        // release it, else the bot stands by the node holding it open (a stray window blocks the
+        // next errand and the follow). TakeOpenLoot no-ops when nothing is open.
+        BotShared::LootFacts::TakeOpenLoot(me);
         if (state.target.IsEmpty())
             return;
         state.target.Clear();
@@ -214,9 +230,24 @@ namespace GatherRun
             {
                 if (me->IsNonMeleeSpellCasted(false))
                     return true;
-                // The cast is over: the loot window is open on the target when it worked.
-                if (me->GetLootGuid() == state.target)
-                    BotShared::LootFacts::TakeOpenLoot(me);
+                // The cast is over: take the loot it opened. Release whatever window is open
+                // (TakeOpenLoot reads GetLootGuid itself), not only one whose guid equals the
+                // target: a stray window left open wedges the bot by the node.
+                BotShared::LootFacts::TakeOpenLoot(me);
+                ++state.opens;
+                // An ore vein that still holds more re-arms to GO_READY (LootHandler, by its
+                // minSuccessOpens/maxSuccessOpens): gather it again, standing where it is, until
+                // it is empty (NodeOf falls to 0) or the limits below. A one-shot node (herb,
+                // plain ore, a corpse) is done after its single open.
+                target = Find(me, state.target);
+                GameObject* go = target ? target->ToGameObject() : nullptr;
+                if (go && state.opens < MAX_OPENS && BotShared::Inventory::FreeBagSlots(me) &&
+                    WantsNode(me, go, anchor) && WorldTimer::getMSTimeDiff(state.startedMs, now) <= GIVE_UP_MS)
+                {
+                    AfterOpen(state);
+                    Errands::BeginBeat(state.beat, anchor, now, AFTER_MIN_MS, AFTER_MAX_MS);
+                    return true;
+                }
                 Finish(me, state);
                 Errands::BeginBeat(state.beat, anchor, now, AFTER_MIN_MS, AFTER_MAX_MS);
                 return true;
