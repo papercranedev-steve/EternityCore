@@ -274,14 +274,23 @@ namespace Commander
         for (size_t i = 0; i < size_t(Takeover::Count); ++i)
         {
             Takeover const what = Takeover(i);
+            bool taken = false;
             for (IBehavior const* b : active)
             {
                 if (b->TakesOver(what, bot, world, plan))
                 {
                     directives.TakeOver(what, now, TAKEOVER_MS);
+                    taken = true;
                     break;
                 }
             }
+            // Stance is taken over only while the party fights (the stance modules' TakesOver
+            // checks world.InFight). When the fight ends, end the lease now instead of holding
+            // the bot still for the rest of TAKEOVER_MS: the stance modules stop proposing a
+            // spot at once (InFight false), but IsStanceControlled stayed true until the lease
+            // expired, so follow was blocked and the bot stood where it last fought for up to 3 s.
+            if (what == Takeover::Stance && !taken && !world.InFight(bot->me->IsInCombat()))
+                directives.Release(what);
         }
         directives.ClearHealOrder();
 

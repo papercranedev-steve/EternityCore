@@ -133,6 +133,11 @@ namespace Commander
             TakeoverSlot const& s = m_takeovers[size_t(what)];
             return s.durationMs && WorldTimer::getMSTimeDiff(s.startMs, nowMs) < s.durationMs;
         }
+        // End a takeover now instead of letting its lease run out. The arbiter calls this when
+        // the fight has ended so a bot resumes following at once, not up to TAKEOVER_MS later
+        // (the stance lease outlived the fight, so melee, tanks and healers stood still for the
+        // rest of it).
+        void Release(Takeover what) { m_takeovers[size_t(what)].durationMs = 0; }
         // urgent: the order saves someone about to die (tier Urgent or above).
         void SetHealOrder(Proposal const& order, bool urgent, uint32 nowMs, uint32 durationMs)
         {
