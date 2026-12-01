@@ -12,6 +12,7 @@
 #include "Commander/Perception/Forecast/FightLoad.h"
 #include "Commander/Perception/Forecast/PullTimeline.h"
 #include "Commander/Perception/Spatial/PatrolTracker.h"
+#include "Commander/Perception/Spatial/PatrolZone.h"
 #include "Commander/Perception/WorldModel.h"
 #include <map>
 #include <memory>
@@ -42,6 +43,7 @@ namespace Commander
             float clearance = 0.0f;         // max(PATROL_MIN_CLEARANCE, aggro range against the tank): Place zones
             float walkReach = 0.0f;         // aggro range against the tank + the hard line: Walk zones
             float partyReach = 0.0f;        // max(PATROL_MIN_CLEARANCE, aggro range against the leader): Party
+            bool flies = false;             // no aggro height limit (PatrolZone::Reaches)
             PatrolTracker::TrackSource source = PatrolTracker::TrackSource::Standing;
             std::vector<float> atSec;       // track sample times (from now)
             std::vector<Position3> pos;     // track sample positions
@@ -66,8 +68,7 @@ namespace Commander
                         continue;
                     float const r = z.kind == PullTimeline::ZoneKind::Walk ? walkReach
                                   : z.kind == PullTimeline::ZoneKind::Party ? partyReach : clearance;
-                    float const dx = pos[i].x - z.center.x, dy = pos[i].y - z.center.y, dz = pos[i].z - z.center.z;
-                    if (dx * dx + dy * dy + dz * dz <= r * r)
+                    if (PatrolZone::Reaches(flies, pos[i], z.center, r))
                         return &z;
                 }
                 return nullptr;

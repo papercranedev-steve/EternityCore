@@ -1,8 +1,10 @@
 #include "Commander/Perception/Spatial/PatrolZone.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
 #include "Commander/Perception/Spatial/PositionField.h"
+#include "CreatureDefines.h"
 #include "Timer.h"
 #include <algorithm>
+#include <cmath>
 
 namespace Commander
 {
@@ -23,10 +25,17 @@ namespace PatrolZone
                 return -1.0f;
             float const radius = Radius(p);
             for (size_t i = 0; i < p.track.size(); ++i)
-                if (PackResolver::Distance(p.track[i], probe) <= radius)
+                if (Reaches(p.flies, p.track[i], probe, radius))
                     return SecOf(p, i, ageSec);
             return -1.0f;
         }
+    }
+
+    bool Reaches(bool flies, Position3 const& point, Position3 const& at, float yd)
+    {
+        if (!flies && std::fabs(point.z - at.z) > CREATURE_Z_ATTACK_RANGE + HEIGHT_MARGIN)
+            return false;
+        return PackResolver::Distance(point, at) <= yd;
     }
 
     bool Counts(PatrolFacts const& p)
@@ -124,7 +133,7 @@ namespace PatrolZone
             return a;
         float const age = TrackAgeSec(world);
         for (size_t i = 0; i < p.track.size(); ++i)
-            if (PackResolver::Distance(p.track[i], at) <= yd)
+            if (Reaches(p.flies, p.track[i], at, yd))
             {
                 a.sec = SecOf(p, i, age);
                 a.index = i;

@@ -741,7 +741,7 @@ namespace Commander
                         FieldCell* c = field.MutableAt(cx, cy);
                         if (!c || !c->standable || (c->patrolSec >= 0.0f && c->patrolSec <= sec))
                             continue;
-                        if (PackResolver::Distance(at, field.CenterOf(cx, cy)) <= radius)
+                        if (PatrolZone::Reaches(p.flies, at, field.CenterOf(cx, cy), radius))
                             c->patrolSec = sec;
                     }
             }

@@ -15,7 +15,11 @@
  * Rule:
  *   counts    an aggressive patrol (not neutral, not CREATURE_FLAG_EXTRA_NO_AGGRO, not tapped
  *             by someone else) with a predicted track (PatrolFacts::track);
- *   zone      its aggro reach (PatrolFacts::reach) + MARGIN around each track point, 3D;
+ *   zone      its aggro reach (PatrolFacts::reach) + MARGIN around each track point, 3D, and
+ *             like the proximity aggro (AggroRange.h) no more than CREATURE_Z_ATTACK_RANGE +
+ *             HEIGHT_MARGIN above or below it unless it flies (user 2026-12-01,
+ *             fight-20261201-225050: a Kobold Miner walking the Fargodeep Mine tunnel 14 yd
+ *             under the hill counted as joining a fight on top; the tank backed 35 yd away);
  *   where     the centre of the field cell of the point (PositionField::CELL_YD grid, also
  *             outside the field), at the cell's ground height when the field has it standable,
  *             else the point's height: every module asking about the same cell gets the same
@@ -28,7 +32,7 @@
  *
  * Not here (other questions, they read live creatures on the world thread): the pull's patrol
  * timing (PullPatrolCheck: joins the fight within max(PATROL_MIN_CLEARANCE, attack distance)
- * of the pull), the shot and Sap spots (ShotSpot, SapSpot: own live tracks), a walk passing a
+ * of the pull, with Reaches for the height), the shot and Sap spots (ShotSpot, SapSpot: own live tracks), a walk passing a
  * patrol where it stands now (RouteRisk).
  * Pure (facts only).
  */
@@ -43,9 +47,14 @@ namespace Commander
     namespace PatrolZone
     {
         float const MARGIN = 5.0f;
+        // Track heights are interpolated between waypoints, the probe is a cell's ground.
+        float const HEIGHT_MARGIN = 3.0f;
 
         bool Counts(PatrolFacts const& p);
         float Radius(PatrolFacts const& p);
+        // The patrol at track point `point` is within `yd` of `at` (3D) and within its aggro
+        // height (header: zone). `flies`: PackCreature::flies.
+        bool Reaches(bool flies, Position3 const& point, Position3 const& at, float yd);
         // Seconds since the tracks were predicted, at the world refresh.
         float TrackAgeSec(WorldModel const& world);
         // The point the rule measures for `at` (header: where).
@@ -64,7 +73,7 @@ namespace Commander
         bool Comes(WorldModel const& world, Position3 const& at, float withinSec);
 
         // When the patrol itself (its track point, not its aggro zone) first gets within `yd`
-        // of `at` (3D): the latest a control that must land outside that distance can wait
+        // of `at` (Reaches): the latest a control that must land outside that distance can wait
         // (battlefield groups doc .kiro/docs/2026-11-09-doctrine/2026-11-13-battlefield-groups.md
         // 7.1: `at` the fight spot, `yd` ControlValue::ClearOfPileYd). Seconds from the
         // refresh as in the rule above; `index` the track point; sec -1 = never on its track

@@ -2822,6 +2822,7 @@ namespace WorldModelBuilder
             c.aggressive = me->IsHostileTo(creature);
             c.stealthed = creature->HasAuraType(SPELL_AURA_MOD_STEALTH);
             c.patrol = patrol;
+            c.flies = creature->CanFly();
             c.tappedByOther = creature->HasLootRecipient() && (!leader || !creature->IsTappedBy(leader));
             if (!claims.empty() && !creature->HasLootRecipient())
                 c.claimedBy = BotShared::PlayerClaims::ClaimantOf(claims, creature);

@@ -272,6 +272,7 @@ namespace Commander
                 a.clearance = std::max(PullPlanner::PATROL_MIN_CLEARANCE, reachTank);
                 a.walkReach = reachTank + SafeRoute::TIGHT_MARGIN;
                 a.partyReach = std::max(PullPlanner::PATROL_MIN_CLEARANCE, patrol->GetAttackDistance(leader ? leader : tank));
+                a.flies = patrol->CanFly();
                 a.zones = zones;
                 PatrolTracker::Track const track = PatrolTracker::Predict(patrol, out.fightSec + waitBudgetSec);
                 a.source = track.source;

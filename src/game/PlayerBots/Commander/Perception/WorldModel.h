@@ -1332,6 +1332,7 @@ namespace Commander
         bool aggressive = false;    // hostile (red); false = neutral (yellow)
         bool stealthed = false;     // the tank cannot target it now (still joins the fight)
         bool patrol = false;        // walks a waypoint path; its pack membership changes as it moves
+        bool flies = false;         // Creature::CanFly: its aggro has no height limit (AggroRange.h)
         bool tappedByOther = false; // somebody outside the party has loot rights
         // A player outside the party (or his group's bot) has it targeted close by and nobody
         // hit it yet: his to take (Shared/PlayerClaims.h). Bot teams with no player leave it.
