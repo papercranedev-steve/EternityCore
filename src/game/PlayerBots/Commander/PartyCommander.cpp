@@ -416,7 +416,7 @@ namespace Commander
             m_world.packsRefreshedAtMs = nowMs;
         }
         // (after the packs: which of them come anyway, the leader's choice among them)
-        m_leaderActivity.Annotate(m_world, nowMs);
+        m_leaderActivity.Annotate(bot->me->GetMap(), m_world, nowMs);
         // (after the packs: an enemy's pack mates are left out of its route check)
         m_meleeRoutes.Annotate(bot->me->GetMap(), m_world, nowMs);
         // (after the rates: time to the flee line uses the party's damage)

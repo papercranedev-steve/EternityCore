@@ -1,5 +1,9 @@
 #include "Commander/Perception/Spatial/LeaderActivity.h"
+#include "Commander/Perception/Spatial/AggroRange.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
+#include "Creature.h"
+#include "Map.h"
+#include "Unit.h"
 #include "Timer.h"
 #include <algorithm>
 
@@ -12,13 +16,26 @@ namespace Commander
             return PackResolver::Distance(a, b);
         }
 
-        bool ComesAnyway(PackCreature const& c, WorldModel const& world)
+        // The proximity aggro rule (AggroRange.h) against each live member where it stands:
+        // its own aggro range on that member, height, line of sight.
+        bool ComesAnyway(PackCreature const& c, Map* map, std::vector<Unit const*> const& members)
         {
             if (!c.aggressive || c.noAggro || c.stealthed)
                 return false;
-            for (PartyMemberFacts const& m : world.party)
-                if (m.alive && Distance(m.pos, c.pos) <= c.reach + LeaderActivity::FIGHT_MARGIN_YD)
+            Creature const* creature = map->GetCreature(c.guid);
+            if (!creature)
+                return false;
+            for (Unit const* m : members)
+            {
+                if (!AggroRange::IsIdleAggressor(creature, m))
+                    continue;
+                Position3 at;
+                at.x = m->GetPositionX();
+                at.y = m->GetPositionY();
+                at.z = m->GetPositionZ();
+                if (AggroRange::Covers(creature, AggroRange::Reach(creature, m, LeaderActivity::FIGHT_MARGIN_YD), at))
                     return true;
+            }
             return false;
         }
 
@@ -32,12 +49,17 @@ namespace Commander
         }
     }
 
-    void LeaderActivity::Annotate(WorldModel& world, uint32 nowMs)
+    void LeaderActivity::Annotate(Map* map, WorldModel& world, uint32 nowMs)
     {
         world.leaderActivity = LeaderActivityFacts();
+        std::vector<Unit const*> members;
+        for (PartyMemberFacts const& m : world.party)
+            if (m.alive)
+                if (Unit const* u = map->GetUnit(m.guid))
+                    members.push_back(u);
         for (PackFacts& pack : world.packs)
             for (PackCreature& c : pack.members)
-                c.comesAnyway = ComesAnyway(c, world);
+                c.comesAnyway = ComesAnyway(c, map, members);
 
         PartyMemberFacts const* leader = world.FindMember(world.leader);
         if (!leader || !world.humanInTeam)

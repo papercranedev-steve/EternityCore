@@ -1342,8 +1342,8 @@ namespace Commander
         // A member's quest still needs it (Profiles/QuestNeeds.h: kills, or a quest item it
         // drops). Only in a team with a real player (the pull stance reads it).
         bool questNeeded = false;
-        // It will start a fight on its own: hostile, starts fights, visible, and a live member
-        // is within its aggro range + a margin (LeaderActivity annotator, every refresh).
+        // It will start a fight on its own: hostile, starts fights, visible, and the proximity
+        // aggro rule holds for a live member with a margin (LeaderActivity annotator, every refresh).
         bool comesAnyway = false;
         uint32 creatureTypeMask = 0;    // 1 << (CreatureType - 1)
         Position3 pos;

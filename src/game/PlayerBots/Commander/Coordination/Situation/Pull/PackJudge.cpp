@@ -15,8 +15,6 @@ namespace PackJudge
             return Verdict::Exclude;
         if (pack.maxLevel > in.leaderLevel + MAX_LEVEL_ABOVE)
             return Verdict::Exclude;
-        if (any([](PackCreature const& c) { return c.comesAnyway; }))
-            return Verdict::Pull;
 
         // Selected: a normal one is pulled; an elite only after asking (players select to look
         // at a creature's level too).
