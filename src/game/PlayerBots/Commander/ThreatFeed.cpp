@@ -5,6 +5,7 @@
 #include "Commander/Perception/Forecast/ThreatView.h"
 #include "Commander/Perception/Tanks.h"
 #include "Commander/Team.h"
+#include "Shared/GameNames.h"
 #include "TeamBotAI.h"
 #include "Group.h"
 #include "Map.h"
@@ -25,12 +26,13 @@ namespace Commander
         size_t const MAX_ROWS = 10;
         size_t const MAX_ENEMY_LINES = 12;
 
-        std::string NameOf(Map* map, ObjectGuid guid)
+        // In the reader's client language: the addon compares the target line with UnitName("target").
+        std::string NameOf(Map* map, ObjectGuid guid, Player const* reader)
         {
             if (guid.IsEmpty())
                 return "-";
             if (Unit* unit = map->GetUnit(guid))
-                return unit->GetName();
+                return BotShared::GameNames::UnitName(unit, reader);
             return "?";
         }
 
@@ -61,11 +63,11 @@ namespace Commander
             return second;
         }
 
-        void AddTarget(Map* map, EnemyFacts const& e, std::vector<std::string>& out)
+        void AddTarget(Map* map, EnemyFacts const& e, Player const* reader, std::vector<std::string>& out)
         {
             char buf[256];
-            snprintf(buf, sizeof(buf), "T;%s;%.0f;%s", NameOf(map, e.guid).c_str(), e.healthPct,
-                NameOf(map, e.victim).c_str());
+            snprintf(buf, sizeof(buf), "T;%s;%.0f;%s", NameOf(map, e.guid, reader).c_str(), e.healthPct,
+                NameOf(map, e.victim, reader).c_str());
             out.push_back(buf);
 
             size_t rows = 0;
@@ -83,13 +85,13 @@ namespace Commander
                 if (!t.partySide)
                     flags += 'o';
                 float const headroom = t.partySide ? ThreatView::Headroom(e, t.guid) : ThreatView::NO_LIMIT;
-                snprintf(buf, sizeof(buf), "R;%s;%s;%s;%s;%s", NameOf(map, t.guid).c_str(), Num(t.threat).c_str(),
+                snprintf(buf, sizeof(buf), "R;%s;%s;%s;%s;%s", NameOf(map, t.guid, reader).c_str(), Num(t.threat).c_str(),
                     Num(t.threatPerSec).c_str(), t.guid == e.victim ? "-" : Num(headroom).c_str(), flags.c_str());
                 out.push_back(buf);
             }
         }
 
-        void AddEnemyLines(Map* map, WorldModel const& world, std::vector<std::string>& out)
+        void AddEnemyLines(Map* map, WorldModel const& world, Player const* reader, std::vector<std::string>& out)
         {
             size_t lines = 0;
             for (EnemyFacts const& e : world.enemies)
@@ -103,9 +105,9 @@ namespace Commander
                 ObjectGuid secondGuid;
                 float const second = SecondThreat(e, &secondGuid);
                 char buf[256];
-                snprintf(buf, sizeof(buf), "A;%s;%.0f;%s;%s;%s;%s;%s;%s;%s", NameOf(map, e.guid).c_str(), e.healthPct,
-                    NameOf(map, e.victim).c_str(), Num(e.victimThreat).c_str(), Num(lead).c_str(),
-                    NameOf(map, closest).c_str(), Num(second).c_str(), flags, NameOf(map, secondGuid).c_str());
+                snprintf(buf, sizeof(buf), "A;%s;%.0f;%s;%s;%s;%s;%s;%s;%s", NameOf(map, e.guid, reader).c_str(), e.healthPct,
+                    NameOf(map, e.victim, reader).c_str(), Num(e.victimThreat).c_str(), Num(lead).c_str(),
+                    NameOf(map, closest, reader).c_str(), Num(second).c_str(), flags, NameOf(map, secondGuid, reader).c_str());
                 out.push_back(buf);
             }
         }
@@ -138,9 +140,9 @@ namespace Commander
 
             std::vector<std::string> lines;
             if (EnemyFacts const* target = world.FindEnemy(member->GetSelectionGuid()))
-                AddTarget(map, *target, lines);
+                AddTarget(map, *target, member, lines);
             if (mode == ThreatWatch::All)
-                AddEnemyLines(map, world, lines);
+                AddEnemyLines(map, world, member, lines);
 
             bool& sentEmpty = m_sentEmpty[member->GetObjectGuid().GetRawValue()];
             if (lines.empty() && sentEmpty)

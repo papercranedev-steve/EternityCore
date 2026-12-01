@@ -24,6 +24,7 @@
  *        second name: who has <second> ("-" = nobody)
  *   E                                                  end
  * No selection or the selection is not fighting the party: B, (A lines,) E without T / R.
+ * Names are in the reader's client language (locales_creature): the addon matches T with UnitName.
  * Nothing at all is sent while there is nothing to show, except one empty B/E to clear.
  */
 
