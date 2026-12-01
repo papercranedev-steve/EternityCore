@@ -199,7 +199,10 @@ namespace Commander
     {
         std::string const fight = std::to_string(m_fightStartMs);
 
-        // The tank goes for an enemy on a human who does not hold enemies himself.
+        // The tank goes for an enemy on a human who does not hold enemies himself. Not every
+        // fight (he pulls aggro in most of them, user 2026-12-01): once per RESCUE_GAP_*_MS per
+        // human, longer in the open world where the fights are many and short.
+        uint32 const rescueGapMs = map->IsDungeon() ? RESCUE_GAP_DUNGEON_MS : RESCUE_GAP_WORLD_MS;
         for (RescueDuty const& d : plan.rescues)
         {
             if (d.way != RescueWay::Taunt && d.way != RescueWay::Threat)
@@ -208,7 +211,7 @@ namespace Commander
             if (!victim || !IsHuman(*victim) || !victim->alive || (victim->functions & FUNCTION_HOLD))
                 continue;
             Say("voice.player.rescue", d.bot, VoiceTier::Essential, nowMs, { { "name", MemberName(map, victim->guid) } },
-                "prescue:" + G(victim->guid) + ":" + fight, 10 * MINUTE * IN_MILLISECONDS);
+                "prescue:" + G(victim->guid), rescueGapMs);
         }
 
         // A human standing in an area that stays there (on the ground, a pulse) and hurts him.

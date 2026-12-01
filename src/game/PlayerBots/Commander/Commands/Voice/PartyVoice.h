@@ -62,6 +62,10 @@ namespace Commander
         static constexpr float CLOSE_CALL_PCT = 15.0f;
         // Praise for a human (PlayerMoments.cpp): at most one line per fight, this long apart.
         static constexpr uint32 PRAISE_GAP_MS = 5 * MINUTE * IN_MILLISECONDS;
+        // The tank taking an enemy off a human ("xxx，我来"): once this long per human, in a
+        // dungeon or raid and in the open world.
+        static constexpr uint32 RESCUE_GAP_DUNGEON_MS = 5 * MINUTE * IN_MILLISECONDS;
+        static constexpr uint32 RESCUE_GAP_WORLD_MS = 20 * MINUTE * IN_MILLISECONDS;
         // A human standing in an area on the ground (or a pulse) this long: told to step out.
         static constexpr uint32 HAZARD_SAY_MS = 1500;
         // A human's buff on a bot lasting this long counts (not a short heal over time).
