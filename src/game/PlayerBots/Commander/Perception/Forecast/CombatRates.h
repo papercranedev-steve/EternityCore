@@ -37,9 +37,9 @@ namespace Commander
         // RateFacts::fightDpsPerDealer: time something could be hit, and that time x the
         // damage dealers that could act, since the first sample.
         uint32 m_hittableMs = 0;
-        float m_dealerSec = 0.0f;
+        float m_dealerSec = 0.0f;       // x RateFacts::fightingDealers
         float m_lastFightDps = 0.0f;
-        uint32 m_lastFightDealers = 0;
+        float m_lastFightDealers = 0.0f;
 
         struct Row
         {

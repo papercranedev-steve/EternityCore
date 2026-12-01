@@ -23,7 +23,11 @@ namespace Commander
             if (m.HealsTeam())
                 ++r.healers;
             if (m.DealsDamage())
+            {
                 ++r.damageDealers;
+                if (m.isBot || m.inCombat || !world.HasPartyEnemy())
+                    ++r.fightingDealers;
+            }
         }
 
         PartyMemberFacts const* const tank = Tanks::HitTaker(world);
@@ -61,7 +65,9 @@ namespace Commander
             if (m_fightStartMs && WorldTimer::getMSTimeDiff(m_fightStartMs, m_fightLastMs) >= MIN_REMEMBERED_FIGHT_MS)
             {
                 m_lastFightDps = m_fightLost / (WorldTimer::getMSTimeDiff(m_fightStartMs, m_fightLastMs) / 1000.0f);
-                m_lastFightDealers = r.damageDealers;
+                // (nothing could be hit the whole time: the dealers there are now)
+                m_lastFightDealers = m_hittableMs && m_dealerSec > 0.0f
+                    ? m_dealerSec / (m_hittableMs / 1000.0f) : float(r.damageDealers);
             }
             m_fightStartMs = 0;
             m_fightLost = 0.0f;
@@ -129,7 +135,7 @@ namespace Commander
             {
                 uint32 const ms = WorldTimer::getMSTimeDiff(m_samples.back().timeMs, nowMs);
                 m_hittableMs += ms;
-                m_dealerSec += float(r.damageDealers) * ms / 1000.0f;
+                m_dealerSec += float(r.fightingDealers) * ms / 1000.0f;
             }
         }
         m_fightLastMs = nowMs;

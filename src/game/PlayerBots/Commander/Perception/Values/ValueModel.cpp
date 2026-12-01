@@ -94,9 +94,9 @@ namespace Value
         // now, else the damage dealers' own estimates.
         float EstimatedDps(WorldModel const& world)
         {
-            if (world.rates.lastFightDps > 0.0f && world.rates.lastFightDealers)
-                return std::max(1.0f, world.rates.lastFightDps * float(world.rates.damageDealers) /
-                                      float(world.rates.lastFightDealers));
+            if (world.rates.lastFightDps > 0.0f && world.rates.lastFightDealers > 0.0f)
+                return std::max(1.0f, world.rates.lastFightDps * float(world.rates.fightingDealers) /
+                                      world.rates.lastFightDealers);
 
             float estimate = 0.0f;
             for (PartyMemberFacts const& m : world.party)
@@ -107,14 +107,14 @@ namespace Value
 
         char const* EstimatedDpsSource(WorldModel const& world)
         {
-            if (world.rates.lastFightDps > 0.0f && world.rates.lastFightDealers)
+            if (world.rates.lastFightDps > 0.0f && world.rates.lastFightDealers > 0.0f)
                 return "last fight";
             return "gear estimate";
         }
 
         bool FightMeasured(WorldModel const& world)
         {
-            return world.rates.fightDpsPerDealer > 0.0f && world.rates.damageDealers;
+            return world.rates.fightDpsPerDealer > 0.0f && world.rates.fightingDealers;
         }
     }
 
@@ -138,18 +138,18 @@ namespace Value
     float CapacityDps(WorldModel const& world)
     {
         if (FightMeasured(world))
-            return std::max(1.0f, world.rates.fightDpsPerDealer * float(world.rates.damageDealers));
+            return std::max(1.0f, world.rates.fightDpsPerDealer * float(world.rates.fightingDealers));
         return EstimatedDps(world);
     }
 
     float ActingDps(WorldModel const& world)
     {
         float perDealer = FightMeasured(world) ? world.rates.fightDpsPerDealer : 0.0f;
-        if (world.rates.lastFightDps > 0.0f && world.rates.lastFightDealers)
-            perDealer = std::max(perDealer, world.rates.lastFightDps / float(world.rates.lastFightDealers));
-        if (perDealer <= 0.0f || !world.rates.damageDealers)
+        if (world.rates.lastFightDps > 0.0f && world.rates.lastFightDealers > 0.0f)
+            perDealer = std::max(perDealer, world.rates.lastFightDps / world.rates.lastFightDealers);
+        if (perDealer <= 0.0f || !world.rates.fightingDealers)
             return CapacityDps(world);
-        return std::max(1.0f, perDealer * float(world.rates.damageDealers));
+        return std::max(1.0f, perDealer * float(world.rates.fightingDealers));
     }
 
     char const* CapacityDpsSource(WorldModel const& world)

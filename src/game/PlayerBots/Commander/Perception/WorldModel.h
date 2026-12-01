@@ -1458,23 +1458,29 @@ namespace Commander
         float dealtDps = 0.0f;          // measured drop of enemy health per second
         bool dealtMeasured = false;     // false = not enough samples yet, dealtDps is an estimate
         float fightSec = 0.0f;          // seconds since this fight's first sample (0 = no fight)
-        // This fight so far (CombatRates): enemy health lost per second per damage dealer that
-        // could act, over the time something could be hit (not every enemy held by a control
-        // that breaks on damage); 0 until that time reaches CombatRates::MIN_REMEMBERED_FIGHT_MS.
+        // This fight so far (CombatRates): enemy health lost per second per fighting damage
+        // dealer (fightingDealers), over the time something could be hit (not every enemy held
+        // by a control that breaks on damage); 0 until that time reaches CombatRates::MIN_REMEMBERED_FIGHT_MS.
         // Value::CapacityDps uses it: dealtDps covers only the last few seconds, 45/s while
         // one small enemy was left and the rogue held fire, and the party waited 20 s for mana
         // before a 16k-health enemy it killed at 345/s (strat-20261114-174903).
         float fightDpsPerDealer = 0.0f;
         // The last fight's damage per second over its whole length (CombatRates), 0 = none
-        // yet, and how many damage dealers the party had then. Value::DealtDps uses it
-        // before the next fight is measured.
+        // yet, and how many damage dealers fought in it on average (fightingDealers over the
+        // time something could be hit). Value::DealtDps uses it before the next fight is measured.
         float lastFightDps = 0.0f;
-        uint32 lastFightDealers = 0;
+        float lastFightDealers = 0.0f;
         float enemyHealth = 0.0f;       // current health of all enemies
         // Members that can act (alive, not controlled) by function, not by role: a lone healer
         // counts in both (PartyMemberFacts::HealsTeam, DealsDamage).
         uint32 healers = 0;             // bots that heal the team
         uint32 damageDealers = 0;       // members that deal damage (tanks and players included)
+        // The damage dealers taking part: in a fight, a player only while he is in combat (away
+        // from the keyboard he deals nothing; bots join as the Commander sends them); out of a
+        // fight, damageDealers. The party's damage per dealer is measured over these: a fight
+        // the tank took alone while the player was away counted him, halved the damage per
+        // dealer, and a lone Young Forest Bear was asked about as too hard (fight-20261201-232849).
+        uint32 fightingDealers = 0;
     };
 
     // The kind of map (Map::IsRaid / IsDungeon). World: the open world and battlegrounds.
