@@ -1523,6 +1523,9 @@ namespace Commander
         bool seeksFights = true;
         // A member's preferred creature (TeamBotAI::PreferredPrey; the first one set), 0: any.
         uint32 preferredPrey = 0;
+        // A bot member is fetching a quest object (TeamBotAI::FetchesQuestObject): it walked a
+        // safe way there, the creatures a quest only needs can wait (PackJudge).
+        bool fetchingQuestObject = false;
         MapKind mapKind = MapKind::World;   // the map the team fights on (the refreshing bot's)
         LeaderRunFacts leaderRun;    // PartyCommander's LeaderRun annotator
         LeaderActivityFacts leaderActivity;     // PartyCommander's LeaderActivity annotator

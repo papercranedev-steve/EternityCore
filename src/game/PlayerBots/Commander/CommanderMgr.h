@@ -77,6 +77,9 @@ namespace Commander
         // boss module's waves) needs the hook above to run out of combat too. Whether the bot
         // may sit down to eat or drink is the plan's constraint (TeamPlan::ForbidsRest).
         bool WantsOutOfCombatControl(TeamBotAI* bot);
+        // That plan is only a pull getting ready that the bot does not make: its errands go on
+        // until the tank goes (PartyCommander::LetsErrandsGoOn).
+        bool LetsErrandsGoOn(TeamBotAI* bot);
         // `.partybot ai retreat` is running for the bot's party: out of combat it must not stop
         // to resurrect, dispel or buff on the way to the rally point (RetreatBehavior).
         bool IsRetreating(TeamBotAI* bot);

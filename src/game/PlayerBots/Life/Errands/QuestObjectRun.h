@@ -72,7 +72,12 @@ namespace Life
         // `anchor`: objects near it only (the party leader); null = near the bot.
         // True: the bot walks to an object or opens one this tick.
         bool Update(Player* me, QuestObjectRunState& state, Player const* anchor);
+        // Stopped while the group fights: the unreachable marks are forgotten (the fight may
+        // have killed what stood on the walk; Pick checks the walk again).
         void Stop(Player* me, QuestObjectRunState& state);
+        // On its way to an object, using it, or in the moment before or after a use (the next
+        // one is picked right after it).
+        bool Busy(QuestObjectRunState const& state, uint32 nowMs);
     }
 }
 

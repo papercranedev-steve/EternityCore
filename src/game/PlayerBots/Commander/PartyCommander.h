@@ -57,8 +57,23 @@ namespace Commander
         // Zul'Farrak pyramid waves, where the next group arrives while bots are out of combat.
         bool WantsOutOfCombatControl() const
         {
-            PullPhase const phase = m_plan.pull.phase;
-            bool const pulling = phase != PullPhase::None;
+            return m_plan.pull.phase != PullPhase::None || OtherOutOfCombatPlan();
+        }
+        // The out-of-combat plan is only a pull still getting ready (WaitReady) and `bot` is not
+        // its tank: the bot's own errands (a quest object, a corpse to loot) go on. They stop
+        // once the tank goes (user 2026-12-01: the tank does not wait for them).
+        bool LetsErrandsGoOn(ObjectGuid bot) const
+        {
+            return m_plan.pull.phase == PullPhase::WaitReady && m_plan.pull.tank != bot && !OtherOutOfCombatPlan();
+        }
+        uint64 GetTeamKey() const { return m_teamKey; }
+        uint32 GetMapId() const { return m_mapId; }
+        uint32 GetInstanceId() const { return m_instanceId; }
+
+    private:
+        // WantsOutOfCombatControl besides a pull.
+        bool OtherOutOfCombatPlan() const
+        {
             // A retreating bot that already dropped combat must keep running to the rally point,
             // not sit down to drink or follow the leader back into the enemies.
             // Since 2026-11-07 the party fighting, or one of us attacking something not fighting
@@ -68,14 +83,12 @@ namespace Commander
             // A team of bots going for its next fight (HuntAssigner).
             // The player opening with a cast (LeaderOpener): the tank and melee walk up, and stop
             // again when he cancels it.
-            return pulling || m_plan.retreat.active || m_world.HasPartyEnemy() || !m_world.targeted.empty() ||
+            return m_plan.retreat.active || m_world.HasPartyEnemy() || !m_world.targeted.empty() ||
                    m_plan.noRest || m_plan.noNewRest || m_plan.push.walking || m_plan.hunt.Active() ||
                    m_plan.leaderOpener.Active() || m_plan.leaderOpener.cancelledUntilMs;
         }
-        uint64 GetTeamKey() const { return m_teamKey; }
-        uint32 GetMapId() const { return m_mapId; }
-        uint32 GetInstanceId() const { return m_instanceId; }
 
+    public:
         // Boss module matched on the last refresh, null if none. Map thread only
         // (EncounterBehavior, debug commands).
         IEncounter const* GetActiveEncounter() const { return m_activeEncounter; }

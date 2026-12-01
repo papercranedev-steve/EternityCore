@@ -25,6 +25,9 @@
  * a battleground, nor while the main tank is told to wait, a guide, a retreat or a push runs.
  * A fight he started himself (LeaderActivityFacts::engaged) that our pull did not start makes
  * its camp one he wants (Camps.h).
+ * A bot fetching a quest object (WorldModel::fetchingQuestObject): PackJudge holds all but what
+ * comes anyway or he selected; a clear that found nothing left then starts again once it is
+ * done, without the RETRY_MS wait (user 2026-12-01: the quest objects first).
  *
  * Passive again: a clear AutoClear started stops (a pull already under way is finished) and
  * the open question is dropped.

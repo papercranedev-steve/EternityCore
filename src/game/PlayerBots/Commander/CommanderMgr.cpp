@@ -165,6 +165,14 @@ namespace Commander
         return commander && commander->WantsOutOfCombatControl();
     }
 
+    bool CommanderMgr::LetsErrandsGoOn(TeamBotAI* bot)
+    {
+        if (!IsEnabled())
+            return false;
+        std::shared_ptr<PartyCommander> commander = FindCommander(bot->me);
+        return commander && commander->LetsErrandsGoOn(bot->me->GetObjectGuid());
+    }
+
     bool CommanderMgr::IsRetreating(TeamBotAI* bot)
     {
         if (!IsEnabled())

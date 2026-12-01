@@ -2374,6 +2374,11 @@ namespace WorldModelBuilder
             TeamBotAI const* ai = p && p->AI() ? dynamic_cast<TeamBotAI const*>(p->AI()) : nullptr;
             return !ai || ai->SeeksFights();
         });
+        world.fetchingQuestObject = std::any_of(members.begin(), members.end(), [](Player* p)
+        {
+            TeamBotAI const* ai = p && p->AI() ? dynamic_cast<TeamBotAI const*>(p->AI()) : nullptr;
+            return ai && ai->FetchesQuestObject();
+        });
         world.preferredPrey = 0;
         for (Player* p : members)
         {

@@ -69,6 +69,10 @@ public:
     // The creature its own fights are best against (a population bot acting out a quest: its
     // creature, HuntAssigner goes for its packs first). 0: any.
     virtual uint32 PreferredPrey() const { return 0; }
+    // On its way to a quest object, using one, or in the moment between two (a party bot's
+    // Life/Errands/QuestObjectRun): the open world clear holds the creatures a quest only needs
+    // until it is done (WorldModel::fetchingQuestObject, PackJudge).
+    virtual bool FetchesQuestObject() const { return false; }
     // Personality tag keys (Companions/Personality.cpp: "chatty", "quiet" ...): how it talks
     // (Shared/Phrases.h picks lines by them; the party voice, Commander/Commands/Voice). None
     // by default.

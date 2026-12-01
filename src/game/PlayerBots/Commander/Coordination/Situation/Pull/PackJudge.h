@@ -9,7 +9,8 @@
  *            (LeaderActivityFacts::wanders): packs that give experience and start fights.
  *   Exclude  bosses, other players' (tapped, claimed), more than MAX_LEVEL_ABOVE over him, a camp
  *            he answered "leave", gray or neutral ones (unless a quest's), anything else while he
- *            travels.
+ *            travels; while a bot fetches a quest object, all but what comes anyway or he
+ *            selected (asked about again after it).
  */
 
 #ifndef MANGOS_COMMANDER_PACK_JUDGE_H
@@ -34,6 +35,10 @@ namespace Commander
             uint32 grayLevel;       // his gray level (no experience at or below)
             ObjectGuid selection;   // what he has selected
             bool wanders;
+            // A bot fetches a quest object (WorldModel::fetchingQuestObject): only what comes
+            // anyway or he selected is pulled, the rest waits until it is done (user 2026-12-01:
+            // the quest objects first).
+            bool fetching;
         };
 
         // `camp`: the index in Input::camps of the camp that decided, -1 = none did.

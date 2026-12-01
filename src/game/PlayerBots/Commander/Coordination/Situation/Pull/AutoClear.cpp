@@ -187,6 +187,10 @@ namespace AutoClear
             ClearPlan& clear = plan.clear;
             Camps::Forget(autoClear.camps, PositionOf(leader), nowMs);
             RememberHisFights(plan, world, nowMs);
+            // Nothing left while a bot fetches a quest object may be only what PackJudge holds
+            // for it: looked at again as soon as it is done, without the RETRY_MS wait.
+            if (world.fetchingQuestObject && autoClear.endedAtMs && autoClear.lastEnd == ClearEnd::NothingLeft)
+                autoClear.endedAtMs = 0;
 
             std::vector<ObjectGuid> chosen;
             PackFacts const* askPack = nullptr;
@@ -194,7 +198,8 @@ namespace AutoClear
             if (!blocked)
             {
                 PackJudge::Input const in{ autoClear.camps, leader->GetLevel(), MaNGOS::XP::GetGrayLevel(leader->GetLevel()),
-                                           leader->GetSelectionGuid(), world.leaderActivity.wanders };
+                                           leader->GetSelectionGuid(), world.leaderActivity.wanders,
+                                           world.fetchingQuestObject };
                 float askYd = std::numeric_limits<float>::max();
                 for (PackFacts const& pack : world.packs)
                 {

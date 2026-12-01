@@ -116,8 +116,15 @@ namespace QuestObjectRun
         }
     }
 
+    bool Busy(QuestObjectRunState const& state, uint32 nowMs)
+    {
+        return !state.object.IsEmpty() || (state.beat.untilMs && int32(state.beat.untilMs - nowMs) > 0);
+    }
+
     void Stop(Player* me, QuestObjectRunState& state)
     {
+        if (Errands::GroupFights(me))
+            state.unreachable.clear();
         state.beat = Errands::Beat();
         state.atObject = false;
         if (state.object.IsEmpty())

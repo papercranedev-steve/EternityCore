@@ -143,6 +143,11 @@ bool PartyBotAI::GetsFreeAbilities() const
     return !LootsForSelf();
 }
 
+bool PartyBotAI::FetchesQuestObject() const
+{
+    return Life::QuestObjectRun::Busy(m_questObjectRun, WorldTimer::getMSTime());
+}
+
 void PartyBotAI::StopErrands()
 {
     Life::LootRun::Stop(me, m_lootRun);
@@ -1373,7 +1378,10 @@ void PartyBotAI::UpdateAI(uint32 const diff)
         // makes it before anything else of its own.
         if (!resurrectFirst && Life::CraftForPlayer::Update(me, m_craftForPlayer))
             return;
-        if (resurrectFirst || commanderOutOfCombat || !LootsForSelf() || staying)
+        // (a pull still getting ready that another bot makes: its errands go on until the tank
+        // goes, CommanderMgr::LetsErrandsGoOn)
+        bool const errandsHeld = commanderOutOfCombat && !sCommanderMgr.LetsErrandsGoOn(this);
+        if (resurrectFirst || errandsHeld || !LootsForSelf() || staying)
             StopErrands();
         else
         {

@@ -21,6 +21,9 @@ namespace PackJudge
         // Selected: a normal one is pulled; an elite only after asking (players select to look
         // at a creature's level too).
         bool const selected = any([&in](PackCreature const& c) { return c.aggressive && c.guid == in.selection; });
+        // (its walk was safe: the pack is not in the way)
+        if (in.fetching && !selected)
+            return Verdict::Exclude;
         bool const quest = any([](PackCreature const& c) { return c.questNeeded; });
         bool const elite = pack.eliteCount > 0;
         if ((selected || quest) && !elite)
