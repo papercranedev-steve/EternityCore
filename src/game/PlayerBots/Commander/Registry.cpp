@@ -2,6 +2,7 @@
 #include "Commander/Behaviors/Combat/ThreatBehavior.h"
 #include "Commander/Behaviors/Combat/InterruptBehavior.h"
 #include "Commander/Behaviors/Movement/PullBehavior.h"
+#include "Commander/Behaviors/Movement/LeaderOpenerBehavior.h"
 #include "Commander/Behaviors/Support/DispelBehavior.h"
 #include "Commander/Behaviors/Combat/TargetBehavior.h"
 #include "Commander/Behaviors/Support/ManaBudgetBehavior.h"
@@ -86,6 +87,7 @@ namespace Commander
         out.push_back(std::make_unique<BehaviorSlot>(std::make_unique<ThreatBehavior>()));
         out.push_back(std::make_unique<BehaviorSlot>(std::make_unique<InterruptBehavior>()));
         out.push_back(std::make_unique<BehaviorSlot>(std::make_unique<PullBehavior>()));
+        out.push_back(std::make_unique<BehaviorSlot>(std::make_unique<LeaderOpenerBehavior>()));
         out.push_back(std::make_unique<BehaviorSlot>(std::make_unique<DispelBehavior>()));
         out.push_back(std::make_unique<BehaviorSlot>(std::make_unique<PurgeBehavior>()));
         out.push_back(std::make_unique<BehaviorSlot>(std::make_unique<CrowdControlBehavior>()));

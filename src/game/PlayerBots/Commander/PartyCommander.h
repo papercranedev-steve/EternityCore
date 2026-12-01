@@ -66,8 +66,11 @@ namespace Commander
             // first target of a bot comes from TargetAssigner through the Commander hook.
             // The push mode's guide walking a leg (PushBehavior moves it out of combat).
             // A team of bots going for its next fight (HuntAssigner).
+            // The player opening with a cast (LeaderOpener): the tank and melee walk up, and stop
+            // again when he cancels it.
             return pulling || m_plan.retreat.active || m_world.HasPartyEnemy() || !m_world.targeted.empty() ||
-                   m_plan.noRest || m_plan.noNewRest || m_plan.push.walking || m_plan.hunt.Active();
+                   m_plan.noRest || m_plan.noNewRest || m_plan.push.walking || m_plan.hunt.Active() ||
+                   m_plan.leaderOpener.Active() || m_plan.leaderOpener.cancelledUntilMs;
         }
         uint64 GetTeamKey() const { return m_teamKey; }
         uint32 GetMapId() const { return m_mapId; }

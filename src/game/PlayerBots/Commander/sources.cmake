@@ -114,6 +114,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Behaviors/Combat/HuntBehavior.cpp
   ${COMMANDER_DIR}/Behaviors/Movement/PullBehavior.h
   ${COMMANDER_DIR}/Behaviors/Movement/PullBehavior.cpp
+  ${COMMANDER_DIR}/Behaviors/Movement/LeaderOpenerBehavior.h
+  ${COMMANDER_DIR}/Behaviors/Movement/LeaderOpenerBehavior.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Pull/PullPlanner.h
   ${COMMANDER_DIR}/Coordination/Situation/Pull/PullPlanner.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Pull/PullCommon.h
@@ -133,6 +135,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Coordination/Situation/Pull/PackJudge.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Pull/Camps.h
   ${COMMANDER_DIR}/Coordination/Situation/Pull/Camps.cpp
+  ${COMMANDER_DIR}/Coordination/Situation/Pull/LeaderOpener.h
+  ${COMMANDER_DIR}/Coordination/Situation/Pull/LeaderOpener.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Pull/PullQuestions.h
   ${COMMANDER_DIR}/Coordination/Situation/Pull/PullQuestions.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Pull/BossWaits.h

@@ -243,6 +243,18 @@ namespace Commander
                     interrupt("a fight started.");
                     return;
                 }
+                // The player casts at a creature of this pull (user 2026-12-01): he decided, the
+                // tank goes now and does not wait for anyone. A cancelled cast keeps it going.
+                if (PartyMemberFacts const* leader = world.FindMember(world.leader))
+                    if (!leader->isBot && !leader->pendingHit.target.IsEmpty() &&
+                        std::find(pull.expected.begin(), pull.expected.end(), leader->pendingHit.target) != pull.expected.end())
+                    {
+                        plan.notes.push_back("You are opening on it: going now.");
+                        pull.readyAnnounced = true;
+                        pull.wentEarly = false;
+                        enter(PullPhase::Approach);
+                        return;
+                    }
                 std::vector<PullPlanner::Issue> const issues = PullPlanner::CheckPullReady(world, plan);
                 // Nothing to drink: the tank asks the player (PullQuestions, PullAskKind::NotReady).
                 pull.noDrink.clear();

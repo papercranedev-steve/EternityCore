@@ -139,6 +139,18 @@ namespace Commander
         }
     };
 
+    // The player casting a damage spell at an idle creature no planned pull has (Situation/Pull/
+    // LeaderOpener.h, user 2026-12-01): the tank and melee walk up to just outside its aggro
+    // range without attacking (Behaviors/Movement/LeaderOpenerBehavior.h).
+    struct LeaderOpenerPlan
+    {
+        ObjectGuid target;              // empty = none
+        // The cast stopped before it hit: the walks up stop until then.
+        uint32 cancelledUntilMs = 0;
+        bool Active() const { return !target.IsEmpty(); }
+        bool Cancelling(uint32 nowMs) const { return cancelledUntilMs && int32(cancelledUntilMs - nowMs) > 0; }
+    };
+
     // Where a boss module wants his fight (Rivendare script doc 3.3): the tank takes the boss to
     // `tankAt` and keeps him there (PullPlanner brings him there, FightSpotAssigner moves the
     // fight back there and nowhere else); ranged and healers stand near `rangedAt` (a walk cost
@@ -2265,6 +2277,7 @@ namespace Commander
         BossLayout layout;
         PullQuestion pullQuestion;
         ReadyWaiver readyWaiver;    // the player's yes to a NotReady question
+        LeaderOpenerPlan leaderOpener;  // the player opening on a creature with a cast (LeaderOpener)
         HuntPlan hunt;
         PushPlan push;
         // The party bot the party follows out of combat instead of the player (Guide.h: the
