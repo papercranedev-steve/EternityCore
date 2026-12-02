@@ -268,6 +268,31 @@ namespace Commander
             out.push_back(p);
         }
 
+        // Ambush of a patrol (PullPlan::ambush): Charge it as soon as it walks into the charge's
+        // range, on the way to the spot too, instead of waiting until it notices the tank
+        // (fight-20261202-232116: the wolf noticed the tank walking to the spot, in combat no
+        // Charge, the fight began with no rage). Out of combat only (the spell's rule), not where
+        // the landing brings another idle creature in (ShotSpot::IsClear, the patrol left out).
+        // Scored above the face pull's walk and hold, which stay as the fallback (the arbiter
+        // tries the next proposal when the cast is refused).
+        void ProposeAmbushCharge(TeamBotAI const* bot, TeamPlan const& plan, Unit* target, std::vector<Proposal>& out)
+        {
+            Player* me = bot->me;
+            SpellEntry const* charge = bot->Kit().OpenerCharge();
+            if (!charge || me->IsInCombat() || target->IsInCombat() || plan.ForbidsGapCloser(me->GetObjectGuid()))
+                return;
+            Creature const* creature = target->ToCreature();
+            if (!creature || !me->IsWithinLOSInMap(target) || !bot->CanCastWithStance(target, charge))
+                return;
+            if (!ShotSpot::IsClear(creature, me, PositionOf(target), true))
+                return;
+            Proposal p = Make(ProposalTier::Assigned, PullBehavior::AMBUSH_CHARGE_SCORE, BotActionType::Cast,
+                              target->GetObjectGuid());
+            p.action.spell = charge;
+            p.reason = "charge the patrol on its way";
+            out.push_back(p);
+        }
+
         // Ranged opener, the opener in Approach (RangedOpener.h): attack once the target is in its
         // filler's range and sight and the tank stands near it (RangedOpener::TANK_NEAR_YD); the
         // rotation opens (TeamBotAI::IsOpeningOn). Until then it waits like the others while the
@@ -506,6 +531,8 @@ namespace Commander
                 // constraint, TeamPlan::ForbidsGapCloser.)
                 if (pull.rangedPullSpell && ProposeRangedPull(bot, pull, target, out))
                     return;
+                if (pull.facePull && pull.ambush)
+                    ProposeAmbushCharge(bot, plan, target, out);
                 if (pull.facePull && ProposeFacePull(bot, pull, target, out))
                     return;
                 if (me->GetVictim() != target)

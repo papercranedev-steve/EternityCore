@@ -359,12 +359,15 @@ namespace ShotSpot
         return Search(map, own, rings, out, why);
     }
 
-    bool IsClear(Creature const* target, Player* shooter, Position3 const& at)
+    bool IsClear(Creature const* target, Player* shooter, Position3 const& at, bool ignoreTarget)
     {
         if (!target || !shooter)
             return false;
         float const radius = SafeRoute::Distance2d(PositionOf(target), at) + AggroRange::MAX_ATTACK_DISTANCE;
-        return Clearance(ScanIdle(target, shooter, radius), at) >= 0.0f;
+        std::vector<ObjectGuid> ignore;
+        if (ignoreTarget)
+            ignore.push_back(target->GetObjectGuid());
+        return Clearance(ScanIdle(target, shooter, radius, ignore), at) >= 0.0f;
     }
 
     char const* FailureName(Failure failure)

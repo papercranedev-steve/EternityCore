@@ -298,7 +298,8 @@ namespace Commander
         // (ManaBudgetBehavior): in combat, when the mana would run out long before the fight ends.
         virtual SpellEntry const* SelfManaRestore() const { return nullptr; }
         // Charge at an enemy to open a fight (warrior Charge). Only the Commander casts it
-        // (PullBehavior: a walk-in pull fought where the pack stands); the tank rotation does not.
+        // (PullBehavior: a walk-in pull fought where the pack stands, an ambushed patrol, the
+        // enemy running at a ranged opener); the tank rotation does not.
         virtual SpellEntry const* OpenerCharge() const { return nullptr; }
         // A charge at an enemy in a fight that saves a melee bot the walk to it (warrior
         // Intercept). Only the melee stance module casts it (MeleeStanceBehavior: the walk is open,

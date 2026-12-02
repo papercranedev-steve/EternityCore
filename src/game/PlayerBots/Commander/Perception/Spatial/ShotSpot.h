@@ -129,8 +129,9 @@ namespace ShotSpot
     bool FindFace(Map* map, Request const& request, Spot& out, Failure* why = nullptr);
 
     // Live check for a step the shooter is about to take: no idle creature near `target`
-    // reaches `at` (same rule as a candidate's aggro check).
-    bool IsClear(Creature const* target, Player* shooter, Position3 const& at);
+    // reaches `at` (same rule as a candidate's aggro check). `ignoreTarget`: the target itself
+    // does not count (a charge landing on it, PullBehavior's ambush charge).
+    bool IsClear(Creature const* target, Player* shooter, Position3 const& at, bool ignoreTarget = false);
 
     char const* FailureName(Failure failure);
 }

@@ -21,7 +21,11 @@
  *                     then stand there facing the target and do nothing; not noticed within
  *                     FACE_WAIT_MS: walk-in pull.
  *                     Ambush of a patrol (PullPlan::ambush, a face pull on its way): walk
- *                     there and wait until it comes by; never walks in after it.
+ *                     there and wait until it comes by; never walks in after it. Once the
+ *                     patrol is in the charge's range and sight, out of combat (on the way to
+ *                     the spot too): Charge it (ClassKit::OpenerCharge, ForbidsGapCloser
+ *                     respected) unless the landing is in another idle creature's aggro range
+ *                     (ShotSpot::IsClear); the walk and hold stay as the fallback.
  *           After the pull ended without a fight (PullPlan::standDownTarget): out of
  *           combat, drop that target (DropTarget), else the original AI chases it.
  *                     When the opener went out (pull spell or Charge executed, standing on the
@@ -92,6 +96,8 @@ namespace Commander
         // Face pull: on the spot, the target has not noticed the tank this long (it wandered
         // away, line of sight from its new place): walk in.
         static constexpr uint32 FACE_WAIT_MS = 2500;
+        // Ambush charge (header): above the walk and hold of the face pull (5.0).
+        static constexpr float AMBUSH_CHARGE_SCORE = 6.0f;
         // Walking backwards (Return, line of sight point): each order lasts this long and is
         // proposed again every tick; ends this long after the phase ends.
         static constexpr uint32 BACKPEDAL_ORDER_MS = 1500;
