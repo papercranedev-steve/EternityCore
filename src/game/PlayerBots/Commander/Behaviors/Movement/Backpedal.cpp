@@ -101,6 +101,19 @@ namespace Backpedal
             if (on)
                 flags = (flags & ~uint32(MOVEFLAG_WALK_MODE)) | (forward ? MOVEFLAG_FORWARD : MOVEFLAG_BACKWARD);
             me->SetUnitMovementFlags(flags);
+            if (!on)
+                me->m_movementInfo.ctime = 0;
+        }
+
+        // After a movement packet while walking. Unit::SendMovementPacket marks the movement info
+        // as server side (ctime 0), and Unit::ExtrapolateMovement does not predict a unit without
+        // a client time: a chasing mob in melee reach then stood still (ChaseMovementGenerator
+        // checks the target 200 ms ahead), the bot walked out of reach and both sides lost
+        // swings (fight-20261202-225741). A client time as a client sends lets the chaser predict
+        // the walk and keep up.
+        void MarkClientTime(Player* me)
+        {
+            me->m_movementInfo.ctime = std::max<uint32>(1, WorldTimer::getMSTime());
         }
 
         // Stops walking (if walking) and tells the observers; `o` is the orientation to stand with.
@@ -131,6 +144,7 @@ namespace Backpedal
         // Drop the flag and let the generator relaunch at its real speed.
         void HandOver(Player* me)
         {
+            me->m_movementInfo.ctime = 0;   // the other movement is server driven
             if (!me->m_movementInfo.HasMovementFlag(MOVEFLAG_BACKWARD))
                 return;
             me->m_movementInfo.RemoveMovementFlag(MOVEFLAG_BACKWARD);
@@ -295,6 +309,7 @@ namespace Backpedal
             SetWalking(me, true, forward);
             me->SetPosition(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), o);
             me->SendMovementPacket(forward ? MSG_MOVE_START_FORWARD : MSG_MOVE_START_BACKWARD, false);
+            MarkClientTime(me);
             state.lastBeatMs = now;
         }
 
@@ -308,6 +323,7 @@ namespace Backpedal
         if (!starting && (corner || WorldTimer::getMSTimeDiff(state.lastBeatMs, now) >= HEARTBEAT_MS))
         {
             me->SendHeartBeat(false);
+            MarkClientTime(me);
             state.lastBeatMs = now;
         }
     }

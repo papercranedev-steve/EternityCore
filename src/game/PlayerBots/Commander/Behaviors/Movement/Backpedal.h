@@ -11,7 +11,10 @@
  * (grid relocation, interrupts) as WorldSession::HandleMoverRelocation does for a client.
  * The orientation is the walking direction turned around: the client moves other players
  * from their flags and orientation between packets, so this is what keeps its picture on the
- * path. The chasing enemies come along the same path, i.e. in front of the bot.
+ * path. The chasing enemies come along the same path, i.e. in front of the bot. Every packet
+ * also gets a client time (MovementInfo::ctime) as a client's would, so the server extrapolates
+ * the walk (Unit::ExtrapolateMovement) and a chaser in melee keeps pressing instead of stopping
+ * until the bot is out of reach.
  *
  * The order comes from a module (BotActionType::Backpedal, executed by the arbiter) and lasts
  * `durationMs`; the module proposes it again every tick while it still wants it (same point:

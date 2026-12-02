@@ -2905,7 +2905,10 @@ bool Unit::ExtrapolateMovement(MovementInfo const& mi, uint32 diffMs, float &x, 
     }
 
     // Not currently handled cases.
-    if ((mi.moveFlags & (MOVEFLAG_PITCH_UP | MOVEFLAG_PITCH_DOWN | MOVEFLAG_FALLINGFAR | MOVEFLAG_ONTRANSPORT)) || (mi.ctime == 0) || !IsMovedByPlayer())
+    // PartyBot: a bot walking by its own movement flags (Commander Backpedal, no spline) fills
+    // ctime like a client, so chasers predict it as they do a player; other bots keep ctime 0.
+    bool const flagDrivenBot = IsPlayer() && static_cast<Player const*>(this)->IsBot();
+    if ((mi.moveFlags & (MOVEFLAG_PITCH_UP | MOVEFLAG_PITCH_DOWN | MOVEFLAG_FALLINGFAR | MOVEFLAG_ONTRANSPORT)) || (mi.ctime == 0) || (!IsMovedByPlayer() && !flagDrivenBot))
         return false;
 
     x = mi.pos.x;
