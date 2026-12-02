@@ -41,6 +41,7 @@
 #define MANGOS_COMMANDER_SPOT_COST_H
 
 #include "Commander/Perception/WorldModel.h"
+#include "Commander/Perception/Forecast/FightLoad.h"
 #include "Commander/Perception/Spatial/HazardZones.h"
 #include <vector>
 
@@ -93,8 +94,11 @@ namespace SpotCost
     // whose walk comes within its zone (PatrolZone::Radius) + PILE_SPREAD_YD of the spot (the
     // pile and the party around it, PatrolZone::FirstWithin) before min(remaining, withinSec)
     // costs its melee on the tank (after armor) from then until the fight is over and it is
-    // dead (remaining - arrive + its kill time at Value::DealtDps) + Value::FightExtension(its
-    // kill time). `worst` gets the patrol that costs the most (null = none).
+    // dead (remaining - arrive + its kill time at Value::DealtDps). `worst` gets the patrol
+    // that costs the most (null = none). (Until 2026-12-02 also + Value::FightExtension(its
+    // kill time): the pile's damage over that time, counted twice, the pile is dead by then;
+    // with the walk priced at the pile's damage alone a same-level normal patrol made the tank
+    // walk 1-2 enemies 35 yd in the open world.)
     // remaining = how long the fight lasts from now: Value::FightRemainingSec in the fight, the
     // pull's estimate before it (FightRemainingSec is 0 then).
     float const PILE_SPREAD_YD = 10.0f;
@@ -103,6 +107,12 @@ namespace SpotCost
     // One patrol of PatrolJoins (0 = it does not walk to the pile at `spot` in time).
     float PatrolJoinPoints(WorldModel const& world, PartyMemberFacts const& tank, PatrolFacts const& p,
                            Position3 const& spot, float remainingSec, float withinSec);
+    // The patrols of PatrolJoins at `spot` join `base` (the fight as it is: FightLoad::FromWorld;
+    // before the pull with its creatures) each when it comes within its zone (arriveSec): does
+    // the party still carry the fight (FightLoad::Bearable)? True when none joins. One
+    // simulation.
+    bool PatrolsBearable(WorldModel const& world, PartyMemberFacts const& tank, Position3 const& spot,
+                         float remainingSec, float withinSec, FightLoad::Input const& base);
 }
 }
 

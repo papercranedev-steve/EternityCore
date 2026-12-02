@@ -133,7 +133,24 @@ namespace SpotCost
         float const dealt = std::max(1.0f, Value::DealtDps(world));
         float const killSec = float(p.health) / dealt;
         float const hit = p.meleeDps * (1.0f - Value::ArmorReduction(tank.armor, p.level));
-        return Value::Points(world, hit * (remaining - a.sec + killSec)) + Value::FightExtension(world, killSec);
+        return Value::Points(world, hit * (remaining - a.sec + killSec));
+    }
+
+    bool PatrolsBearable(WorldModel const& world, PartyMemberFacts const& tank, Position3 const& spot,
+                         float remainingSec, float withinSec, FightLoad::Input const& base)
+    {
+        FightLoad::Input with = base;
+        float const horizon = std::min(remainingSec, withinSec);
+        for (PatrolFacts const& p : world.patrols)
+        {
+            if (PatrolJoinPoints(world, tank, p, spot, remainingSec, withinSec) <= 0.0f)
+                continue;
+            float const arrive = PatrolZone::FirstWithin(world, p, spot, PatrolZone::Radius(p) + PILE_SPREAD_YD).sec;
+            with.foes.push_back(FightLoad::FoeOf(p, tank, std::max(0.0f, std::min(arrive, horizon))));
+        }
+        if (with.foes.size() == base.foes.size())
+            return true;
+        return FightLoad::Bearable(FightLoad::Simulate(with, "fight spot: the patrols join"));
     }
 
     float BreaksHold(std::vector<HeldMez> const& held, Position3 const& spot, float clearYd)

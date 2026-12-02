@@ -7,7 +7,12 @@
  *
  * Loss of a spot S, in points (Perception/Values/SpotCost.h):
  *   patrols   SpotCost::PatrolJoins(S): the patrols that walk to the pile at S before the fight
- *             ends (only those within `patrolWithinSec`: the pull still places the tank);
+ *             ends (only those within `patrolWithinSec`: the pull still places the tank).
+ *             (user 2026-12-02: one or two weak enemies dragged 35 yd for a patrol in the open
+ *             world) First the fight at the pile with them joining when they come
+ *             (SpotCost::PatrolsBearable; before the fight the pull's creatures): bearable,
+ *             they are fought here, the term is 0 at every cell (Choice::patrolsTaken), the
+ *             same rule as the pull's patrol check (PullPatrolCheck: bearable, pull at once);
  *   holds     SpotCost::BreaksHold(S): the controls that break on damage within
  *             ControlValue::ClearOfPileYd of S (the area spells there would wake them);
  *   walk      (S not the tank's place) Value::FightExtension(walk to S at WALK_YARDS_PER_SEC,
@@ -104,6 +109,9 @@ namespace FightSpot
         float hereFlee = 0.0f;
         float hereKnock = 0.0f;         // knockbacks (header "knock")
         PatrolFacts const* patrol = nullptr;    // the patrol costing the most here (null = none)
+        // The patrols walk into the pile here, but the party carries the fight with them
+        // (header "patrols"): herePatrols 0, no cell's patrols counted.
+        bool patrolsTaken = false;
         std::vector<Position3> spots;   // better spots, best first; empty = stay
         float bestLoss = 0.0f;          // the first spot's patrols + holds + area
         float bestArea = 0.0f;          // of which the area term (negative: a gain over here)

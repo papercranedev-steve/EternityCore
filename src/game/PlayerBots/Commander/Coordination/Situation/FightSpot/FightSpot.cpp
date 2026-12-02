@@ -204,6 +204,22 @@ namespace FightSpot
             }
         };
 
+        // The fight at the pile: as it is (FightLoad::FromWorld); before the fight the planned
+        // pull's creatures (nothing is engaged yet).
+        bool BaseFight(WorldModel const& world, TeamPlan const& plan, PartyMemberFacts const& tank, Request const& r,
+                       FightLoad::Input& out)
+        {
+            if (!FightLoad::FromWorld(world, out))
+                return false;
+            if (r.walkFromAt)
+                for (ObjectGuid g : plan.pull.expected)
+                    for (PackFacts const& pack : world.packs)
+                        for (PackCreature const& c : pack.members)
+                            if (c.guid == g)
+                                out.foes.push_back(FightLoad::FoeOf(c, tank, 0.0f));
+            return true;
+        }
+
         Flee MakeFlee(WorldModel const& world, TeamPlan const& plan, PartyMemberFacts const& tank, Request const& r)
         {
             Flee f;
@@ -234,15 +250,8 @@ namespace FightSpot
                     f.runners.push_back(x);
                 }
             }
-            if (f.runners.empty() || !FightLoad::FromWorld(world, f.base))
+            if (f.runners.empty() || !BaseFight(world, plan, tank, r, f.base))
                 return f;
-            // Before the fight: the planned pull's creatures as the fight (nothing is engaged yet).
-            if (r.walkFromAt)
-                for (ObjectGuid g : plan.pull.expected)
-                    for (PackFacts const& pack : world.packs)
-                        for (PackCreature const& c : pack.members)
-                            if (c.guid == g)
-                                f.base.foes.push_back(FightLoad::FoeOf(c, tank, 0.0f));
             PartyMemberFacts const* main = Tanks::Main(world);
             float const penalty = main ? Value::DeathPenalty(*main) : 0.0f;
             f.baseLoss = FightLoad::Loss(world, FightLoad::Simulate(f.base, "flee: the fight spot's base"), penalty);
@@ -416,6 +425,18 @@ namespace FightSpot
         std::vector<SpotCost::HeldMez> const held = SpotCost::HeldMezzes(world);
         float const clearYd = ControlValue::ClearOfPileYd(world);
         c.herePatrols = SpotCost::PatrolJoins(world, tank, r.at, r.remainingSec, r.patrolWithinSec, &c.patrol);
+        // Header "patrols": the party carries the fight with them, they are fought here (the
+        // pull's rule, PullPatrolCheck: bearable, pull at once).
+        if (c.herePatrols > 0.0f)
+        {
+            FightLoad::Input base;
+            if (BaseFight(world, plan, tank, r, base) &&
+                SpotCost::PatrolsBearable(world, tank, r.at, r.remainingSec, r.patrolWithinSec, base))
+            {
+                c.patrolsTaken = true;
+                c.herePatrols = 0.0f;
+            }
+        }
         c.hereHolds = SpotCost::BreaksHold(held, r.at, clearYd);
         Flee flee = MakeFlee(world, plan, tank, r);
         c.hereFlee = flee.on ? flee.Loss(world, r.at) : 0.0f;
@@ -455,7 +476,7 @@ namespace FightSpot
         {
             Scored x;
             x.pos = s.pos;
-            x.loss = SpotCost::PatrolJoins(world, tank, s.pos, r.remainingSec, r.patrolWithinSec) +
+            x.loss = (c.patrolsTaken ? 0.0f : SpotCost::PatrolJoins(world, tank, s.pos, r.remainingSec, r.patrolWithinSec)) +
                      SpotCost::BreaksHold(held, s.pos, clearYd) + (flee.on ? flee.Loss(world, s.pos) : 0.0f);
             if (knock.On())
             {
@@ -531,8 +552,8 @@ namespace FightSpot
             c.bestKnock = scored.front().knock;
         }
         char buf[360];
-        snprintf(buf, sizeof(buf), "here %.1f (patrols %.1f, holds %.1f, flee %.1f, knock %.1f%s); best %s %.1f (knock %.1f, area %+.1f, party %+.1f) + walk %.1f",
-            c.hereLoss, c.herePatrols, c.hereHolds, c.hereFlee, c.hereKnock,
+        snprintf(buf, sizeof(buf), "here %.1f (patrols %.1f%s, holds %.1f, flee %.1f, knock %.1f%s); best %s %.1f (knock %.1f, area %+.1f, party %+.1f) + walk %.1f",
+            c.hereLoss, c.herePatrols, c.patrolsTaken ? " taken" : "", c.hereHolds, c.hereFlee, c.hereKnock,
             channel.outside ? Trace::Format(", %u outside the channel", channel.outside).c_str() : "",
             scored.empty() ? "none" : "spot", c.bestLoss, c.bestKnock, c.bestArea, c.bestTeam, c.bestWalk);
         c.why = buf;

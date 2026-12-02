@@ -301,6 +301,15 @@ namespace Commander
         // (nothing lost here can still gain: a channel with enemies outside its circle)
         if (c.hereLoss <= 0.0f && c.spots.empty())
         {
+            if (c.patrolsTaken)
+            {
+                std::string const note = (c.patrol ? NameOf(c.patrol->entry) : std::string("A patrol")) +
+                    " walks into the fight; the party can take it, fighting here.";
+                if (note != m.lastNote)
+                    plan.notes.push_back(note);
+                m.lastNote = note;
+                return;
+            }
             m.lastNote.clear();
             return;
         }
