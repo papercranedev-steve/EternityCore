@@ -46,7 +46,10 @@ namespace Commander
 {
     namespace PatrolZone
     {
-        float const MARGIN = 5.0f;
+        // Half a track step at walking speed (~2.5 yd per PATROL_TRACK_STEP_SEC) plus the probe's
+        // move to its cell centre (up to ~1.4 yd). Until 2026-12-02 5 yd: the zone was 5-6 yd
+        // wider than the real aggro (user: "a bit far").
+        float const MARGIN = 2.5f;
         // Track heights are interpolated between waypoints, the probe is a cell's ground.
         float const HEIGHT_MARGIN = 3.0f;
 
