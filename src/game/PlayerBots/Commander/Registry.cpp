@@ -8,6 +8,7 @@
 #include "Commander/Behaviors/Support/ManaBudgetBehavior.h"
 #include "Commander/Behaviors/Support/HealPlanBehavior.h"
 #include "Commander/Behaviors/Movement/RetreatBehavior.h"
+#include "Commander/Behaviors/Movement/BreakAwayBehavior.h"
 #include "Commander/Behaviors/Movement/PushBehavior.h"
 #include "Commander/Behaviors/Movement/PositioningBehavior.h"
 #include "Commander/Behaviors/Movement/HealerStanceBehavior.h"
@@ -74,6 +75,7 @@
 #include "Commander/Coordination/Situation/RetreatPlanner.h"
 #include "Commander/Coordination/Situation/Crisis/CrisisAssigner.h"
 #include "Commander/Coordination/Situation/DpsPace.h"
+#include "Commander/Coordination/Situation/Crisis/MoveOnAssigner.h"
 #include "Commander/Coordination/Situation/Crisis/RunAwayAssigner.h"
 #include "Commander/Coordination/Situation/Crisis/SelfRiseAssigner.h"
 #include "Commander/Coordination/Situation/RoleAssigner.h"
@@ -116,6 +118,7 @@ namespace Commander
         out.push_back(std::make_unique<BehaviorSlot>(std::make_unique<InstantFillerBehavior>()));
         out.push_back(std::make_unique<BehaviorSlot>(std::make_unique<HealPlanBehavior>()));
         out.push_back(std::make_unique<BehaviorSlot>(std::make_unique<RetreatBehavior>()));
+        out.push_back(std::make_unique<BehaviorSlot>(std::make_unique<BreakAwayBehavior>()));
         out.push_back(std::make_unique<BehaviorSlot>(std::make_unique<PushBehavior>()));
         out.push_back(std::make_unique<BehaviorSlot>(std::make_unique<PositioningBehavior>()));
         out.push_back(std::make_unique<BehaviorSlot>(std::make_unique<HealerStanceBehavior>()));
@@ -166,6 +169,9 @@ namespace Commander
         out.push_back(std::make_unique<AssignerSlot>(std::make_unique<CrisisAssigner>()));
         // Reads this refresh's crisis and the last refresh's rescues.
         out.push_back(std::make_unique<AssignerSlot>(std::make_unique<DpsPaceAssigner>()));
+        // Before RunAwayAssigner: outdoors a player moving on gets the run with him, not a rally
+        // point. RetreatPlanner::Step starts what it asks for.
+        out.push_back(std::make_unique<AssignerSlot>(std::make_unique<MoveOnAssigner>()));
         // Reads this refresh's crisis; RetreatPlanner::Step starts what it asks for.
         out.push_back(std::make_unique<AssignerSlot>(std::make_unique<RunAwayAssigner>()));
         // Reads this refresh's crisis and the last refresh's declined retreat.

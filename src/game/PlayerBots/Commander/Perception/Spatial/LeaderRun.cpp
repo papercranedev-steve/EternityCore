@@ -76,6 +76,8 @@ namespace Commander
         Position3 const here = leader->pos;
         Position3 centre;
         bool const hasCentre = FightCentre(world, *leader, centre);
+        f.hasCentre = hasCentre;
+        f.centre = centre;
         if (hasCentre)
             f.fromFightYd = std::sqrt((here.x - centre.x) * (here.x - centre.x) + (here.y - centre.y) * (here.y - centre.y));
 

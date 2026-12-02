@@ -66,6 +66,10 @@ namespace Commander
         // Leader = the player who gave the command. In a dungeon: StartDoor. False with the
         // reason in `report`.
         bool Start(Player* leader, PartyCommander& commander, std::vector<std::string>& report);
+        // Outdoors, the leader moves on (MoveOnAssigner): no rally point, the bots run after him
+        // (RetreatPlan::withLeader; Step keeps the point on him). False with the reason in
+        // `report` for a dungeon or a creature that never gives up the chase.
+        bool StartWithLeader(Player* leader, PartyCommander& commander, std::vector<std::string>& report);
         // Ends a running retreat and lets the bots move on their own again.
         void Stop(Player* leader, PartyCommander& commander, std::string const& why);
 

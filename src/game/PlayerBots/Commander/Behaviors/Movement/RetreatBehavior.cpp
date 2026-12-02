@@ -56,7 +56,15 @@ namespace Commander
         p.action.type = BotActionType::Retreat;
 
         Position3 dest = r.point;
-        bool move = Dist3(here, r.point) > RetreatAssigner::ARRIVED_DISTANCE;
+        bool move = Dist3(here, r.point) > (r.withLeader ? WITH_LEADER_NEAR : RetreatAssigner::ARRIVED_DISTANCE);
+        if (r.withLeader && move)
+        {
+            // After the leader (RetreatPlan::withLeader): a few yards short of him, on its side.
+            float const dx = here.x - r.point.x, dy = here.y - r.point.y;
+            float const len = std::max(0.5f, std::sqrt(dx * dx + dy * dy));
+            dest.x = r.point.x + dx / len * WITH_LEADER_GAP;
+            dest.y = r.point.y + dy / len * WITH_LEADER_GAP;
+        }
         if (r.toDoor)
         {
             // Back along the way in (WayIn.h): to the point it joins first when off it, else a
@@ -107,6 +115,9 @@ namespace Commander
             p.action.y = dest.y;
             p.action.z = dest.z;
             p.action.holdMs = uint32(distance * PATH_FACTOR / speed * 1000.0f) + HOLD_EXTRA_MS;
+            // The leader moves on: a new walk to where he is now once this one is this old.
+            if (r.withLeader)
+                p.action.holdMs = std::min(p.action.holdMs, WITH_LEADER_HOLD_MS);
         }
         // holdMs = 0: stand at the point, still not attacking.
         out.push_back(p);

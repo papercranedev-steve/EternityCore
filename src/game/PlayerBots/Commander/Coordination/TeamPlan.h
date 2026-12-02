@@ -793,10 +793,14 @@ namespace Commander
         // back from where it joins it; at the door it steps out (RetreatPlanner::Step).
         bool toDoor = false;
         Way doorWay;                        // point = its first point (the door end)
+        // Outdoors, the leader moves on (MoveOnAssigner, user 2026-12-02): no rally point, the
+        // bots run after him; point = where he is, moved every refresh (RetreatPlanner::Step).
+        bool withLeader = false;
         bool declineNoted = false;          // "we cannot retreat" said this fight
         // RunAwayAssigner: the leader runs away, start a retreat (the map step RetreatPlanner::Step
         // does, it needs the map). `automatic`: this retreat was started that way.
         bool requested = false;
+        bool requestWithLeader = false;     // the request is MoveOnAssigner's (withLeader)
         std::string requestWhy;
         bool automatic = false;
         uint32 declinedAtMs = 0;            // the last request that could not start (no retry for a while)
@@ -811,6 +815,16 @@ namespace Commander
         // "Consider retreating" hint (RetreatAssigner::Advise): at most once per fight.
         bool adviceSent = false;
         uint32 dangerSinceMs = 0;           // 0 = not in danger now
+    };
+
+    // MoveOnAssigner's memory over one fight (reset when the party stops fighting).
+    struct MoveOnPlan
+    {
+        bool leaderStarted = false;         // he started this fight himself (LeaderActivityFacts::engaged)
+        uint32 cancels = 0;                 // runs he called off (fought, came back): each makes the next wait longer
+        uint32 finishUntilMs = 0;           // finishing the fight before running, until then (0 = not)
+        bool running = false;               // the retreat running now is ours
+        bool gaveUp = false;                // ours timed out: no new one this fight
     };
 
     // Where the main tank keeps the pile (FightSpotAssigner, the spot from
@@ -2306,6 +2320,7 @@ namespace Commander
         // Bots joining a player's ritual object (Situation/RitualJoin.h).
         RitualJoinPlan ritualJoin;
         RetreatPlan retreat;
+        MoveOnPlan moveOn;
         CrisisPlan crisis;
         DpsPacePlan dpsPace;
         std::vector<EmergencyRole> emergencyRoles;  // kept until the fight is over (CrisisAssigner)

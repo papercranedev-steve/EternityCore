@@ -356,6 +356,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Coordination/Situation/DpsPace.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Crisis/RunAwayAssigner.h
   ${COMMANDER_DIR}/Coordination/Situation/Crisis/RunAwayAssigner.cpp
+  ${COMMANDER_DIR}/Coordination/Situation/Crisis/MoveOnAssigner.h
+  ${COMMANDER_DIR}/Coordination/Situation/Crisis/MoveOnAssigner.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Hunt/HuntAssigner.h
   ${COMMANDER_DIR}/Coordination/Situation/Hunt/HuntAssigner.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Crisis/SelfRiseAssigner.h
@@ -366,10 +368,14 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Behaviors/Support/WipeBehavior.cpp
   ${COMMANDER_DIR}/Perception/Spatial/LeaderRun.h
   ${COMMANDER_DIR}/Perception/Spatial/LeaderRun.cpp
+  ${COMMANDER_DIR}/Perception/Spatial/LeaderLeave.h
+  ${COMMANDER_DIR}/Perception/Spatial/LeaderLeave.cpp
   ${COMMANDER_DIR}/Perception/Spatial/LeaderActivity.h
   ${COMMANDER_DIR}/Perception/Spatial/LeaderActivity.cpp
   ${COMMANDER_DIR}/Behaviors/Movement/RetreatBehavior.h
   ${COMMANDER_DIR}/Behaviors/Movement/RetreatBehavior.cpp
+  ${COMMANDER_DIR}/Behaviors/Movement/BreakAwayBehavior.h
+  ${COMMANDER_DIR}/Behaviors/Movement/BreakAwayBehavior.cpp
   ${COMMANDER_DIR}/Behaviors/Movement/PushBehavior.h
   ${COMMANDER_DIR}/Behaviors/Movement/PushBehavior.cpp
   ${COMMANDER_DIR}/Behaviors/Movement/BlastBehavior.h

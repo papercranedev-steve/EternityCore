@@ -182,8 +182,93 @@ namespace Commander
         }
     }
 
+    namespace
+    {
+        // A new outdoor retreat (Start, StartWithLeader): the plan, the pull and the clear
+        // stopped, every bot's cast and attack stopped. Returns the new plan; the caller sets
+        // the point.
+        RetreatPlan& BeginRun(Player* leader, PartyCommander& commander, std::vector<Unit*> const& members,
+                              uint32 enemies)
+        {
+            TeamPlan& plan = commander.GetPlanMutable();
+            RetreatPlan& r = plan.retreat;
+            bool const keepAdvice = r.adviceSent;
+            r = RetreatPlan();
+            r.adviceSent = keepAdvice;
+            r.active = true;
+            r.startedMs = WorldTimer::getMSTime();
+            r.enemiesAtStart = enemies;
+            for (Unit* u : members)
+                r.names.push_back({ u->GetObjectGuid(), u->GetName() });
+
+            // Pulling or clearing more packs while running away makes no sense, and the tank's
+            // pull would hit a new enemy.
+            if (plan.pull.phase != PullPhase::None)
+            {
+                plan.pull = PullPlan();
+                plan.lastPullOutcome = PullOutcome::None;
+                plan.notes.push_back("Pull cancelled: retreating.");
+            }
+            ClearPlanner::Stop(commander, "retreating.");   // sets clear.active = false and notes it
+
+            // UpdateAI returns while a bot casts, before the arbiter runs: a 3 s cast would keep it
+            // standing, and finishing it hits the enemy again. GM commands run on the world thread
+            // while maps are idle, so touching the bots here is safe.
+            for (Player* bot : BotsOf(leader))
+            {
+                if (!bot->IsAlive())
+                    continue;
+                bot->InterruptNonMeleeSpells(false);
+                if (bot->GetVictim())
+                    bot->AttackStop();
+            }
+            return r;
+        }
+
+        // Living party members (pets excluded) on the leader's map.
+        std::vector<Unit*> MembersOf(Map* map, WorldModel const& world)
+        {
+            std::vector<Unit*> members;
+            for (PartyMemberFacts const& m : world.party)
+                if (!m.isPet && m.alive)
+                    if (Unit* u = map->GetUnit(m.guid))
+                        members.push_back(u);
+            return members;
+        }
+    }
+
     namespace RetreatPlanner
     {
+        bool StartWithLeader(Player* leader, PartyCommander& commander, std::vector<std::string>& report)
+        {
+            Map* map = leader->GetMap();
+            WorldModel const& world = commander.GetWorld();
+            if (map->IsDungeon() || !world.HasPartyEnemy())
+            {
+                report.push_back(map->IsDungeon() ? "Enemies in here never give up." : "Your party is not fighting anything.");
+                return false;
+            }
+            uint32 enemies = 0;
+            for (EnemyFacts const& e : world.enemies)
+            {
+                Creature* c = map->GetCreature(e.guid);
+                if (!c || !c->IsAlive())
+                    continue;
+                if (c->HasExtraFlag(CREATURE_FLAG_EXTRA_NO_LEASH_EVADE))
+                {
+                    report.push_back(Format("%s never gives up the chase.", c->GetName()));
+                    return false;
+                }
+                ++enemies;
+            }
+            RetreatPlan& r = BeginRun(leader, commander, MembersOf(map, world), enemies);
+            r.withLeader = true;
+            r.point = PositionOf(leader);
+            report.push_back("Bots stop attacking and run after you; enemies give up 50+ yd from where they "
+                "started once nobody hit them for 12 s. Attack or turn back to fight again.");
+            return true;
+        }
+
         bool Start(Player* leader, PartyCommander& commander, std::vector<std::string>& report)
         {
             Map* map = leader->GetMap();
@@ -319,39 +404,8 @@ namespace Commander
                 return false;
             }
 
-            TeamPlan& plan = commander.GetPlanMutable();
-            RetreatPlan& r = plan.retreat;
-            bool const keepAdvice = r.adviceSent;
-            r = RetreatPlan();
-            r.adviceSent = keepAdvice;
-            r.active = true;
+            RetreatPlan& r = BeginRun(leader, commander, members, uint32(areas.size()));
             r.point = best;
-            r.startedMs = WorldTimer::getMSTime();
-            r.enemiesAtStart = uint32(areas.size());
-            for (Unit* u : members)
-                r.names.push_back({ u->GetObjectGuid(), u->GetName() });
-
-            // Pulling or clearing more packs while running away makes no sense, and the tank's
-            // pull would hit a new enemy.
-            if (plan.pull.phase != PullPhase::None)
-            {
-                plan.pull = PullPlan();
-                plan.lastPullOutcome = PullOutcome::None;
-                plan.notes.push_back("Pull cancelled: retreating.");
-            }
-            ClearPlanner::Stop(commander, "retreating.");   // sets clear.active = false and notes it
-
-            // UpdateAI returns while a bot casts, before the arbiter runs: a 3 s cast would keep it
-            // standing, and finishing it hits the enemy again. GM commands run on the world thread
-            // while maps are idle, so touching the bots here is safe.
-            for (Player* bot : BotsOf(leader))
-            {
-                if (!bot->IsAlive())
-                    continue;
-                bot->InterruptNonMeleeSpells(false);
-                if (bot->GetVictim())
-                    bot->AttackStop();
-            }
 
             float const distance = Dist3(from, best);
             if (distance < 1.0f)
@@ -507,12 +561,22 @@ namespace Commander
             if (r.requested)
             {
                 r.requested = false;
+                bool const withLeader = r.requestWithLeader;
+                r.requestWithLeader = false;
                 std::string const why = r.requestWhy;
                 std::vector<std::string> report;
                 bool ok = false;
-                if (map->IsDungeon())
+                Player* leader = map->GetPlayer(world.leader);
+                if (withLeader)
+                {
+                    if (leader)
+                        ok = StartWithLeader(leader, commander, report);
+                    else
+                        report.push_back("you are not here.");
+                }
+                else if (map->IsDungeon())
                     ok = StartDoor(map, commander, report);
-                else if (Player* leader = map->GetPlayer(world.leader))
+                else if (leader)
                     ok = Start(leader, commander, report);
                 else
                     report.push_back("you are not here.");
@@ -538,7 +602,13 @@ namespace Commander
                 }
             }
 
-            if (r.active && !r.toDoor && world.HasPartyEnemy())
+            if (r.active && r.withLeader)
+            {
+                // The point is the leader (RetreatPlan::withLeader), wherever he goes.
+                if (Player* leader = map->GetPlayer(world.leader))
+                    r.point = PositionOf(leader);
+            }
+            else if (r.active && !r.toDoor && world.HasPartyEnemy())
                 if (Player* leader = map->GetPlayer(world.leader))
                     MovePointWithLeader(leader, commander);
 
@@ -662,8 +732,9 @@ namespace Commander
         };
 
         // Out through the door: done once nobody here fights any more (the ones still here
-        // shook them off, the others are outside).
-        if (r.toDoor)
+        // shook them off, the others are outside). With the leader (withLeader): the same, the
+        // point is wherever he is.
+        if (r.toDoor || r.withLeader)
         {
             if (!world.HasPartyEnemy())
                 finish(RetreatOutcome::Done, "Retreat done: out of the fight.");

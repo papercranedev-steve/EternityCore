@@ -18,6 +18,8 @@
  *    reaches a target standing still for 5 s extends its leash (TargetedMovementGenerator ~390).
  *  - In a dungeon (RetreatPlan::toDoor, user 2026-11-15): back along the way in to the door,
  *    no heals on the way (a cast stops the run); RetreatPlanner::Step steps it out there.
+ *  - The leader moves on (RetreatPlan::withLeader, user 2026-12-02): after him instead of to a
+ *    rally point. The opening roots and slows are BreakAwayBehavior's.
  */
 
 #ifndef MANGOS_COMMANDER_RETREAT_BEHAVIOR_H
@@ -47,6 +49,12 @@ namespace Commander
         // first; on it, aim this many points on (WayIn::POINT_SPACING_YD each).
         static constexpr float DOOR_JOIN_YD = 4.0f;
         static constexpr size_t DOOR_LOOKAHEAD = 2;
+        // After the leader (RetreatPlan::withLeader): run to WITH_LEADER_GAP yards short of him
+        // once farther than WITH_LEADER_NEAR, a new walk at least every WITH_LEADER_HOLD_MS
+        // (he keeps moving). Near him it is "at the point" (side steps, heals).
+        static constexpr float WITH_LEADER_NEAR = 6.0f;
+        static constexpr float WITH_LEADER_GAP = 3.0f;
+        static constexpr uint32 WITH_LEADER_HOLD_MS = 1000;
 
         char const* GetId() const override { return "retreat"; }
         bool AppliesTo(TeamBotAI const* bot) const override;

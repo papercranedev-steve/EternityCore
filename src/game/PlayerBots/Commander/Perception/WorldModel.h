@@ -648,6 +648,7 @@ namespace Commander
         // starts (WorldObject::IsWithinLOSAtPosition). The brain's sight checks from a position
         // (SightCache::Point / LivePoint, AreaSpot::SeesPoint) use it.
         float eyeHeight = 2.0f;
+        float orientation = 0.0f;   // where it faces (radians, WorldObject::GetOrientation)
         ObjectGuid victim;          // who this member is attacking
         ObjectGuid selection;       // players (bots too): what is selected
         // Bots: the first live enemy carrying one of the raid marks the player told this bot to
@@ -1513,6 +1514,23 @@ namespace Commander
         uint32 runMs = 0;           // for this long
         float gainYd = 0.0f;        // farther from the fight than where the run started
         float fromFightYd = 0.0f;   // from the fight's centre now
+        bool hasCentre = false;     // the fight's centre (LeaderRun.h "the run"), false = no enemy
+        Position3 centre;
+    };
+
+    // The leader leaving the party's fight on his way somewhere, or coming back to it
+    // (Perception/Spatial/LeaderLeave.h).
+    struct LeaderLeaveFacts
+    {
+        // Running away from the fight (LeaderRunFacts::running) with his back to it, not
+        // controlled, not fighting: for leavingMs.
+        bool leaving = false;
+        uint32 leavingMs = 0;
+        // He fights: auto attack on an enemy of ours, a cast with one selected, or he just
+        // selected one.
+        bool fights = false;
+        // Walking back towards the fight and facing it for LeaderLeave::TURN_BACK_MS.
+        bool turnedBack = false;
     };
 
     struct WorldModel
@@ -1535,6 +1553,7 @@ namespace Commander
         bool fetchingQuestObject = false;
         MapKind mapKind = MapKind::World;   // the map the team fights on (the refreshing bot's)
         LeaderRunFacts leaderRun;    // PartyCommander's LeaderRun annotator
+        LeaderLeaveFacts leaderLeave;   // PartyCommander's LeaderLeave annotator (after LeaderRun)
         LeaderActivityFacts leaderActivity;     // PartyCommander's LeaderActivity annotator
         DamageMeterFacts damage;     // PartyCommander's DamageMeter (Perception/Forecast/DamageMeter.h)
         std::vector<PartyMemberFacts> party;

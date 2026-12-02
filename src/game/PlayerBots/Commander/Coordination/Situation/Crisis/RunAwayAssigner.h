@@ -14,6 +14,9 @@
  *              walking to a corner does not stop the fight), and only with an enemy on him
  *              (user 2026-11-22: walking away from a fight the bots win is no retreat, they
  *              finish it and catch up).
+ * Outdoors, in a fight he did not start, MoveOnAssigner (registered first) runs with him once
+ * he moves on with his back to the fight (user 2026-12-02); this module sees that retreat and
+ * stands back.
  * A leader who tanks drags the enemies with him (his run looks the same as a pull back to the
  * party): only when he is also LEAVE_PARTY_YD from every other living member.
  * Pure.
