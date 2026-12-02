@@ -162,11 +162,6 @@ namespace
             return Cast(me, pStance);
         }
 
-        uint32 PowerCost(SpellEntry const* pSpell) const
-        {
-            return Spell::CalculatePowerCost(pSpell, m_bot.me, nullptr, nullptr, false);
-        }
-
         // Rage the main strikes about to come off cooldown need (Heroic Strike would starve
         // Bloodthirst: 5 man rage is short). Whirlwind only in Berserker Stance.
         uint32 StrikeReserve() const

@@ -46,6 +46,8 @@ protected:
     // Not held from the rotation (TeamBotAI::IsHeldFromRotation: flee stop, kept interrupt),
     // CanTryToCastSpell + DoCastSpell; true = cast.
     bool Cast(Unit* pTarget, SpellEntry const* pSpell);
+    // What `pSpell` costs the bot now (mana, rage, energy, in power units); 0 without a spell.
+    uint32 PowerCost(SpellEntry const* pSpell) const;
     // Cast, then marks the bot as buffing (UpdateAI waits for the buff before moving on).
     bool Buff(Unit* pTarget, SpellEntry const* pSpell);
     // Ends m_isBuffing once the global cooldown of the buff that started it is over.

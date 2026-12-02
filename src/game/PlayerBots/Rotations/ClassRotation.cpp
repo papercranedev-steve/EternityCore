@@ -20,6 +20,11 @@ bool ClassRotation::Cast(Unit* pTarget, SpellEntry const* pSpell)
            m_bot.DoCastSpell(pTarget, pSpell) == SPELL_CAST_OK;
 }
 
+uint32 ClassRotation::PowerCost(SpellEntry const* pSpell) const
+{
+    return pSpell ? uint32(Spell::CalculatePowerCost(pSpell, m_bot.me, nullptr, nullptr, false)) : 0;
+}
+
 namespace
 {
     // CastBestDamage without values (no Commander facts): the wand as before 2026-11-27.
