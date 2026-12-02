@@ -466,6 +466,32 @@ namespace FightLoad
                 out.healers.push_back(std::move(h));
             }
         }
+
+        // A member healing with its spareHealRates besides the healer bots (Lineup::spareHealers).
+        void AddSpareHealer(PartyMemberFacts const& m, Input& out)
+        {
+            if (!m.CanAct() || m.spareHealRates.empty() || !m.UsesMana())
+                return;
+            // Healing instead of hitting: its own damage leaves the party's.
+            out.partyDps = std::max(1.0f, out.partyDps - m.soloDps);
+            Healer h;
+            h.guid = m.guid;
+            h.rates = m.spareHealRates;
+            if (!m.isBot)
+                for (HealRate& r : h.rates)
+                    r.hps *= PLAYER_HEAL_SHARE;
+            h.mana = float(m.mana);
+            h.maxMana = float(m.maxMana);
+            h.regenPerSec = m.manaRegenCasting;
+            h.restRegenPerSec = m.manaRegen;
+            out.healers.push_back(std::move(h));
+        }
+    }
+
+    bool IsPlayerHealer(PartyMemberFacts const& m)
+    {
+        return !m.isBot && !m.isPet && m.role == ROLE_HEALER && m.CanAct() && m.UsesMana() &&
+               !m.spareHealRates.empty();
     }
 
     void LimitByMana(WorldModel const& world, Input& in)
@@ -559,24 +585,8 @@ namespace FightLoad
         }
         AddHealers(world, out);
         for (ObjectGuid g : lineup.spareHealers)
-        {
-            PartyMemberFacts const* m = world.FindMember(g);
-            if (!m || !m->CanAct() || m->spareHealRates.empty() || !m->UsesMana())
-                continue;
-            // Healing instead of hitting: its own damage leaves the party's.
-            out.partyDps = std::max(1.0f, out.partyDps - m->soloDps);
-            Healer h;
-            h.guid = m->guid;
-            h.rates = m->spareHealRates;
-            if (!m->isBot)
-                for (HealRate& r : h.rates)
-                    r.hps *= PLAYER_HEAL_SHARE;
-            h.mana = float(m->mana);
-            h.maxMana = float(m->maxMana);
-            h.regenPerSec = m->manaRegenCasting;
-            h.restRegenPerSec = m->manaRegen;
-            out.healers.push_back(std::move(h));
-        }
+            if (PartyMemberFacts const* m = world.FindMember(g))
+                AddSpareHealer(*m, out);
         for (ObjectGuid g : lineup.risen)
         {
             PartyMemberFacts const* m = world.FindMember(g);
@@ -633,6 +643,9 @@ namespace FightLoad
                     AddSpawns(out, c->GetObjectGuid(), c->GetEntry(), !c->IsInCombat(), *tank);
                 }
         AddHealers(world, out);
+        for (PartyMemberFacts const& m : world.party)
+            if (IsPlayerHealer(m))
+                AddSpareHealer(m, out);
         return true;
     }
 }

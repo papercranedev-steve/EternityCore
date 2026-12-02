@@ -9,14 +9,7 @@ namespace Commander
 {
 namespace HealerManaValue
 {
-    namespace
-    {
-        bool IsPlayerHealer(PartyMemberFacts const& m)
-        {
-            return !m.isBot && !m.isPet && m.role == ROLE_HEALER && m.CanAct() && m.UsesMana() &&
-                   !m.spareHealRates.empty();
-        }
-    }
+    using FightLoad::IsPlayerHealer;
 
     bool Counts(PartyMemberFacts const& m)
     {

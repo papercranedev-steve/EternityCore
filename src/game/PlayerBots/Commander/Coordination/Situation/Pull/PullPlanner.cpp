@@ -163,11 +163,18 @@ namespace Commander
             return !r.tankDies && !r.unfinished && r.lowestTankPct >= PullPlanner::NO_MANA_WAIT_TANK_LOW_PCT;
         }
 
-        float HealerManaNeededPct(FightLoad::Input const& load, bool haveLoad)
+        float HealerManaNeededPct(WorldModel const& world, FightLoad::Input const& load, bool haveLoad)
         {
-            if (!haveLoad || load.healers.empty())
+            // The healer bots only (Build adds player healers): their mana is what the pull waits for.
+            FightLoad::Input input = Rested(load);
+            input.healers.erase(std::remove_if(input.healers.begin(), input.healers.end(),
+                [&world](FightLoad::Healer const& h)
+                {
+                    PartyMemberFacts const* m = world.FindMember(h.guid);
+                    return !m || !m->isBot;
+                }), input.healers.end());
+            if (!haveLoad || input.healers.empty())
                 return PullPlanner::READY_MANA_PCT;
-            FightLoad::Input const input = Rested(load);
             float smallestPool = 0.0f;
             for (FightLoad::Healer const& h : input.healers)
                 if (h.maxMana > 0.0f && (smallestPool <= 0.0f || h.maxMana < smallestPool))
@@ -801,7 +808,7 @@ namespace Commander
         pull.phaseSinceMs = WorldTimer::getMSTime();
         pull.plannedAtMs = pull.phaseSinceMs;
         pull.phase = skipReady ? PullPhase::Approach : PullPhase::WaitReady;
-        pull.healerManaPct = HealerManaNeededPct(load, haveLoad);
+        pull.healerManaPct = HealerManaNeededPct(world, load, haveLoad);
         pull.hard = HardEvenRested(load, haveLoad);
         pull.easy = !pull.hard && EasyWithoutHeals(load, haveLoad);
         pull.noManaWait = !pull.hard && NoManaWait(world, load, haveLoad);

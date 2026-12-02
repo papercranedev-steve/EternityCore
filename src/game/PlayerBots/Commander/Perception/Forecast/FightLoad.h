@@ -21,7 +21,8 @@
  *            of the mana efficiency), the fastest in an emergency. Mana for the heal plus
  *            ManaBudget::OVERHEAL waste, regenerating at its in-combat rate. Not counted:
  *            Illumination, potions (a caller may add them: Healer::itemMana), Lay on Hands.
- *            Player healers are not counted (their spells are not known).
+ *            Players count only where a caller adds them (Lineup::spareHealers; Build: a
+ *            player in the healer role, IsPlayerHealer), their heals at PLAYER_HEAL_SHARE.
  *   spawns   (todo 9) a creature's death spawns come when it dies, its aggro summons with it
  *            (Build, FromWorld; CreatureProfile::deathSpawns / aggroSpawns, health and melee
  *            from the template); a self-destruct blows up on the tank lifeSec after it came
@@ -182,8 +183,11 @@ namespace FightLoad
     std::string Describe(Result const& r);
 
     // The fight against `creatures` (live, alive ones) with the party's main tank (Tanks::
-    // HitTaker: with nobody to hold, the member hit) and healer bots as they are now. False when
-    // there is nobody alive to put it on.
+    // HitTaker: with nobody to hold, the member hit), healer bots as they are now and players
+    // in the healer role (IsPlayerHealer, as Lineup::spareHealers: PLAYER_HEAL_SHARE, their
+    // damage leaves the party's; fight-20261202-212051: two murlocs on a level 11 warrior with a
+    // priest player were "too hard" with nobody healing). False when there is nobody alive to
+    // put it on.
     bool Build(WorldModel const& world, Map* map, std::vector<ObjectGuid> const& creatures, Input& out);
     Foe FoeOf(Creature const* creature, PartyMemberFacts const& tank);
     // The current fight from the facts only (pure): every acting enemy of ours; one under a
@@ -207,6 +211,9 @@ namespace FightLoad
         std::vector<ObjectGuid> risen;
     };
     float const PLAYER_HEAL_SHARE = 0.5f;
+    // A player in the healer role whose heals are known (PartyMemberFacts::spareHealRates) and
+    // who can heal now.
+    bool IsPlayerHealer(PartyMemberFacts const& m);
     // FromWorld with that lineup. False: the tank is not there, dead or cannot act.
     bool FromWorld(WorldModel const& world, Lineup const& lineup, Input& out);
     // `enemy` held by the off-tank `holder` (header "off-tanks"; the brain's choice, the caller
