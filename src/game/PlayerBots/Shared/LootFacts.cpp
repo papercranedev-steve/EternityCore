@@ -190,5 +190,22 @@ namespace LootFacts
         session->DoLootRelease(guid);
         return true;
     }
+
+    bool GiveUpTurn(Player const* player, Creature* corpse)
+    {
+        Loot& loot = corpse->loot;
+        if (loot.roundRobinPlayer != player->GetGUID())
+            return false;
+        Group const* group = player->GetGroup();
+        // (master loot: the master looter hands items out, the turn does not matter)
+        if (group && group->GetLootMethod() == MASTER_LOOT)
+            return false;
+        loot.roundRobinPlayer = 0;
+        if (group)
+            Group::SendLooter(corpse, nullptr);
+        // the others' lootable flag is per viewer (Object::BuildValuesUpdate)
+        corpse->ForceValuesUpdateAtIndex(UNIT_DYNAMIC_FLAGS);
+        return true;
+    }
 }
 }

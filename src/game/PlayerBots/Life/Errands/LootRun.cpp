@@ -36,12 +36,19 @@ namespace LootRun
         }
 
         // The nearest corpse to loot. Corpses without a safe walk are marked done.
+        // A corpse the bot will not loot (done, out of the anchor's reach, nothing it wants)
+        // while it has the round robin turn on it: the turn goes back to the group, or what
+        // only the turn owner sees stays hidden from the player (the corpse sparkles for him,
+        // the window is empty).
         Creature* Pick(Player* me, LootRunState& state, WorldObject const* anchor)
         {
             std::vector<Creature*> corpses = BotShared::LootFacts::LootableCorpsesNear(me, SEARCH_YD);
             corpses.erase(std::remove_if(corpses.begin(), corpses.end(), [&](Creature* c)
             {
-                return Errands::IsDone(state.done, c->GetObjectGuid()) || !anchor->IsWithinDist(c, ANCHOR_YD, false) || !Wants(me, c);
+                bool const skipped = Errands::IsDone(state.done, c->GetObjectGuid()) || !anchor->IsWithinDist(c, ANCHOR_YD, false) || !Wants(me, c);
+                if (skipped)
+                    BotShared::LootFacts::GiveUpTurn(me, c);
+                return skipped;
             }), corpses.end());
             std::sort(corpses.begin(), corpses.end(), [me](Creature* a, Creature* b)
             {
@@ -53,6 +60,7 @@ namespace LootRun
                 if (InLootReach(me, c) || Errands::WalkIsSafe(me, c->GetPositionX(), c->GetPositionY(), c->GetPositionZ(), MAX_PATH_DETOUR))
                     return c;
                 Errands::MarkDone(state.done, c->GetObjectGuid(), DONE_KEEP);
+                BotShared::LootFacts::GiveUpTurn(me, c);
             }
             return nullptr;
         }

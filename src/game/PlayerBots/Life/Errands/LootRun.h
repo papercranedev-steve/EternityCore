@@ -16,7 +16,10 @@
  *     take through the client's own handlers (all loot rules apply), releases it and puts on
  *     what it looted that is an upgrade (Shared/Inventory.h);
  *   - a corpse it looted, could not reach in GIVE_UP_MS, or had no safe walk to is not tried
- *     again (bags full and no room made: the rest stays for the player).
+ *     again (bags full and no room made: the rest stays for the player);
+ *   - a corpse near it that it holds the round robin turn on but will not loot (one of the
+ *     above, out of the anchor's reach, nothing it wants): the turn goes back to the group
+ *     (Shared/LootFacts::GiveUpTurn), so the player sees what only the turn owner saw.
  *
  * Map thread of the bot.
  */

@@ -59,6 +59,12 @@ namespace BotShared
         // cheaper things in the bags are destroyed; a quest item gets room from anything not
         // kept). Null: what does not fit stays.
         bool TakeOpenLoot(Player* player, bool includePoor = false, BagSorting::Rules const* makeRoom = nullptr);
+
+        // The player's round robin turn on the corpse goes back to the group, as when a round
+        // robin looter closes the window with loot left (WorldSession::DoLootRelease): what
+        // only the turn owner saw (items under the threshold, quest items he also needs) is
+        // open to the others. For a bot that will not loot the corpse itself. True: it had the turn.
+        bool GiveUpTurn(Player const* player, Creature* corpse);
     }
 }
 
