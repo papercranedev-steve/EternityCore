@@ -92,6 +92,7 @@ public:
     {
         m_role = ROLE_INVALID;
         m_leaderGuid = leader;
+        m_trial.told = true;    // (a trial partner said the deal when he first joined)
     }
 
     bool OnSessionLoaded(PlayerBotEntry* entry, WorldSession* sess) final;

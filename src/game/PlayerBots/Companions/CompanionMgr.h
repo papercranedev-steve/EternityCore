@@ -191,8 +191,9 @@ namespace Companions
         // He becomes a companion: affinity starts (AffinitySources::StartAt). Returns it, 0 =
         // not a trial partner (nothing changed).
         uint32 Promote(Player* bot);
-        // A trial partner leaves the world unpromoted (PartyBotAI::OnLeaving): his character is
-        // deleted once he is out (Update), the roster member lives on. World thread.
+        // A trial partner's trial ends unpromoted (PartyBotAI::OnLeaving without the player: sent
+        // off, kicked; Part): his character is deleted once he is out (Update), the roster member
+        // lives on. Leaving with the player (he logged out) he stays his group's member. World thread.
         void OnTrialLeave(uint32 charGuid);
 
         // The player's first companion came to him already (Recruit/FirstCompanion: once per
@@ -405,8 +406,8 @@ namespace Companions
         // gets what it did while away (OfflineLife); last_seen is written every LAST_SEEN_MS.
         void UpdatePresence();
         OfflineLife::Result Arrive(Player* bot, PartyBotAI* ai, CompanionInfo& info);
-        // Trial partners that left unpromoted (OnTrialLeave, or found at startup): once out of
-        // the world, their characters are deleted and the roster members live on (UpdateTrialEnds).
+        // Trial partners that left unpromoted (OnTrialLeave, or found in no group at startup): once
+        // out of the world, their characters are deleted and the roster members live on (UpdateTrialEnds).
         std::vector<uint32> m_trialEnds;
         std::unordered_set<uint32> m_firstOffered;      // owner char guids (custom_companion_owner.first_offered)
         void UpdateTrialEnds();
@@ -449,6 +450,10 @@ namespace Companions
         uint32 m_nowMs = 0;
         std::unordered_map<uint32, CompanionInfo> m_companions;
         std::vector<PendingLogin> m_pending;
+        // Recruited while his recruiter went offline (the login was due, Update): he joins him at
+        // his next login (UpdateReturns). Not kept over a restart (a bonded one is called over then,
+        // a trial partner in no group ends at Load).
+        std::vector<PendingLogin> m_joinAtLogin;
         std::vector<uint32> m_pastQuestsPending;    // char guids, see DecidePastQuestsOfOnline
         std::vector<uint32> m_professionsPending;   // char guids, see DecideProfessionsOfOnline
         std::unordered_map<uint32, uint32> m_arrivingSinceMs;   // char guid -> m_nowMs first seen

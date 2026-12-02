@@ -4,8 +4,9 @@
  * loots and does quests like a companion, but asks for nothing (no class quests, town trips,
  * money) and has no affinity. After QUESTS_NEEDED quests done together (the player's turn-in)
  * or a dungeon cleared together (its last boss, after DUNGEON_OFFER_DELAY_MS for the looting)
- * he offers to stay: the player's yes promotes him (CompanionMgr::Promote). If he leaves the
- * world unpromoted, the trial is over (CompanionMgr::OnTrialLeave).
+ * he offers to stay: the player's yes promotes him (CompanionMgr::Promote). Sent off or kicked
+ * unpromoted, the trial is over (CompanionMgr::OnTrialLeave); when the player logs out he stays
+ * in his group and comes back with him, his progress kept.
  *
  * Addon lines (Recruit.lua): PBTRIAL;<bot>;start | quest;<n>;<needed> | bond;<first 1/0>
  * (CompanionMgr::TellBond, also sent for the first companion who joins without a trial).

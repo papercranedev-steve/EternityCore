@@ -36,6 +36,8 @@
  *     PBCMP;ACC;<guid>;<1 a companion who joined your account, 2 a character you made>   after its C
  *            line: one of your account's characters (companion account doc §5; affinity 0 for
  *            your own ones), called over like a companion, takes no slot
+ *     PBCMP;TRIAL;<guid>;<done>;<needed>   after its C line: a trial partner (搭伙, Recruit/Trial),
+ *            no companion yet: not on the panel, only his sheet (takes a slot, not called over)
  *     C lines with state 3 are former companions (故人): no slot, not called over.
  *   .partybot farewell <guid>    道别: he becomes a former companion (leaves you if with you)
  *   .partybot rehire <guid>      a former companion comes back (needs a free slot; comes over if he can)
@@ -56,6 +58,7 @@
 #include "Companions/Talk/TalkService.h"
 #include "Companions/Talk/Talk.h"
 #include "Companions/Account/JoinOffer.h"
+#include "Companions/Recruit/Trial.h"
 #include "Population/PopulationMgr.h"
 #include "Life/Requests/RequestBoard.h"
 #include "Shared/QuestMirror.h"
@@ -94,10 +97,10 @@ bool ChatHandler::HandlePartyBotCompanionsCommand(char* /*args*/)
     };
 
     std::vector<Companions::CompanionInfo> companions = sCompanionMgr.OfRecruiter(player->GetGUIDLow());
-    // (a trial partner is no companion yet: not on the panel, recruiting doc §2.2; one who joined
-    // an account is listed with that account's characters below)
+    // (one who joined an account is listed with that account's characters below; a trial partner
+    // is marked by a TRIAL line: no companion yet, the addon opens only his sheet)
     companions.erase(std::remove_if(companions.begin(), companions.end(),
-        [](Companions::CompanionInfo const& info) { return info.trial || info.inAccount; }), companions.end());
+        [](Companions::CompanionInfo const& info) { return info.inAccount; }), companions.end());
     // The other characters of his account (companion account doc §5): who joined it, his own ones.
     std::unordered_map<uint32, uint32> accountKinds;
     for (Companions::CompanionMgr::AccountCharacter const& character : sCompanionMgr.AccountCharactersOf(player))
@@ -218,6 +221,9 @@ bool ChatHandler::HandlePartyBotCompanionsCommand(char* /*args*/)
         auto const kind = accountKinds.find(info.charGuid);
         if (kind != accountKinds.end())
             PSendSysMessage("PBCMP;ACC;%u;%u", info.charGuid, kind->second);
+        if (info.trial)
+            PSendSysMessage("PBCMP;TRIAL;%u;%u;%u", info.charGuid,
+                std::min(info.trialQuests, Companions::Trial::QUESTS_NEEDED), Companions::Trial::QUESTS_NEEDED);
         for (Companions::Talk::Blocker const& b : row.blockers)
             PSendSysMessage("PBCMP;BLOCK;%u;%s;%s", info.charGuid, b.gateKey.c_str(), b.text.c_str());
         Companions::TraitPair const traits = sCompanionMgr.GetTraits(info.charGuid);

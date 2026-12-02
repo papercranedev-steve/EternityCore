@@ -253,6 +253,7 @@ namespace Companions
         m_companions.clear();
         m_trialEnds.clear();
         m_pending.clear();
+        m_joinAtLogin.clear();
         m_returns.clear();
         {
             std::lock_guard<std::mutex> guard(m_accountBotsLock);
@@ -301,8 +302,9 @@ namespace Companions
                     info.traitCombat = combat->trait;
                 info.inAccount = f[18].GetUInt8() != 0;
                 info.joinAsked = f[19].GetUInt8() != 0;
-                // (a trial ends when he leaves the world: the server stopped under him)
-                if (info.trial)
+                // A trial partner in his player's group comes back with him (the server stopped
+                // under them); in no group his trial is over (groups load first, World.cpp).
+                if (info.trial && !sObjectMgr.GetGroupByMember(ObjectGuid(HIGHGUID_PLAYER, info.charGuid)))
                     m_trialEnds.push_back(info.charGuid);
                 m_companions[info.charGuid] = info;
             } while (result->NextRow());
@@ -860,6 +862,34 @@ namespace Companions
                 itr = m_returns.erase(itr);
                 continue;
             }
+            // Recruited while he was going offline (Update): he joins him now (in no group yet).
+            for (auto join = m_joinAtLogin.begin(); join != m_joinAtLogin.end();)
+            {
+                if (join->recruiter != itr->leader)
+                {
+                    ++join;
+                    continue;
+                }
+                uint32 const guid = join->charGuid;
+                // (still leaving: next time)
+                if (Find(guid) && (sPlayerBotMgr.HasBot(guid) || sObjectAccessor.FindPlayerNotInWorld(ObjectGuid(HIGHGUID_PLAYER, guid))))
+                {
+                    ++join;
+                    continue;
+                }
+                if (Find(guid))
+                {
+                    itr->sent.insert(guid);
+                    PartyBotAI* ai = new PartyBotAI(itr->leader);
+                    ai->m_trial.told = false;   // (he joins for the first time: a trial partner says the deal)
+                    if (!sPlayerBotMgr.AddBot(guid, false, ai, true))
+                    {
+                        delete ai;
+                        sLog.Out(LOG_BASIC, LOG_LVL_ERROR, "[Companion] Could not log in recruit %u for %u.", guid, itr->leader.GetCounter());
+                    }
+                }
+                join = m_joinAtLogin.erase(join);
+            }
             // (groups are loaded at startup, offline members included)
             Group* group = sObjectMgr.GetGroupByMember(itr->leader);
             if (!group)
@@ -1413,7 +1443,8 @@ namespace Companions
         {
             CompanionInfo& info = itr.second;
             auto owner = owners.find(info.recruiterGuid);
-            if (info.temporary || info.parted || info.inAccount || owner == owners.end() || !owner->second.player)
+            // (a trial partner has no bench: he is no companion yet)
+            if (info.temporary || info.parted || info.inAccount || info.trial || owner == owners.end() || !owner->second.player)
                 continue;
             ObjectGuid const guid(HIGHGUID_PLAYER, info.charGuid);
             // On the bench: out of the world and not in his party. With him: no expedition.
@@ -1794,12 +1825,15 @@ namespace Companions
                 continue;
             }
 
-            // The recruiter left meanwhile: the companion stays saved, .partybot load brings it back
-            // (a trial partner goes his way: the trial is over).
+            // The recruiter left meanwhile (a disconnect): he joins him at his next login.
             if (Player* leader = sObjectAccessor.FindPlayer(itr->recruiter))
                 LoginAsPartyBot(itr->charGuid, leader);
             else
-                OnTrialLeave(itr->charGuid);
+            {
+                m_joinAtLogin.push_back(*itr);
+                sLog.Out(LOG_BASIC, LOG_LVL_DETAIL, "[Companion] Recruiter %u of %u went offline: he joins at the next login.",
+                    itr->recruiter.GetCounter(), itr->charGuid);
+            }
             itr = m_pending.erase(itr);
         }
     }

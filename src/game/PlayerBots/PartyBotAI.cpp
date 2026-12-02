@@ -926,17 +926,18 @@ bool PartyBotAI::OnLeaving()
 {
     if (!me || !LootsForSelf() || sCompanionMgr.IsTemporary(me->GetGUIDLow()))
         return false;
-    // A trial partner leaving (the player logged out, sent him off, ...): the trial is over, he
-    // leaves the group (recruiting doc §2.2).
-    if (sCompanionMgr.IsTrial(me->GetGUIDLow()))
-    {
-        sCompanionMgr.OnTrialLeave(me->GetGUIDLow());
-        return false;
-    }
     // (his session gone: he logged out; FindPlayerNotInWorld also finds one still loading)
     Group const* group = me->GetGroup();
     bool const withLeader = group && group->IsMember(m_leaderGuid) &&
         !ObjectAccessor::FindPlayerNotInWorld(m_leaderGuid);
+    // A trial partner leaving without the player (sent off, kicked, the player left the group):
+    // the trial is over, he leaves the group. With him (the player logged out): he comes back
+    // with him like a companion (recruiting doc §2.2, user 2026-12-02).
+    if (!withLeader && sCompanionMgr.IsTrial(me->GetGUIDLow()))
+    {
+        sCompanionMgr.OnTrialLeave(me->GetGUIDLow());
+        return false;
+    }
     Commander::StaySpot spot;
     bool const staying = m_restoreStay || sCommanderMgr.GetStay(this, spot);
     sCompanionMgr.OnLeave(me->GetGUIDLow(), withLeader, staying);
