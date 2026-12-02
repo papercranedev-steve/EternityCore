@@ -523,8 +523,11 @@ namespace Commander
     }
 
     bool PullPlanner::Plan(Player* leader, PartyCommander& commander, Creature* selected, bool skipReady,
-                           std::vector<std::string>& report)
+                           std::vector<std::string>& report, PlanFor why)
     {
+        bool const opened = why == PlanFor::PlayerOpened && selected;
+        if (opened)
+            skipReady = true;
         // Everything the planning calculates, kept for the recorder until the next planning.
         Trace::Use trace(&commander.GetTrace(), WorldTimer::getMSTime());
         Trace::Scope scope("pull", "pull");
@@ -576,6 +579,9 @@ namespace Commander
                     notes.push_back("Note: this is a boss. Pulling it because you selected it.");
                 candidates.push_back(selected->GetObjectGuid());
             }
+            // The player's hit picks the target: no other pack member.
+            if (opened)
+                candidates.assign(1, selected->GetObjectGuid());
         }
         // The leader's pull method (PullMethod.h): melee never opens from a distance, ranged
         // only shoots, face only face pulls, auto may do either.
@@ -612,6 +618,11 @@ namespace Commander
             openers.shotSpell = 0;
             openers.face = false;
             openers.forced = false;
+        }
+        if (opened)
+        {
+            openers = Openers();
+            openers.walkInOnly = true;
         }
 
         // Each candidate is judged with its best approach (walk in, open from a shot or face
@@ -723,9 +734,11 @@ namespace Commander
         // An ambushed patrol is fought where it meets the tank (the spot is near the party).
         // (a sealed room: fought inside, the door is shut behind the party)
         // (the boss module's place: brought there, sealed room or not)
+        // (the player opened on it: it comes to him, fought where it meets the tank)
         bool const returnToSpot = !best.ambush &&
-            (layout.active || (!sealed.active && place.place == FightPlace::Kind::BringBack));
-        bool const corner = !best.ambush && !layout.active && !sealed.active && place.place == FightPlace::Kind::Corner;
+            (layout.active || (!opened && !sealed.active && place.place == FightPlace::Kind::BringBack));
+        bool const corner = !best.ambush && !opened && !layout.active && !sealed.active &&
+            place.place == FightPlace::Kind::Corner;
 
         // Bringing them back: open from range when the tank can (and that brings no more).
         ShotSpot::Spot returnSpot;
@@ -815,6 +828,7 @@ namespace Commander
         }
         pull.corner = corner;
         pull.placeWhy = layout.active ? "the boss module's place for him" :
+                        opened ? "you opened on it: fought where it comes" :
                         sealed.active ? "the door shuts when the fight starts: everyone goes in with the tank" : place.why;
         pull.sealed = sealed;
         pull.layout = layout;

@@ -140,11 +140,15 @@ namespace Commander
     };
 
     // The player casting a damage spell at an idle creature no planned pull has (Situation/Pull/
-    // LeaderOpener.h, user 2026-12-01): the tank and melee walk up to just outside its aggro
-    // range without attacking (Behaviors/Movement/LeaderOpenerBehavior.h).
+    // LeaderOpener.h, user 2026-12-01): it becomes the pull; when none can be planned, the tank
+    // and melee walk up to just outside its aggro range without attacking
+    // (Behaviors/Movement/LeaderOpenerBehavior.h).
     struct LeaderOpenerPlan
     {
         ObjectGuid target;              // empty = none
+        // The cast target a pull was tried for (once per cast: planning is costly); cleared
+        // when he casts at nothing.
+        ObjectGuid pullTriedFor;
         // The cast stopped before it hit: the walks up stop until then.
         uint32 cancelledUntilMs = 0;
         bool Active() const { return !target.IsEmpty(); }

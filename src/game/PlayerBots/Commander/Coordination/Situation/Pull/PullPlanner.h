@@ -60,10 +60,19 @@ namespace Commander
 
     namespace PullPlanner
     {
+        // Why the pull is planned.
+        //  Pull          a command, a clear, a sealed room: the planner chooses target and opening.
+        //  PlayerOpened  the player's cast is on its way to `selected` (LeaderOpener, user
+        //                2026-12-02): the tank walks in on that creature now (no other pack
+        //                member, no shot or face pull, no ambush of a patrol) and the fight is
+        //                where it comes (the hit brings it to the player anyway: no bringing
+        //                back, no corner). Implies skipReady.
+        enum class PlanFor : uint8 { Pull, PlayerOpened };
+
         // Leader is the player who gave the command; `selected` may be null (nearest pack).
         // Returns false with the reason in `report` when no pull can be planned.
         bool Plan(Player* leader, PartyCommander& commander, Creature* selected, bool skipReady,
-                  std::vector<std::string>& report);
+                  std::vector<std::string>& report, PlanFor why = PlanFor::Pull);
 
         enum class RecheckResult : uint8
         {

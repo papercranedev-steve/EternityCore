@@ -93,7 +93,7 @@ namespace Commander
         SealedPull::Step(bot, *this);           // the player walked into a sealed boss room: pull him
         ClearPlanner::Step(bot, *this, nowMs);  // no-op unless `.partybot ai clear` is running
         AutoClear::Step(bot, *this, nowMs);     // the player's active pull stance starts clears
-        LeaderOpener::Step(m_plan, m_world, nowMs); // the player casting at a creature no pull has
+        LeaderOpener::Step(bot, *this, nowMs);  // the player casting at a creature no pull has: pull it
         PushPlanner::Step(bot, *this, nowMs);   // no-op unless `.partybot ai push` is running (after the clear: reads its end)
         GatherPlanner::Step(bot, *this, nowMs); // members left behind: the warlocks summon them
         RitualJoin::Step(bot, *this, nowMs);    // a player's ritual object (Archaedas' altar): bots click it too

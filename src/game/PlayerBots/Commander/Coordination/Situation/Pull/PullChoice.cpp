@@ -212,8 +212,9 @@ namespace Commander
                         std::vector<Position3> const& avoid)
         {
             // A patrol is pulled where it will be, never walked after (AmbushSpot.h).
-            if (PatrolFacts const* patrol = FindPatrol(world, c->GetObjectGuid()))
-                return EvaluateAmbush(world, map, c, *patrol, tank);
+            if (!op.walkInOnly)
+                if (PatrolFacts const* patrol = FindPatrol(world, c->GetObjectGuid()))
+                    return EvaluateAmbush(world, map, c, *patrol, tank);
 
             Option o;
             o.pullTarget = c;

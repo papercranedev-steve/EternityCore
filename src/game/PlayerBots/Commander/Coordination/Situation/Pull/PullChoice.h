@@ -60,6 +60,9 @@ namespace Commander
             // The player chose the method: use it whenever there is a spot, even with no
             // reason for it or when it brings more.
             bool forced = false;
+            // The player already opened on it (PlanFor::PlayerOpened): walked in, a patrol too
+            // (no ambush on its way: the hit brings it now).
+            bool walkInOnly = false;
         };
 
         // Opening from a distance is used when the player chose it (Openers::forced) or for a
