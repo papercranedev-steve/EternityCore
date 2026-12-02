@@ -31,7 +31,10 @@
  *     never were, every build checked them again and hit the budget.)
  *  5. The sight cache (SightCache.h) is kept across builds and set on every field.
  *  4. Patrol layer: PatrolFacts::track of aggressive patrols (one lap), seconds from this
- *     build (the tracks are from the last pack refresh).
+ *     build (the tracks are from the last pack refresh). The line of sight of the rule
+ *     (PatrolZone.h) through the sight cache, kept per pair of cells across builds; at most
+ *     MAX_PATROL_SIGHT_CHECKS new checks per build, cells over it count as seen (safe side)
+ *     and are checked in the next builds.
  *
  * Map thread of the party (PartyCommander::Refresh, after the facts and the version step):
  * reads creatures and the navmesh of that thread.
@@ -59,6 +62,8 @@ namespace Commander
         static constexpr uint32 MAX_BLOCKS = 160;
         static constexpr uint32 MAX_NAV_QUERIES = 3000;
         static constexpr uint32 MAX_SIGHT_CHECKS = 600;
+        // Line of sight checks of the patrol layer per build (step 4).
+        static constexpr uint32 MAX_PATROL_SIGHT_CHECKS = 600;
         // Ground of a neighbour is looked for this far above and below the cell it is reached from.
         static constexpr float SEARCH_HALF_HEIGHT = 3.0f;
         // Largest height step between straight neighbours that is still walked (about 50 degrees).

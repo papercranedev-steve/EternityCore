@@ -2750,6 +2750,7 @@ namespace WorldModelBuilder
                                            std::max(PATROL_TRACK_MIN_SEC, PatrolTracker::LapSec(creature)));
             PatrolTracker::Track const track = PatrolTracker::Predict(creature, horizon, PATROL_TRACK_STEP_SEC);
             pf.trackStepSec = PATROL_TRACK_STEP_SEC;
+            pf.eyeHeight = creature->GetCollisionHeight();
             pf.track.reserve(track.points.size());
             for (PatrolTracker::TrackPoint const& p : track.points)
                 pf.track.push_back(p.pos);

@@ -95,6 +95,7 @@ namespace Commander
         uint32 newCells = 0;            // ground found this build
         uint32 navQueries = 0;          // nearest polygon + raycast calls this build
         uint32 sightChecks = 0;         // line of sight checks of the idle layer this build
+        uint32 patrolSightChecks = 0;   // of the patrol layer this build
         uint32 buildMicros = 0;
         uint32 maxBuildMicros = 0;      // since the server started
         bool navmesh = false;

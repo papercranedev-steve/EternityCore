@@ -1379,6 +1379,8 @@ namespace Commander
         // layer, PatrolAssigner, the pull's checks).
         float trackStepSec = 0.0f;
         std::vector<Position3> track;
+        // Unit::GetCollisionHeight: where its proximity aggro looks from (PatrolZone sight).
+        float eyeHeight = 2.0f;
     };
 
     // How the leader would walk to a pack (Perception/Spatial/PackRoutes.h).

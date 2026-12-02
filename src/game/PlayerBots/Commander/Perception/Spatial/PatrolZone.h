@@ -20,6 +20,12 @@
  *             HEIGHT_MARGIN above or below it unless it flies (user 2026-12-01,
  *             fight-20261201-225050: a Kobold Miner walking the Fargodeep Mine tunnel 14 yd
  *             under the hill counted as joining a fight on top; the tank backed 35 yd away);
+ *             and in its line of sight from that track point (user 2026-12-02: no aggro
+ *             through a wall): SightCache::Aggro from PatrolFacts::eyeHeight, kept per pair of
+ *             cells. Only with a position field of this refresh (its `sight`); without one,
+ *             or when the check is over its budget (Unknown), the point counts as seen (the
+ *             safe side). The field's stamps use the builder's own budget, other readers
+ *             SightCache::AGGRO_QUERY_BUDGET per build;
  *   where     the centre of the field cell of the point (PositionField::CELL_YD grid, also
  *             outside the field), at the cell's ground height when the field has it standable,
  *             else the point's height: every module asking about the same cell gets the same
@@ -34,7 +40,8 @@
  * timing (PullPatrolCheck: joins the fight within max(PATROL_MIN_CLEARANCE, attack distance)
  * of the pull, with Reaches for the height), the shot and Sap spots (ShotSpot, SapSpot: own live tracks), a walk passing a
  * patrol where it stands now (RouteRisk).
- * Pure (facts only).
+ * Facts only, but for the line of sight through the field's SightCache (the map of the field's
+ * build, map thread of the party).
  */
 
 #ifndef MANGOS_COMMANDER_PATROL_ZONE_H
@@ -44,6 +51,8 @@
 
 namespace Commander
 {
+    class SightCache;
+
     namespace PatrolZone
     {
         // Half a track step at walking speed (~2.5 yd per PATROL_TRACK_STEP_SEC) plus the probe's
@@ -74,6 +83,12 @@ namespace Commander
 
         bool Comes(WorldModel const& world, PatrolFacts const& p, Position3 const& at, float withinSec);
         bool Comes(WorldModel const& world, Position3 const& at, float withinSec);
+
+        // The sight part of the zone (header: zone): the patrol at track point `point` may see
+        // `probe` (false only for a known No). With the caller's budget (the field builder),
+        // or the cache's query budget.
+        bool SeesProbe(SightCache& sight, PatrolFacts const& p, Position3 const& point, Position3 const& probe, uint32& budget);
+        bool SeesProbe(SightCache& sight, PatrolFacts const& p, Position3 const& point, Position3 const& probe);
 
         // When the patrol itself (its track point, not its aggro zone) first gets within `yd`
         // of `at` (Reaches): the latest a control that must land outside that distance can wait

@@ -1,6 +1,7 @@
 #include "Commander/Perception/Spatial/PatrolZone.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
 #include "Commander/Perception/Spatial/PositionField.h"
+#include "Commander/Perception/Spatial/SightCache.h"
 #include "CreatureDefines.h"
 #include "Timer.h"
 #include <algorithm>
@@ -19,16 +20,32 @@ namespace PatrolZone
             return f && f->worldVersion == world.version ? f : nullptr;
         }
 
-        float ArriveAtProbe(PatrolFacts const& p, Position3 const& probe, float ageSec)
+        SightCache* SightOf(WorldModel const& world)
+        {
+            PositionField const* f = FieldOf(world);
+            return f ? f->sight.get() : nullptr;
+        }
+
+        float ArriveAtProbe(SightCache* sight, PatrolFacts const& p, Position3 const& probe, float ageSec)
         {
             if (!Counts(p))
                 return -1.0f;
             float const radius = Radius(p);
             for (size_t i = 0; i < p.track.size(); ++i)
-                if (Reaches(p.flies, p.track[i], probe, radius))
+                if (Reaches(p.flies, p.track[i], probe, radius) && (!sight || SeesProbe(*sight, p, p.track[i], probe)))
                     return SecOf(p, i, ageSec);
             return -1.0f;
         }
+    }
+
+    bool SeesProbe(SightCache& sight, PatrolFacts const& p, Position3 const& point, Position3 const& probe, uint32& budget)
+    {
+        return sight.Aggro(p.eyeHeight, point, probe, budget) != SightCache::Sight::No;
+    }
+
+    bool SeesProbe(SightCache& sight, PatrolFacts const& p, Position3 const& point, Position3 const& probe)
+    {
+        return sight.Aggro(p.eyeHeight, point, probe) != SightCache::Sight::No;
     }
 
     bool Reaches(bool flies, Position3 const& point, Position3 const& at, float yd)
@@ -84,7 +101,7 @@ namespace PatrolZone
 
     float ArriveSec(WorldModel const& world, PatrolFacts const& p, Position3 const& at)
     {
-        return ArriveAtProbe(p, Probe(world, at), TrackAgeSec(world));
+        return ArriveAtProbe(SightOf(world), p, Probe(world, at), TrackAgeSec(world));
     }
 
     float ArriveSec(WorldModel const& world, Position3 const& at, PatrolFacts const** which)
@@ -100,10 +117,11 @@ namespace PatrolZone
         }
         Position3 const probe = Probe(world, at);
         float const age = TrackAgeSec(world);
+        SightCache* const sight = SightOf(world);
         float best = -1.0f;
         for (PatrolFacts const& p : world.patrols)
         {
-            float const t = ArriveAtProbe(p, probe, age);
+            float const t = ArriveAtProbe(sight, p, probe, age);
             if (t >= 0.0f && (best < 0.0f || t < best))
             {
                 best = t;

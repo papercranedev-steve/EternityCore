@@ -256,8 +256,8 @@ namespace Commander
             Trace::Emit("field", Trace::Format("%u blocks, %u standable, %u idle, %u patrol, %u us",
                     s.blocks, s.standable, s.idleCells, s.patrolCells, s.buildMicros),
                 Trace::Format("{\"blocks\":%u,\"standable\":%u,\"idleCells\":%u,\"patrolCells\":%u,\"newCells\":%u,"
-                              "\"navQueries\":%u,\"sightChecks\":%u,\"idle\":%u,\"micros\":%u,\"navmesh\":%s,\"budgetHit\":%s}",
-                    s.blocks, s.standable, s.idleCells, s.patrolCells, s.newCells, s.navQueries, s.sightChecks,
+                              "\"navQueries\":%u,\"sightChecks\":%u,\"patrolSightChecks\":%u,\"idle\":%u,\"micros\":%u,\"navmesh\":%s,\"budgetHit\":%s}",
+                    s.blocks, s.standable, s.idleCells, s.patrolCells, s.newCells, s.navQueries, s.sightChecks, s.patrolSightChecks,
                     uint32(field.m_idle.size()), s.buildMicros, s.navmesh ? "true" : "false", s.budgetHit ? "true" : "false"));
 
         world.field = m_field;
@@ -721,6 +721,9 @@ namespace Commander
         // at its centre). The tracks start at the pack refresh (WorldModel::packsRefreshedAtMs,
         // every PACK_REFRESH_MS), the field is rebuilt more often: times from this refresh.
         float const ageSec = PatrolZone::TrackAgeSec(world);
+        // Track points in time order: a cell is stamped by the first point that sees it, a cell
+        // no point sees is checked from each point in reach (kept per pair of cells).
+        uint32 budget = MAX_PATROL_SIGHT_CHECKS;
 
         for (PatrolFacts const& p : world.patrols)
         {
@@ -741,11 +744,17 @@ namespace Commander
                         FieldCell* c = field.MutableAt(cx, cy);
                         if (!c || !c->standable || (c->patrolSec >= 0.0f && c->patrolSec <= sec))
                             continue;
-                        if (PatrolZone::Reaches(p.flies, at, field.CenterOf(cx, cy), radius))
+                        Position3 const centre = field.CenterOf(cx, cy);
+                        if (!PatrolZone::Reaches(p.flies, at, centre, radius))
+                            continue;
+                        if (PatrolZone::SeesProbe(*field.sight, p, at, centre, budget))
                             c->patrolSec = sec;
                     }
             }
         }
+        field.stats.patrolSightChecks = MAX_PATROL_SIGHT_CHECKS - budget;
+        if (budget == 0)
+            field.stats.budgetHit = true;
     }
 
     void PositionFieldBuilder::Forget(uint32 nowMs)

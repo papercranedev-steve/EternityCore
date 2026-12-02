@@ -27,6 +27,10 @@
  * did not see its centre; the cast check refused it for 21 s and the mage cast nothing).
  * Point keeps its answers per pair of cells like Cells (its own table: another target height).
  *
+ * Aggro(eyeHeight, from, to, budget): the line of a creature's proximity aggro (AggroRange.h)
+ * from a point it will stand on, for the patrol zone (PatrolZone.h, user 2026-12-02: a patrol
+ * does not aggro through a wall). Kept like Point, its own table.
+ *
  * Knock(a, b, height, budget): a knockback flight across an edge the field does not link, a wall
  * or the ground beyond (KnockbackLanding.h), kept per pair of cells.
  *
@@ -75,6 +79,19 @@ namespace Commander
         void SetMap(Map const* map);
         bool LivePoint(float eyeHeight, Position3 const& from, Position3 const& to) const;
         Sight Point(float eyeHeight, Position3 const& from, Position3 const& to, uint32& budget);
+
+        // A creature's proximity aggro line (header "Aggro"): from `eyeHeight` above the ground
+        // at `from` (a patrol's track point: its height is interpolated between waypoints, so
+        // the ground within FROM_GROUND_YD of it is taken; a line started under a hill saw
+        // nothing) to AGGRO_TARGET_HEIGHT above `to` (WorldObject::GetLosCheckPosition), on the
+        // map of the last build. Kept per pair of cells in its own table.
+        // Without `budget`: AGGRO_QUERY_BUDGET checks per build (SetMap), for readers with
+        // no budget of their own (PatrolZone).
+        static constexpr float AGGRO_TARGET_HEIGHT = 1.0f;
+        static constexpr float FROM_GROUND_YD = 3.0f;
+        static constexpr uint32 AGGRO_QUERY_BUDGET = 200;
+        Sight Aggro(float eyeHeight, Position3 const& from, Position3 const& to, uint32& budget);
+        Sight Aggro(float eyeHeight, Position3 const& from, Position3 const& to) { return Aggro(eyeHeight, from, to, m_aggroQueries); }
 
         // The walk of `walker` to the cell of `to` failed SafeRoute::PathIsSafe (`tight`: on the
         // hard line) within PATH_FAIL_MS, from the cell it stands in now. The stance modules
@@ -150,8 +167,16 @@ namespace Commander
         std::unordered_map<uint64, Entry> m_entries;
         uint32 m_mapId = 0;
         std::unordered_map<uint64, Entry> m_points;
+        std::unordered_map<uint64, Entry> m_aggro;
+        uint32 m_aggroQueries = 0;
         Map const* m_map = nullptr;
         uint32 m_pointsMapId = 0;
+
+        // A kept answer of `table` for the pair of cells, or Unknown when there is none.
+        Sight Kept(std::unordered_map<uint64, Entry> const& table, uint64 key, uint8 eye,
+                   Position3 const& from, Position3 const& to, uint32 now) const;
+        static void Keep(std::unordered_map<uint64, Entry>& table, uint64 key, uint8 eye,
+                         Position3 const& from, Position3 const& to, uint32 now, bool sees);
     };
 }
 

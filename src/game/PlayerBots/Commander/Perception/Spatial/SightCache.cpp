@@ -77,12 +77,68 @@ namespace Commander
     void SightCache::SetMap(Map const* map)
     {
         m_map = map;
+        m_aggroQueries = AGGRO_QUERY_BUDGET;
         uint32 const id = map ? map->GetId() : 0;
         if (id != m_pointsMapId)
         {
             m_points.clear();
+            m_aggro.clear();
             m_pointsMapId = id;
         }
+    }
+
+    SightCache::Sight SightCache::Kept(std::unordered_map<uint64, Entry> const& table, uint64 key, uint8 eye,
+                                       Position3 const& from, Position3 const& to, uint32 now) const
+    {
+        auto const it = table.find(key);
+        if (it == table.end())
+            return Sight::Unknown;
+        Entry const& e = it->second;
+        if (e.eye != eye || std::fabs(e.fromZ - from.z) > Z_TOLERANCE || std::fabs(e.toZ - to.z) > Z_TOLERANCE ||
+            WorldTimer::getMSTimeDiff(e.atMs, now) > KEEP_MS)
+            return Sight::Unknown;
+        return e.sees ? Sight::Yes : Sight::No;
+    }
+
+    void SightCache::Keep(std::unordered_map<uint64, Entry>& table, uint64 key, uint8 eye,
+                          Position3 const& from, Position3 const& to, uint32 now, bool sees)
+    {
+        if (table.size() >= MAX_ENTRIES)
+            table.clear();
+        Entry& e = table[key];
+        e.fromZ = from.z;
+        e.toZ = to.z;
+        e.atMs = now;
+        e.eye = eye;
+        e.sees = sees;
+    }
+
+    SightCache::Sight SightCache::Aggro(float eyeHeight, Position3 const& from, Position3 const& to, uint32& budget)
+    {
+        if (!m_map)
+            return Sight::Unknown;
+        int32 const fx = PositionField::CellOf(from.x), fy = PositionField::CellOf(from.y);
+        int32 const tx = PositionField::CellOf(to.x), ty = PositionField::CellOf(to.y);
+        uint8 const eye = uint8(std::min(255.0f, eyeHeight / EYE_STEP + 0.5f));
+        uint32 const now = WorldTimer::getMSTime();
+        uint64 const key = PairKey(fx, fy, tx, ty);
+        Sight const kept = Kept(m_aggro, key, eye, from, to, now);
+        if (kept != Sight::Unknown)
+            return kept;
+        if (budget == 0)
+            return Sight::Unknown;
+        --budget;
+        float const half = PositionField::CELL_YD * 0.5f;
+        float const ax = fx * PositionField::CELL_YD + half, ay = fy * PositionField::CELL_YD + half;
+        float az = from.z;
+        float const ground = m_map->GetHeight(ax, ay, from.z + FROM_GROUND_YD);
+        if (ground > INVALID_HEIGHT && std::fabs(ground - from.z) <= FROM_GROUND_YD)
+            az = std::max(az, ground);
+        bool const sees = m_map->isInLineOfSight(ax, ay, az + eyeHeight,
+                                                 tx * PositionField::CELL_YD + half, ty * PositionField::CELL_YD + half,
+                                                 to.z + AGGRO_TARGET_HEIGHT);
+        Keep(m_aggro, key, eye, from, to, now, sees);
+        return sees ? Sight::Yes : Sight::No;
     }
 
     bool SightCache::LivePoint(float eyeHeight, Position3 const& from, Position3 const& to) const
@@ -102,14 +158,9 @@ namespace Commander
         uint8 const eye = uint8(std::min(255.0f, eyeHeight / EYE_STEP + 0.5f));
         uint32 const now = WorldTimer::getMSTime();
         uint64 const key = PairKey(fx, fy, tx, ty);
-        auto const it = m_points.find(key);
-        if (it != m_points.end())
-        {
-            Entry const& e = it->second;
-            if (e.eye == eye && std::fabs(e.fromZ - from.z) <= Z_TOLERANCE && std::fabs(e.toZ - to.z) <= Z_TOLERANCE &&
-                WorldTimer::getMSTimeDiff(e.atMs, now) <= KEEP_MS)
-                return e.sees ? Sight::Yes : Sight::No;
-        }
+        Sight const kept = Kept(m_points, key, eye, from, to, now);
+        if (kept != Sight::Unknown)
+            return kept;
         if (budget == 0)
             return Sight::Unknown;
         --budget;
@@ -117,14 +168,7 @@ namespace Commander
         Position3 const a{ fx * PositionField::CELL_YD + half, fy * PositionField::CELL_YD + half, from.z };
         Position3 const b{ tx * PositionField::CELL_YD + half, ty * PositionField::CELL_YD + half, to.z };
         bool const sees = LivePoint(eyeHeight, a, b);
-        if (m_points.size() >= MAX_ENTRIES)
-            m_points.clear();
-        Entry& e = m_points[key];
-        e.fromZ = from.z;
-        e.toZ = to.z;
-        e.atMs = now;
-        e.eye = eye;
-        e.sees = sees;
+        Keep(m_points, key, eye, from, to, now, sees);
         return sees ? Sight::Yes : Sight::No;
     }
 
