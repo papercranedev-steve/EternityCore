@@ -42,6 +42,16 @@
  *                     threat module's casts (Thunder Clap, Demoralizing Shout, taunts) beat it
  *                     for one tick; the last order's movement hold (BACKPEDAL_ORDER_MS) keeps
  *                     the tank on the point meanwhile.
+ *  Ranged opener (PullPlan::opener, Coordination/Situation/Pull/RangedOpener.h, user 2026-12-02):
+ *           the tank in Approach walks to within OPENER_GUARD_YD of the opener and holds there
+ *           (PullShotState::openedAtMs once the opener's cast goes at the target or the target
+ *           fights); in Settle, out of combat, it charges the target running at the opener
+ *           (ClassKit::OpenerCharge) unless the opener wins that fight alone (SoloFight.h).
+ *           The opener in Approach: holds like the others while the ranged stance takes it to
+ *           its place, the opening control holds, the tank is farther than
+ *           RangedOpener::TANK_NEAR_YD or the target is out of its filler's range
+ *           (less OPENER_RANGE_MARGIN_YD) or sight; then attacks it, the rotation opens
+ *           (TeamBotAI::IsOpeningOn).
  *  Others   While out of combat and PullPlan::HoldsWaiting: damage dealers stay where they are
  *           in Approach / Return and the wait for the pack (after that each waits for the
  *           tank's threat on its own target, DamageTargets / ThreatRoom); healers only in
@@ -88,6 +98,10 @@ namespace Commander
         // On the point (within POINT_ARRIVED_YD): the order only keeps the tank there.
         static constexpr float POINT_ARRIVED_YD = 1.5f;
         static constexpr float STAY_SCORE = 0.5f;
+        // Ranged opener (header): the tank stands this near the opener; the opener casts from
+        // this far inside its filler's range (the target shifts a little).
+        static constexpr float OPENER_GUARD_YD = 8.0f;
+        static constexpr float OPENER_RANGE_MARGIN_YD = 1.0f;
 
         char const* GetId() const override { return "pull"; }
         bool AppliesTo(TeamBotAI const* bot) const override;

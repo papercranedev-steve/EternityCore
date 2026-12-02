@@ -317,7 +317,12 @@ bool TeamBotAI::IsOpeningOn(Unit const* pVictim) const
     if (!pVictim || pVictim->IsInCombat() || !sCommanderMgr.IsEnabled())
         return false;
     std::shared_ptr<Commander::PartyCommander> commander = sCommanderMgr.FindCommander(me);
-    return commander && commander->GetPlan().hunt.target == pVictim->GetObjectGuid();
+    if (!commander)
+        return false;
+    // (the pull's ranged opener, Commander PullPlan::opener)
+    Commander::TeamPlan const& plan = commander->GetPlan();
+    return plan.hunt.target == pVictim->GetObjectGuid() ||
+           plan.pull.OpensOn(me->GetObjectGuid(), pVictim->GetObjectGuid());
 }
 
 bool TeamBotAI::IsJoiningTeamFight(Unit const* pVictim) const

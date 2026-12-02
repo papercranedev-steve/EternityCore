@@ -102,6 +102,13 @@
  * the fight and not for the area phase's caster; reason "stand with the healer".
  * Hazard zones stay an exclusion here (PositioningBehavior owns leaving them); they become a
  * SpotCost::Hazard term once that module moves to the same scoring.
+ * Short fights (user 2026-12-02, doc .kiro/docs/2026-12-02-leveling-ranged.md C; open world:
+ * the mage walked the whole fight and the enemy died before its first cast): out of reach, the
+ * benefit is SpotCost::OutOfReach less LostAction(its filler's cast): a walk that leaves the
+ * fight no time for a first cast is not taken. The exposure and sight margin it saves count
+ * x min(1, Value::FightRemainingSec / SHORT_FIGHT_HORIZON_SEC). (Since then the anchor term is
+ * the walk saved, anchor here - the cell's, as the others; before, the whole walk here.)
+ * The Urgent moves (an idle creature's reach, in the enemies' melee) are not scaled.
  */
 
 #ifndef MANGOS_COMMANDER_RANGED_STANCE_BEHAVIOR_H
@@ -139,6 +146,9 @@ namespace Commander
         static constexpr float CONTROL_RANGE_MARGIN_YD = 3.0f;
         // A spot kept this far inside its planned interrupt's range (header).
         static constexpr float INTERRUPT_RANGE_MARGIN_YD = 2.0f;
+        // Header "Short fights": the exposure and sight margin are judged over this long
+        // (Exposure::MAX_GAIN_SEC, SightMargin's reacquire), a shorter fight left scales them.
+        static constexpr float SHORT_FIGHT_HORIZON_SEC = 3.0f;
 
         char const* GetId() const override { return "rangedstance"; }
         bool AppliesTo(TeamBotAI const* bot) const override;

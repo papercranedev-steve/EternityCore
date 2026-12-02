@@ -1,6 +1,7 @@
 #include "Commander/Coordination/Duties/RescueAssigner.h"
 #include "Commander/Coordination/TeamPlan.h"
 #include "Commander/Coordination/Doctrine/OffTank.h"
+#include "Commander/Perception/Forecast/SoloFight.h"
 #include "Commander/Perception/Forecast/TauntWindow.h"
 #include "Commander/Perception/Values/LooseEnemy.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
@@ -89,6 +90,16 @@ namespace Commander
             // boss's Unholy Aura onto the healer).
             if (plan.doctrine.Has(e.guid, STAMP_NO_HOLD))
                 continue;
+            // A bot that wins the fight with it alone (Perception/Forecast/SoloFight.h, user
+            // 2026-12-02: "then the tank need not take it"). A player is still rescued: he may
+            // not play it out.
+            if (member && member->isBot && !member->isPet && SoloFight::Wins(world, *member, e, SoloFight::KEEP_MARGIN))
+            {
+                if (Trace::On())
+                    Trace::Emit("rescue", Trace::Format("loose %s on %s: it wins alone, no rescue", Trace::Guid(e.guid).c_str(),
+                        Trace::Guid(member->guid).c_str()), "{}");
+                continue;
+            }
             // Doctrine (Stragglers.h): standing back and not hurting its victim enough for the
             // tank's going: the damage dealers' (user 2026-11-13).
             if (plan.doctrine.Has(e.guid, STAMP_DPS_ONLY))

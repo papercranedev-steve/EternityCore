@@ -68,6 +68,7 @@
 
 #include "Commander/Behaviors/IBehavior.h"
 #include "Commander/Perception/Forecast/ThreatRoom.h"
+#include "Commander/Perception/Values/AggroValue.h"
 
 class Unit;
 class SpellEntry;
@@ -99,7 +100,7 @@ namespace Commander
         // Value scoring (value-scoring doc 5.3, 5.4).
         static constexpr float LOOSE_HORIZON_SEC = 10.0f;     // "do nothing" is judged over this long at most
         static constexpr float TAUNT_RESERVE_SEC = 1.0f;      // taunt cooldown cost: this many seconds of enemy melee
-        static constexpr float TANK_RECLAIM_SEC = 2.0f;       // how long an enemy hits a dps/healer who pulled it
+        static constexpr float TANK_RECLAIM_SEC = AggroValue::TANK_RECLAIM_SEC;  // how long an enemy hits a dps/healer who pulled it
         static constexpr float SWITCH_TARGET_SEC = 0.5f;      // lost time when a dps switches target
 
         // Tank reach: loose enemies further than this or out of sight are another fight
@@ -134,8 +135,9 @@ namespace Commander
                                     SpellEntry const* spell, float effective);
 
         // Map thread. Hitting `enemy` now would pull it off its holder and that costs more than
-        // one tick of `bot`'s damage: on a holder (IsHeldByHolder), not NoHold, room below
-        // ThreatRoom::Stop, PullLoss over TANK_RECLAIM_SEC > Value::LostAction over a tick.
+        // one tick of `bot`'s damage: on a holder (IsHeldByHolder), not NoHold, not an enemy the
+        // bot wins alone (SoloFight::KEEP_MARGIN), room below ThreatRoom::Stop,
+        // AggroValue::HoldPays (PullLoss over TANK_RECLAIM_SEC > Value::LostAction over a tick).
         // The damage dealers' stop rule (HoldFire below), and for healers every damage cast
         // (TeamBotAI::IsDamagePullingAggro: a HoldFire would skip their heal step too).
         static bool DamageNearAggro(TeamBotAI const* bot, WorldModel const& world, TeamPlan const& plan,

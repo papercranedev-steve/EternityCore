@@ -15,6 +15,8 @@
 #include "Commander/Perception/Profiles/PetTaunt.h"
 #include "Commander/Perception/Profiles/PetAbilities.h"
 #include "Commander/Perception/Values/RescueValue.h"
+#include "Commander/Perception/Values/AggroValue.h"
+#include "Commander/Perception/Forecast/SoloFight.h"
 #include "Commander/Perception/Profiles/SpellTags.h"
 #include "Commander/CommanderMgr.h"
 #include "Commander/Classes/ClassKit.h"
@@ -280,15 +282,8 @@ namespace Commander
             }
         }
 
-        // Loss when `who` pulls `e` off its current victim for `seconds`: what `who` takes on top
-        // of the victim (Value::MoveLoss). An ally holder has no member facts: all its hits count.
-        float PullLoss(WorldModel const& world, EnemyFacts const& e, PartyMemberFacts const& who, float seconds)
-        {
-            if (PartyMemberFacts const* holder = world.FindMember(e.victim))
-                return Value::MoveLoss(world, e, who, *holder, seconds);
-            return Value::HitLoss(world, e, who, seconds);
-        }
-
+        // (Perception/Values/AggroValue.h, moved there 2026-12-02: the brain's target rule uses it too.)
+        using AggroValue::PullLoss;
     }
 
     bool ThreatBehavior::AppliesTo(TeamBotAI const* bot) const
@@ -562,6 +557,10 @@ namespace Commander
         // Doctrine NoHold (fodder, a trap swarm): the tank need not hold it (DamageTargets).
         if (plan.doctrine.Has(e->guid, STAMP_NO_HOLD))
             return false;
+        // This bot wins the fight with it alone (Perception/Forecast/SoloFight.h, user
+        // 2026-12-02): pulling it costs no tank, no threat rule (DamageTargets the same).
+        if (SoloFight::Wins(world, *myFacts, *e, SoloFight::KEEP_MARGIN))
+            return false;
 
         // Only protect a holder (also a tank-like ally). If it is on a healer, another dps or an
         // ally that is not tank-like, taking it is not worse.
@@ -573,18 +572,12 @@ namespace Commander
         if (ThreatView::Headroom(*e, self) >= ThreatRoom::Stop(world, self, *e, tickSec))
             return false;
 
-        // What pulling it costs: its hits on me until the tank has it back. Weak enemies on
-        // plate, or enemies about to die, cost little.
-        // Only what I would take on top of the holder (Value::MoveLoss): pulling a caster costs
-        // nothing but the death risk, its spells hit the holder just as hard.
-        float const ttd = Value::EnemyTimeToDie(world, *e);
-        float const avoided = PullLoss(world, *e, *myFacts, std::min(TANK_RECLAIM_SEC, ttd));
-        float const lost = Value::LostAction(world, *myFacts, tickSec);
-        if (avoidedOut)
-            *avoidedOut = avoided;
-        if (lostOut)
-            *lostOut = lost;
-        return avoided > lost;
+        // What pulling it costs against a tick of my action (Perception/Values/AggroValue.h,
+        // shared with the brain's target rule): its hits on me until the tank has it back, only
+        // what I would take on top of the holder (pulling a caster costs nothing but the death
+        // risk, its spells hit the holder just as hard); weak enemies on plate, or enemies about
+        // to die, cost little.
+        return AggroValue::HoldPays(world, *e, *myFacts, tickSec, false, avoidedOut, lostOut);
     }
 
     // Damage dealers: stop before pulling aggro off a holder, when it is worth it.

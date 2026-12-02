@@ -135,8 +135,9 @@ public:
     // for a fight.
     void LeaveRitualChannel();
     void FightVictim(Unit* pVictim);
-    // `pVictim` is the creature its team of bots hunts (TeamPlan::hunt) and not fighting yet:
-    // the rotation opens on it out of combat.
+    // `pVictim` is the creature its team of bots hunts (TeamPlan::hunt), or the target of the
+    // pull this bot opens from range (PullPlan::opener), and not fighting yet: the rotation
+    // opens on it out of combat.
     bool IsOpeningOn(Unit const* pVictim) const;
     // `pVictim` fights its team (a member or pet on its threat list: WorldModel::enemies) while
     // this bot is out of combat: the rotation runs its combat steps. A player out of combat

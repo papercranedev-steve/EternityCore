@@ -8,7 +8,9 @@
  * Offer, while the party fights: one need per loose enemy (now = true, kind Rescue,
  * exclusive DutyExclusive::EnemyHandled: a single target control or an intercept of the same
  * enemy is an alternative, whichever is worth more is answered). Not for an enemy the party
- * stays off (PatrolGuardPlan::Avoids) or the player said to leave alone. Candidates
+ * stays off (PatrolGuardPlan::Avoids) or the player said to leave alone, nor for one on a bot
+ * that wins the fight with it alone (Perception/Forecast/SoloFight.h, KEEP_MARGIN; user
+ * 2026-12-02: the tank need not take it; a player victim is still rescued). Candidates
  * (Perception/Values/RescueValue.h), each offered when its net is positive, rank = net (+ STICKY_POINTS
  * for the bot and spell given it last refresh):
  *   every tank bot that can act within TANK_REACH yd: each ready taunt (spellId), and winning it

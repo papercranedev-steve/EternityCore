@@ -445,6 +445,13 @@ namespace Commander
         PullPhase phase = PullPhase::None;
         ObjectGuid target;
         ObjectGuid tank;
+        // A ranged damage dealer bot opens instead of the tank (Situation/Pull/RangedOpener.h,
+        // user 2026-12-02): its first cast from its place for the planned fight starts it
+        // (PullBehavior, TeamBotAI::IsOpeningOn); the tank waits next to it and charges the
+        // enemy on its way, unless the opener wins that fight alone (SoloFight.h). Empty = the
+        // tank opens. Cleared when it has not opened within PullAssigner::OPENER_FALLBACK_MS
+        // (the tank walks in).
+        ObjectGuid opener;
         std::vector<ObjectGuid> expected;   // AssistPredictor result, target included
         // Where the party fights: brought back, the first point safe enough on the walk back
         // towards the leader (FightPlace::BringBackPoint; the leader's spot when none); else the
@@ -599,6 +606,11 @@ namespace Commander
         // Opens from a distance (shot or face pull): fought in place, the tank waits where it
         // opened (awaitArrival).
         bool OpensFromAfar() const { return rangedPullSpell || facePull; }
+        // `bot` opens this pull on `enemy` now (`opener`, Approach).
+        bool OpensOn(ObjectGuid bot, ObjectGuid enemy) const
+        {
+            return !bot.IsEmpty() && bot == opener && enemy == target && phase == PullPhase::Approach;
+        }
 
         // Ambush of a patrol (Perception/Spatial/AmbushSpot.h, chosen in PullChoice): a face
         // pull whose faceSpot lies on the patrol's way. The tank walks there and waits until the
@@ -2551,12 +2563,12 @@ namespace Commander
         bool ForbidsLongCast(ObjectGuid bot) const { return area.Reserves(bot); }
 
         // `bot` must not sit down to eat or drink: a retreat runs, the boss module says so, or it
-        // is the pull's tank and on its way.
+        // is the pull's tank or opener (PullPlan::opener) and on its way.
         bool ForbidsRest(ObjectGuid bot) const
         {
             if (retreat.active || noRest)
                 return true;
-            return !bot.IsEmpty() && bot == pull.tank && pull.phase != PullPhase::None &&
+            return !bot.IsEmpty() && (bot == pull.tank || bot == pull.opener) && pull.phase != PullPhase::None &&
                    pull.phase != PullPhase::WaitReady;
         }
         // `bot` must not start a rest now (it may go on with one it sits in): ForbidsRest, or

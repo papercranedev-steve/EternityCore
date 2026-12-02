@@ -340,6 +340,9 @@ namespace Commander
         // A ranged pull that has not started the fight by then (no ammo, wrong form, no line of
         // sight anywhere on the way) becomes a normal walk-in pull.
         static constexpr uint32 RANGED_PULL_FALLBACK_MS = 10 * 1000;
+        // A ranged opener (PullPlan::opener, RangedOpener.h) that has not opened by then (no
+        // place in range and sight, the tank could not come near it): the tank walks in.
+        static constexpr uint32 OPENER_FALLBACK_MS = 10 * 1000;
         // Once the opener went out (PullShotState::openedAtMs) an enemy nobody expected that
         // shows up first does not end the pull: the pulled ones get this long to come (charge
         // flight, shot travel, a face pulled target turning round). Then it is Interrupted.

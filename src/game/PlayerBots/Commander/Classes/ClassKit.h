@@ -343,6 +343,10 @@ namespace Commander
         // dead (mage Fire Blast, user 2026-11-29): the finish of a fight, fodder, a weak add.
         // Only KillShotBehavior casts it; the rotation does not.
         virtual SpellEntry const* KillShot() const { return nullptr; }
+        // An instant single target damage spell for the moments its cast-time filler cannot be
+        // cast or would land on nothing (user 2026-12-02: walking to its spot, the enemy dying
+        // before the bolt lands). Only InstantFillerBehavior casts it; the rotation does not.
+        virtual SpellEntry const* InstantFiller() const { return nullptr; }
         // A spell the pet casts on itself to stay out of the fight while its party aura still
         // helps (warlock Imp: Phase Shift, user 2026-11-15: the Imp does no damage, so it does
         // not die). While the pet knows it, the rotation keeps it on (ClassRotation::

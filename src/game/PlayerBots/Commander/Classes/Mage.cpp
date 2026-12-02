@@ -107,6 +107,13 @@ namespace Commander
                 return m_bot.m_spells.mage.pFireBlast;
             }
 
+            // Fire Blast too (InstantFillerBehavior: walking, or the Frostbolt would land on
+            // nothing; KillShotBehavior wins it when it kills).
+            SpellEntry const* InstantFiller() const override
+            {
+                return m_bot.m_spells.mage.pFireBlast;
+            }
+
             // Ice Block: immune, but the mage does nothing while it lasts.
             std::vector<SurvivalSpell> Survival() const override
             {

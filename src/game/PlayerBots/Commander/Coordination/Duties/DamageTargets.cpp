@@ -5,8 +5,10 @@
 #include "Commander/Perception/Values/SwitchCost.h"
 #include "Commander/Perception/Tanks.h"
 #include "Commander/Perception/Forecast/FinishForecast.h"
+#include "Commander/Perception/Forecast/SoloFight.h"
 #include "Commander/Perception/Forecast/ThreatRoom.h"
 #include "Commander/Perception/Forecast/ThreatView.h"
+#include "Commander/Perception/Values/AggroValue.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "Commander/Trace/Trace.h"
 #include <algorithm>
@@ -42,6 +44,11 @@ namespace DamageTargets
             return !ctx.tankBot && !ctx.humanTank;
         if (e.victim == bot.guid)
             return true;
+        // This bot wins the fight with it alone, its hits on it the whole time (Perception/
+        // Forecast/SoloFight.h, user 2026-12-02: "no tank needed, no threat to think of"): no
+        // threat rule; RescueAssigner leaves it on the bot too.
+        if (SoloFight::Wins(world, bot, e, staying ? SoloFight::KEEP_MARGIN : SoloFight::ENTER_MARGIN))
+            return true;
         // An off-tank holding it (doctrine OffTank.h) is its holder too.
         bool holder = false;
         if (ctx.plan.doctrine.OffTankHolds(e.victim, e.guid))
@@ -63,7 +70,12 @@ namespace DamageTargets
         float const room = ThreatView::Headroom(e, bot.guid);
         float const needed = staying ? ThreatRoom::Stop(world, bot.guid, e, ctx.tickSec)
                                      : ThreatRoom::Enter(world, bot.guid, e, ctx.tickSec);
-        return room >= needed;
+        if (room >= needed)
+            return true;
+        // Short of room: the stop rule's value (Perception/Values/AggroValue.h, 2026-12-02), with
+        // its margin to start: pulling it may cost less than standing idle (a caster enemy whose
+        // spells hit the holder as hard, a weak one on plate, one about to die).
+        return !AggroValue::HoldPays(world, e, bot, ctx.tickSec, !staying);
     }
 
     TargetPick Choose(TargetContext const& ctx, PartyMemberFacts const& bot, EnemyFacts const* current)

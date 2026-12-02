@@ -5,6 +5,8 @@
 #include "Commander/Perception/Spatial/AggroRange.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
 #include "Commander/Perception/Spatial/ShotSpot.h"
+#include "Commander/Perception/Forecast/SoloFight.h"
+#include "Commander/Coordination/Situation/Pull/RangedOpener.h"
 #include "Commander/BotDirectives.h"
 #include "TeamBotAI.h"
 #include "Creature.h"
@@ -200,6 +202,101 @@ namespace Commander
                 s.openedAtMs = now;
         }
 
+        // A point `short` yards before `to` on the line from `from` (`from` itself when nearer).
+        Position3 ShortOf(Position3 const& from, Position3 const& to, float shortYd)
+        {
+            float const total = PackResolver::Distance(from, to);
+            if (total <= shortYd)
+                return from;
+            float const f = (total - shortYd) / total;
+            Position3 p;
+            p.x = from.x + (to.x - from.x) * f;
+            p.y = from.y + (to.y - from.y) * f;
+            p.z = from.z + (to.z - from.z) * f;
+            return p;
+        }
+
+        // Ranged opener (PullPlan::opener), the tank in Approach: stand next to the opener
+        // (PullBehavior::OPENER_GUARD_YD) so the enemy passes it on its way. The opener went out
+        // (PullShotState::openedAtMs) once its cast goes at the target or the target fights.
+        void ProposeOpenerGuard(TeamBotAI const* bot, WorldModel const& world, PullPlan const& pull, Unit* target,
+                                std::vector<Proposal>& out)
+        {
+            Player* me = bot->me;
+            PullShotState& s = ShotState(pull);
+            PartyMemberFacts const* opener = world.FindMember(pull.opener);
+            if (!s.openedAtMs && (target->IsInCombat() || (opener && opener->pendingHit.target == pull.target)))
+                s.openedAtMs = WorldTimer::getMSTime();
+            Unit* openerUnit = me->GetMap()->GetUnit(pull.opener);
+            if (!openerUnit || !openerUnit->IsAlive())
+            {
+                out.push_back(Make(ProposalTier::Assigned, 5.0f, BotActionType::Hold));
+                return;
+            }
+            Position3 const here = PositionOf(me);
+            float const left = PackResolver::Distance(here, PositionOf(openerUnit));
+            if (left <= PullBehavior::OPENER_GUARD_YD)
+                out.push_back(Make(ProposalTier::Assigned, 5.0f, BotActionType::Hold));
+            else if (bot->IsMovementHeld() && me->IsMoving())
+                out.push_back(Make(ProposalTier::Assigned, 5.0f, BotActionType::Hold));
+            else
+                out.push_back(MoveTo(ShortOf(here, PositionOf(openerUnit), PullBehavior::OPENER_GUARD_YD / 2.0f), left));
+        }
+
+        // Ranged opener, the tank once the fight is on: Charge the enemy running at the opener
+        // (out of combat only, the spell's rule), unless the opener wins that fight alone
+        // (Perception/Forecast/SoloFight.h: the tank need not take it).
+        void ProposeInterceptCharge(TeamBotAI const* bot, WorldModel const& world, TeamPlan const& plan,
+                                    PullPlan const& pull, std::vector<Proposal>& out)
+        {
+            Player* me = bot->me;
+            SpellEntry const* charge = bot->Kit().OpenerCharge();
+            if (!charge || me->IsInCombat() || plan.ForbidsGapCloser(me->GetObjectGuid()))
+                return;
+            Unit* target = me->GetMap()->GetUnit(pull.target);
+            if (!target || !target->IsAlive() || !target->GetVictim() || target->GetVictim()->GetObjectGuid() != pull.opener)
+                return;
+            EnemyFacts const* e = world.FindEnemy(pull.target);
+            PartyMemberFacts const* opener = world.FindMember(pull.opener);
+            if (e && opener && SoloFight::Wins(world, *opener, *e, SoloFight::KEEP_MARGIN))
+                return;
+            if (!me->IsWithinLOSInMap(target) || !bot->CanCastWithStance(target, charge))
+                return;
+            Proposal p = Make(ProposalTier::Assigned, 5.0f, BotActionType::Cast, pull.target);
+            p.action.spell = charge;
+            p.reason = "charge the enemy running at the opener";
+            out.push_back(p);
+        }
+
+        // Ranged opener, the opener in Approach (RangedOpener.h): attack once the target is in its
+        // filler's range and sight and the tank stands near it (RangedOpener::TANK_NEAR_YD); the
+        // rotation opens (TeamBotAI::IsOpeningOn). Until then it waits like the others while the
+        // ranged stance takes it to its place for the planned fight (PullPlan::PullFightSpot).
+        void ProposeRangedOpen(TeamBotAI const* bot, PullPlan const& pull, std::vector<Proposal>& out)
+        {
+            Player* me = bot->me;
+            Unit* target = me->GetMap()->GetUnit(pull.target);
+            if (!target || !target->IsAlive() || bot->IsResting())
+                return;
+            Unit* tank = me->GetMap()->GetUnit(pull.tank);
+            bool const tankNear = !tank || !tank->IsAlive() || me->GetDistance(tank) <= RangedOpener::TANK_NEAR_YD;
+            SpellEntry const* filler = bot->Kit().Filler();
+            float const range = filler ? CombatBotBaseAI::SpellMaxRange(me, filler) : 0.0f;
+            bool const inReach = range > 0.0f && me->GetCombatDistance(target) <= range - PullBehavior::OPENER_RANGE_MARGIN_YD &&
+                                 me->IsWithinLOSInMap(target);
+            if (pull.control.HoldsOpener() || !tankNear || !inReach)
+            {
+                out.push_back(Make(ProposalTier::Assigned, 1.0f, BotActionType::Hold));
+                return;
+            }
+            if (me->GetVictim() != target)
+            {
+                Proposal p = Make(ProposalTier::Assigned, 5.0f, BotActionType::Attack, pull.target);
+                p.reason = "open the pull from range";
+                out.push_back(p);
+            }
+        }
+
         // Face pull (PullPlan::facePull): walk to the spot, then stand there doing nothing (a
         // Hold: the rotation does not run, so no attack or chase starts) until the target
         // notices. Returns false when the tank should walk in instead (not there in time, not
@@ -364,7 +461,7 @@ namespace Commander
         return bot->GetRole() != ROLE_INVALID;
     }
 
-    void PullBehavior::Propose(TeamBotAI const* bot, WorldModel const& /*world*/,
+    void PullBehavior::Propose(TeamBotAI const* bot, WorldModel const& world,
                                TeamPlan const& plan, std::vector<Proposal>& out) const
     {
         PullPlan const& pull = plan.pull;
@@ -391,6 +488,12 @@ namespace Commander
                 Unit* target = me->GetMap()->GetUnit(pull.target);
                 if (!target || !target->IsAlive())
                     return;
+                // A ranged damage dealer opens (PullPlan::opener): the tank waits next to it.
+                if (!pull.opener.IsEmpty())
+                {
+                    ProposeOpenerGuard(bot, world, pull, target, out);
+                    return;
+                }
                 // Opening control (PullControl.h): wait until it is decided and the
                 // controller stands ready, so both go together.
                 if (pull.control.HoldsOpener() && !me->IsInCombat())
@@ -444,6 +547,15 @@ namespace Commander
                 // the last order runs out BACKPEDAL_ORDER_MS later.
                 WalkBack(bot, pull, pull.losPoint, out);
             }
+            else if (pull.phase == PullPhase::Settle && !pull.opener.IsEmpty())
+                ProposeInterceptCharge(bot, world, plan, pull, out);
+            return;
+        }
+
+        // The ranged opener (PullPlan::opener) opens instead of the tank.
+        if (pull.phase == PullPhase::Approach && me->GetObjectGuid() == pull.opener && !me->IsInCombat())
+        {
+            ProposeRangedOpen(bot, pull, out);
             return;
         }
 

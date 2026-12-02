@@ -25,9 +25,12 @@
  * Damage dealers (DamageTargets::Choose):
  *  Threat: an enemy held by a holder (player, tank, tank-like ally; Tanks::IsHolder) needs
  *  ThreatRoom::Enter room to switch onto, ThreatRoom::Stop to stay on (ThreatBehavior stops
- *  hitting below Stop: same rule, hysteresis between the two). An enemy nobody is fighting yet
- *  is the tank's first when there is a tank bot (else the player's: he holds it). No threat
- *  rule on an enemy stamped NoHold (fodder, a trap swarm: TacticalDoctrine.h).
+ *  hitting below Stop: same rule, hysteresis between the two); short of room, still when
+ *  holding off does not pay (AggroValue::HoldPays, the stop rule's value; ENTER_MARGIN to
+ *  start, 2026-12-02). An enemy nobody is fighting yet is the tank's first when there is a
+ *  tank bot (else the player's: he holds it). No threat rule on an enemy stamped NoHold
+ *  (fodder, a trap swarm: TacticalDoctrine.h), nor on one the bot wins alone
+ *  (SoloFight::Wins, ENTER_MARGIN / KEEP_MARGIN; user 2026-12-02).
  *  Reach: melee within MELEE_SWITCH_YD of its edge (OUTLIER_MELEE_YD for the party focus when
  *  it is an outlier under the doctrine's KillFirst; JOIN_FIGHT_YD with no target), no idle
  *  creature on the walk (RouteRisk::Blocked, as for the tank); a melee bot's current target

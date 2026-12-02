@@ -337,7 +337,8 @@ namespace Commander
             if (m.inCombat)
                 return false;
             PullPhase const phase = plan.pull.phase;
-            if (m.guid == plan.pull.tank)
+            // (the ranged opener too, PullPlan::opener: PullBehavior opens with it)
+            if (m.guid == plan.pull.tank || m.guid == plan.pull.opener)
                 return phase == PullPhase::WaitReady || phase == PullPhase::Approach;
             if (phase == PullPhase::Approach || phase == PullPhase::Return || phase == PullPhase::Settle)
                 return true;

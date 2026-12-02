@@ -21,7 +21,9 @@
  * Arcane Power, Presence of Mind + Pyroblast (BurstBehavior).
  * No Fire Blast here (user 2026-11-14, strat-20261114-180150: "while moving" took the GCD just
  * as the area caster needed Frost Nova): since 2026-11-29 it is the Commander's kill shot
- * (ClassKit::KillShot, KillShotBehavior: on what it kills).
+ * (ClassKit::KillShot, KillShotBehavior: on what it kills), since 2026-12-02 also its instant
+ * filler (ClassKit::InstantFiller, InstantFillerBehavior: walking, or the bolt would land on
+ * nothing; never while the area phase counts on the mage).
  * Evocation is the Commander's call (ManaBudgetBehavior self restore), not the rotation's.
  * Scorch is not cast: without Improved Scorch it does less per cast than the filler.
  *

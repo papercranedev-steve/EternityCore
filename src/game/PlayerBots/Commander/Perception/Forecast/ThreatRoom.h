@@ -22,6 +22,17 @@
  *   tick), cast lump x ENTER_LUMP_FACTOR)) + pending hit.
  * Own threat rate: measured on that enemy, else the best measured on any enemy (just switched),
  * else Value::FALLBACK_DPS_PER_LEVEL x level (fight just started).
+ * Holder growth (2026-12-02, doc .kiro/docs/2026-12-02-leveling-ranged.md A): the next hit lands
+ * after its cast and flight, and the holder's threat grows meanwhile. Both rules take
+ *   credit = aggro factor (ThreatView, the bot's own entry: 110% / 130%) x holder rate x land sec
+ * off the "own rate / cast lump" term (never below 0; the share term stays the margin):
+ *   land sec = FinishForecast::FillerLandMs for a bot with a cast-time filler, else one tick.
+ *   holder rate = the holder's measured threat per second on that enemy (ThreatEntry::
+ *   threatPerSec), else for a tank holder ThreatGap::FillRate x HOLDER_ESTIMATE_TRUST (the
+ *   fight just started), else 0.
+ * Before, the room was the holder's threat now: at the start of a pull the mage waited until the
+ * tank alone covered a whole Frostbolt crit x 1.5, started its cast then and the others had
+ * killed the enemy before it landed (open world leveling, user 2026-12-02).
  */
 
 #ifndef MANGOS_COMMANDER_THREAT_ROOM_H
@@ -39,10 +50,16 @@ namespace Commander
         static constexpr float NEW_ENEMY_SETTLE_SEC = 3.0f;
         static constexpr float NEW_ENEMY_LEAD_SEC = 2.0f;
         static constexpr float ENTER_LUMP_FACTOR = 1.5f;
+        // A tank's estimated rate before it was measured on the enemy counts this much (header).
+        static constexpr float HOLDER_ESTIMATE_TRUST = 0.5f;
         static_assert(ENTER_SHARE > STOP_SHARE, "entering needs more room than the stop rule");
 
         // Threat `who` adds per second to `enemy` (see file comment).
         float OwnRate(WorldModel const& world, ObjectGuid who, EnemyFacts const& enemy);
+        // Threat per second the holder of `enemy` adds to it (header "Holder growth").
+        float HolderRate(WorldModel const& world, EnemyFacts const& enemy);
+        // Room the holder's growth gives `who` by the time its next hit lands (header).
+        float Growth(WorldModel const& world, ObjectGuid who, EnemyFacts const& enemy, float tickSec);
         // First seen less than NEW_ENEMY_SETTLE_SEC ago.
         bool Settling(WorldModel const& world, EnemyFacts const& enemy);
         // Room `who` must keep to go on hitting `enemy`; `tickSec` = bot update interval.

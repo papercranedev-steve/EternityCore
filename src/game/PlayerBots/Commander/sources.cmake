@@ -137,6 +137,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Coordination/Situation/Pull/Camps.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Pull/LeaderOpener.h
   ${COMMANDER_DIR}/Coordination/Situation/Pull/LeaderOpener.cpp
+  ${COMMANDER_DIR}/Coordination/Situation/Pull/RangedOpener.h
+  ${COMMANDER_DIR}/Coordination/Situation/Pull/RangedOpener.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Pull/PullQuestions.h
   ${COMMANDER_DIR}/Coordination/Situation/Pull/PullQuestions.cpp
   ${COMMANDER_DIR}/Coordination/Situation/Pull/BossWaits.h
@@ -190,6 +192,10 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Perception/Forecast/DamageDealt.cpp
   ${COMMANDER_DIR}/Perception/Forecast/FinishForecast.h
   ${COMMANDER_DIR}/Perception/Forecast/FinishForecast.cpp
+  ${COMMANDER_DIR}/Perception/Forecast/SoloFight.h
+  ${COMMANDER_DIR}/Perception/Forecast/SoloFight.cpp
+  ${COMMANDER_DIR}/Perception/Values/AggroValue.h
+  ${COMMANDER_DIR}/Perception/Values/AggroValue.cpp
   ${COMMANDER_DIR}/Behaviors/Combat/FinishCastBehavior.h
   ${COMMANDER_DIR}/Behaviors/Combat/FinishCastBehavior.cpp
   ${COMMANDER_DIR}/Perception/Values/ValueModel.h
@@ -547,6 +553,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Behaviors/Combat/HarvestBehavior.cpp
   ${COMMANDER_DIR}/Behaviors/Combat/KillShotBehavior.h
   ${COMMANDER_DIR}/Behaviors/Combat/KillShotBehavior.cpp
+  ${COMMANDER_DIR}/Behaviors/Combat/InstantFillerBehavior.h
+  ${COMMANDER_DIR}/Behaviors/Combat/InstantFillerBehavior.cpp
   ${COMMANDER_DIR}/Perception/Values/BoostValue.h
   ${COMMANDER_DIR}/Perception/Values/BoostValue.cpp
   ${COMMANDER_DIR}/Perception/Values/FormExitCost.h

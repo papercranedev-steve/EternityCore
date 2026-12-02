@@ -11,6 +11,7 @@
 #include "Commander/Coordination/Situation/Pull/PullMethod.h"
 #include "Commander/Coordination/Situation/Pull/PullControl.h"
 #include "Commander/Coordination/Situation/Pull/PullPlace.h"
+#include "Commander/Coordination/Situation/Pull/RangedOpener.h"
 #include "Commander/Coordination/Doctrine/FightPlace.h"
 #include "Commander/CommanderMgr.h"
 #include "Commander/PartyCommander.h"
@@ -839,6 +840,18 @@ namespace Commander
                         sealed.active ? "the door shuts when the fight starts: everyone goes in with the tank" : place.why;
         pull.sealed = sealed;
         pull.layout = layout;
+        // A ranged damage dealer opens from range instead of the tank (RangedOpener.h, user
+        // 2026-12-02): a plain pull of a few normal creatures in the open world. The tank's own
+        // shot or face pull is not needed then; the fight is where the pack stands.
+        if (!opened && !best.ambush && !returnToSpot && !corner && !sealed.active && !layout.active &&
+            RangedOpener::Fits(world, pull.expected, best.elites))
+            if (PartyMemberFacts const* opener = RangedOpener::Choose(world, pull.tank))
+            {
+                pull.opener = opener->guid;
+                pull.rangedPullSpell = 0;
+                pull.rangedPullRange = 0.0f;
+                pull.facePull = false;
+            }
         for (PartyMemberFacts const& m : world.party)
         {
             if (m.isPet)
@@ -858,6 +871,13 @@ namespace Commander
         if (best.ambush)
             report.push_back(Format("Ambush: %s patrols. %s waits on its way %.0f yd from you; it comes by in about %.0f s.",
                 best.pullTarget->GetName(), tank->GetName(), PackResolver::Distance(best.spot.at, spot), best.waitSec));
+        else if (!pull.opener.IsEmpty())
+        {
+            Player const* opener = map->GetPlayer(pull.opener);
+            report.push_back(Format("Ranged opener: %s opens on %s from its place; %s waits next to it and takes it on its "
+                "way, unless it wins that fight alone.", opener ? opener->GetName() : "?", best.pullTarget->GetName(),
+                tank->GetName()));
+        }
         else if (best.ranged)
         {
             SpellEntry const* spell = sSpellMgr.GetSpellEntry(rangedSpell);

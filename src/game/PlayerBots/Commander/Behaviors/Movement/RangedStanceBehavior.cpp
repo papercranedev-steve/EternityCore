@@ -373,10 +373,18 @@ namespace Commander
                                "in reach of an enemy's interrupt" :
                            guardHere - s.guard > std::max(sightHere - s.sight, exposureHere - s.exposure) ? "stand with the healer" :
                            sightHere - s.sight > exposureHere - s.exposure ? "sees the victim only narrowly" : "too close to the enemies";
-                // Out of reach: it cannot do its job for the rest of the fight (SpotCost::OutOfReach).
-                // Plus the exposure, sight margin, walk to the healer and interrupt reach it saves.
-                float benefit = inReach ? 0.0f : SpotCost::OutOfReach(world, *self);
-                benefit += std::max(0.0f, lossHere - s.exposure - s.sight - s.guard - s.lockout - s.interrupt);
+                // Out of reach: it cannot do its job for the rest of the fight (SpotCost::OutOfReach),
+                // less its first cast once there: a walk that leaves no time for one lands
+                // nothing (header "Short fights", 2026-12-02).
+                // Plus the exposure, sight margin, walk to the healer and interrupt reach it saves;
+                // the exposure and sight margin only for as long as the fight lasts.
+                float const firstHitSec = float(self->fillerCastMs) / 1000.0f;
+                float benefit = inReach ? 0.0f : std::max(0.0f, SpotCost::OutOfReach(world, *self) -
+                                                                Value::LostAction(world, *self, firstHitSec));
+                float const shortFight = std::min(1.0f, Value::FightRemainingSec(world) / SHORT_FIGHT_HORIZON_SEC);
+                benefit += std::max(0.0f, (exposureHere - s.exposure + sightHere - s.sight) * shortFight +
+                                          guardHere - s.guard + anchorHere - s.anchor +
+                                          lockoutHere - s.lockout + interruptHere - s.interrupt);
                 p.SetValue(benefit, SpotCost::Walk(world, *self, walkSec));
             }
             out.push_back(p);

@@ -153,6 +153,9 @@ namespace Commander
             float const moved = PackResolver::Distance(at, pull.packAt);
             if (moved > PullAssigner::TARGET_MOVED_YD)
                 return Format("the target walked %.0f yd from where the pull was planned.", moved);
+            // A ranged opener (PullPlan::opener): the tank does not walk to it.
+            if (!pull.opener.IsEmpty())
+                return std::string();
             // The walk by the rule the planner chose walking in by (PullWalk.h): only a creature
             // that came into the way since then calls it off.
             RouteFact const* route = world.FindRoute(pull.tank, pull.target);
@@ -400,6 +403,14 @@ namespace Commander
                     // Waits on the patrol's way: no walk-in fallback (it would follow the patrol).
                     if (elapsed > pull.ambushTimeoutMs)
                         cancel("the patrol did not come by the ambush spot in time.");
+                }
+                else if (!pull.opener.IsEmpty() && !openedAtMs && elapsed > OPENER_FALLBACK_MS)
+                {
+                    plan.notes.push_back(NameIn(pull, world, pull.opener) +
+                        " could not open from range (no place in range and sight?). " + NameIn(pull, world, pull.tank) +
+                        " walks in instead.");
+                    pull.opener = ObjectGuid();
+                    WalkInAgain(pull, now);
                 }
                 else if (elapsed > APPROACH_TIMEOUT_MS)
                     cancel("tank did not reach the target in 20 seconds.");
