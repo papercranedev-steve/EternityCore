@@ -36,6 +36,7 @@
 
 class TeamBotAI;
 class Unit;
+class SpellEntry;
 
 namespace Commander
 {
@@ -48,6 +49,13 @@ namespace Commander
             uint32 sinceMs = 0;     // first seen with this max health
         };
         std::map<ObjectGuid, Gap> gaps;   // members whose gap passes deficit and regen
+        // Casts on each top-up duty of this healer (TeamPlan::restTopUps), by target.
+        struct DutyCasts
+        {
+            uint32 dutySinceMs = 0;     // RestTopUpDuty::sinceMs: another duty starts from 0
+            uint8 casts = 0;
+        };
+        std::map<ObjectGuid, DutyCasts> dutyCasts;
     };
 
     namespace RestTopUp
@@ -63,7 +71,16 @@ namespace Commander
 
         // The member to heal now (header), null = none. `selfPercent` / `groupPercent`: the
         // caller's thresholds, used as before for members in combat and as the outer limit.
-        Unit* Select(TeamBotAI const* bot, RestTopUpState& state, float selfPercent, float groupPercent);
+        // With the Commander's top-up plan on (TeamPlan::restTopUps, Coordination/Duties/
+        // RestAssigner.h, user 2026-12-02) only this healer's duties instead, the lowest
+        // percent first, and `spell` is set: the first cast of TopUpPlan on its real options
+        // (no overheal, the most healing per mana, the casts left of the duty; instant ones
+        // only while it walks); the rules above (deficit, the callers' thresholds) do not
+        // apply then, the gap's stable max health and the regeneration do (the assigner's).
+        Unit* Select(TeamBotAI const* bot, RestTopUpState& state, float selfPercent, float groupPercent,
+                     SpellEntry const*& spell);
+        // A duty's cast went out (FindAndHealInjuredAlly): one of its casts used.
+        void NoteDutyCast(TeamBotAI const* bot, RestTopUpState& state, Unit const* target);
     }
 }
 

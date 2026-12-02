@@ -53,6 +53,7 @@
 #include "Commander/Coordination/Duties/BlessingAssigner.h"
 #include "Commander/Coordination/Duties/TotemAssigner.h"
 #include "Commander/Coordination/Duties/FearWardAssigner.h"
+#include "Commander/Coordination/Duties/RestAssigner.h"
 #include "Commander/Coordination/Duties/JudgementAssigner.h"
 #include "Commander/Encounters/EncounterBehavior.h"
 #include "Commander/Coordination/Duties/CrowdControlAssigner.h"
@@ -161,6 +162,7 @@ namespace Commander
         out.push_back(std::make_unique<AssignerSlot>(std::make_unique<BlessingAssigner>()));
         out.push_back(std::make_unique<AssignerSlot>(std::make_unique<TotemAssigner>()));
         out.push_back(std::make_unique<AssignerSlot>(std::make_unique<FearWardAssigner>()));
+        out.push_back(std::make_unique<AssignerSlot>(std::make_unique<RestAssigner>()));
         out.push_back(std::make_unique<AssignerSlot>(std::make_unique<JudgementAssigner>()));
         out.push_back(std::make_unique<AssignerSlot>(std::make_unique<CurseAssigner>()));
         out.push_back(std::make_unique<AssignerSlot>(std::make_unique<SoulstoneAssigner>()));

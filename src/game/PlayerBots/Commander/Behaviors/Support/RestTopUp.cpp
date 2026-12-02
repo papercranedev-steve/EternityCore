@@ -2,8 +2,10 @@
 #include "Commander/Behaviors/Support/HealPlan.h"
 #include "Commander/Perception/Values/HealthRegen.h"
 #include "Commander/Perception/Values/HotCover.h"
+#include "Commander/Perception/Values/TopUpPlan.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "Commander/Perception/WorldModel.h"
+#include "Commander/Coordination/TeamPlan.h"
 #include "Commander/CommanderMgr.h"
 #include "Commander/PartyCommander.h"
 #include "Commander/Team.h"
@@ -11,6 +13,7 @@
 #include "HealSpells.h"
 #include "Player.h"
 #include "Pet.h"
+#include "Map.h"
 #include "Timer.h"
 #include <algorithm>
 #include <vector>
@@ -61,8 +64,102 @@ namespace RestTopUp
         return std::min(efficientHeal * (1.0f - HealPlan::OVERHEAL_MAX), maxHealth * MAX_DEFICIT_PCT / 100.0f);
     }
 
-    Unit* Select(TeamBotAI const* bot, RestTopUpState& state, float selfPercent, float groupPercent)
+    namespace
     {
+        // The top-up plan this healer follows, null = none on (the old rules then).
+        RestTopUpPlan const* PlanOf(TeamBotAI const* bot)
+        {
+            if (!sCommanderMgr.IsEnabled())
+                return nullptr;
+            std::shared_ptr<PartyCommander> commander = sCommanderMgr.FindCommander(bot->me);
+            if (!commander || !commander->GetPlan().restTopUps.active)
+                return nullptr;
+            return &commander->GetPlan().restTopUps;
+        }
+
+        // The duties' way (Select's header).
+        Unit* SelectDuty(TeamBotAI const* bot, RestTopUpState& state, RestTopUpPlan const& plan,
+                         SpellEntry const*& spell)
+        {
+            Player* me = bot->me;
+            uint32 const now = WorldTimer::getMSTime();
+            std::map<ObjectGuid, RestTopUpState::Gap> gaps;
+            std::map<ObjectGuid, RestTopUpState::DutyCasts> casts;
+            Unit* target = nullptr;
+            for (RestTopUpDuty const& d : plan.duties)
+            {
+                if (d.healer != me->GetObjectGuid())
+                    continue;
+                RestTopUpState::DutyCasts done;
+                done.dutySinceMs = d.sinceMs;
+                auto const seen = state.dutyCasts.find(d.target);
+                if (seen != state.dutyCasts.end() && seen->second.dutySinceMs == d.sinceMs)
+                    done.casts = seen->second.casts;
+                casts[d.target] = done;
+                if (done.casts >= d.maxCasts)
+                    continue;
+                Unit* unit = me->GetMap()->GetUnit(d.target);
+                if (!unit || !bot->IsValidHealTarget(unit, 100.0f))
+                    continue;
+
+                // A max health that just changed (a buff) waits, as the old rules.
+                RestTopUpState::Gap gap;
+                gap.maxHealth = unit->GetMaxHealth();
+                gap.sinceMs = now;
+                auto const seenGap = state.gaps.find(d.target);
+                if (seenGap != state.gaps.end() && seenGap->second.maxHealth == gap.maxHealth)
+                    gap.sinceMs = seenGap->second.sinceMs;
+                gaps[d.target] = gap;
+                if (WorldTimer::getMSTimeDiff(gap.sinceMs, now) < STABLE_MS)
+                    continue;
+                if (target && target->GetHealthPercent() <= unit->GetHealthPercent())
+                    continue;
+
+                HealChoice choice;
+                bot->ChooseHeal(unit, choice);
+                std::vector<TopUpPlan::Cast> options;
+                for (HealSpells::Option const& o : choice.options)
+                {
+                    TopUpPlan::Cast c;
+                    c.heal = o.amount.direct + o.amount.periodic;
+                    c.mana = o.mana;
+                    c.instant = o.castSec <= 0.0f;
+                    c.periodic = o.amount.direct <= 0.0f && o.amount.periodic > 0.0f;
+                    options.push_back(c);
+                }
+                TopUpPlan::Request request;
+                request.missing = std::max(0.0f, float(unit->GetMaxHealth()) - float(unit->GetHealth()) - HotFill(bot, unit));
+                request.maxCasts = d.maxCasts - done.casts;
+                // (walking after the leader: a cast would stop it)
+                request.instantOnly = me->IsMoving();
+                TopUpPlan::Result const r = TopUpPlan::Choose(options, request);
+                if (!r.Any())
+                    continue;
+                target = unit;
+                spell = choice.options[r.casts.front()].spell;
+            }
+            state.gaps.swap(gaps);
+            state.dutyCasts.swap(casts);
+            if (!target)
+                spell = nullptr;
+            return target;
+        }
+    }
+
+    void NoteDutyCast(TeamBotAI const* /*bot*/, RestTopUpState& state, Unit const* target)
+    {
+        auto const found = state.dutyCasts.find(target->GetObjectGuid());
+        if (found != state.dutyCasts.end())
+            ++found->second.casts;
+    }
+
+    Unit* Select(TeamBotAI const* bot, RestTopUpState& state, float selfPercent, float groupPercent,
+                 SpellEntry const*& spell)
+    {
+        spell = nullptr;
+        if (RestTopUpPlan const* plan = PlanOf(bot))
+            return SelectDuty(bot, state, *plan, spell);
+
         Player* me = bot->me;
         uint32 const now = WorldTimer::getMSTime();
 

@@ -108,9 +108,10 @@ namespace Commander
         };
 
         // `planned`: the pull's estimate (sec 0 = none), used while no damage comes in yet.
-        // `ready`: DrinkBelowShare's and EatBelowShare's.
+        // `ready`: DrinkBelowShare's and EatBelowShare's. `eatHeld`: no new food (a healer
+        // tops it up instead, TeamPlan::restTopUps).
         Worth Of(WorldModel const& world, PartyMemberFacts const& member, ManaWorth::Fight const& planned,
-                 Ready const& ready);
+                 Ready const& ready, bool eatHeld = false);
 
         // Seconds eating and drinking from `health` and `mana` to full take: the longer of the
         // two (both run at once). Eating assumed allowed.

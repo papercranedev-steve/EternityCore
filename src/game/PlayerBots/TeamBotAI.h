@@ -461,6 +461,9 @@ public:
     // one it would start); 0 without a mana pool or without drink. A fact for the Commander
     // (PartyMemberFacts::drinkManaPerSec).
     float DrinkManaPerSec() const;
+    // Mana one whole drink restores (DrinkManaPerSec x its duration); 0 as DrinkManaPerSec.
+    // PartyMemberFacts::drinkMana (RestAssigner: does one drink still fill the healer?).
+    float DrinkManaTotal() const;
     // Health per second its food restores at the server's health rate; 0 without food.
     float FoodHealthPerSec() const;
     bool IsDrinking() const;

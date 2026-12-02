@@ -73,7 +73,7 @@ namespace RestValue
     }
 
     Worth Of(WorldModel const& world, PartyMemberFacts const& member, ManaWorth::Fight const& planned,
-             Ready const& ready)
+             Ready const& ready, bool eatHeld)
     {
         Worth w;
         // In combat only a drink already on is worth something: the game starts none there,
@@ -92,7 +92,7 @@ namespace RestValue
             float const rate = member.drinking ? member.manaRegen : member.drinkManaPerSec + member.manaRegen;
             w.sec = std::max(w.sec, w.mana / std::max(1.0f, rate));
         }
-        if (!fighting && !member.inCombat && member.foodHealthPerSec > 0.0f &&
+        if (!fighting && !member.inCombat && member.foodHealthPerSec > 0.0f && (member.eating || !eatHeld) &&
             float(member.health) < float(member.maxHealth) * EatBelowShare(world, member, ready.health))
         {
             w.eat = true;

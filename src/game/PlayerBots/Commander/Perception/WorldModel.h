@@ -807,6 +807,7 @@ namespace Commander
         // Bots with a mana pool: mana per second their drink restores (TeamBotAI::DrinkManaPerSec),
         // on top of manaRegen. Perception/Values/RestValue.h.
         float drinkManaPerSec = 0.0f;
+        float drinkMana = 0.0f;     // one whole drink (TeamBotAI::DrinkManaTotal)
         // Bots: the mana and health shares the next fight takes, by what their last fights
         // here cost (RestValue::ManaNeedShare / HealthNeedShare; TeamBotAI::RestNeed). The
         // shares a new drink / food starts below: RestValue::DrinkStartShare / EatStartShare.

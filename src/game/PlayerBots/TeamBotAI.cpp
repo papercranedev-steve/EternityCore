@@ -1098,12 +1098,23 @@ bool TeamBotAI::FindAndHealInjuredAlly(float selfHealPercent, float groupHealPer
 
     // Out of combat only a gap worth a heal (Commander/Behaviors/Support/RestTopUp.h, user
     // 2026-11-22: not every scratch natural regeneration fills, nor a max health that changed).
-    Unit* pTarget = Commander::RestTopUp::Select(this, m_restTopUp, selfHealPercent, groupHealPercent);
+    // With the Commander's top-up plan (Coordination/Duties/RestAssigner.h) its duties only,
+    // with the spell Select chose (no overheal, the most healing per mana).
+    SpellEntry const* pDutySpell = nullptr;
+    Unit* pTarget = Commander::RestTopUp::Select(this, m_restTopUp, selfHealPercent, groupHealPercent, pDutySpell);
     if (!pTarget)
         return false;
 
     if (Commander::VetoChecks::IsHealVetoed(this, pTarget))
         return false;
+
+    if (pDutySpell)
+    {
+        if (DoCastWithStance(pTarget, pDutySpell) != SPELL_CAST_OK)
+            return false;
+        Commander::RestTopUp::NoteDutyCast(this, m_restTopUp, pTarget);
+        return true;
+    }
 
     // (CombatBotBaseAI::HealInjuredTarget, with the form exit of a heal its form does not allow)
     HealChoice choice;
@@ -1306,6 +1317,19 @@ float TeamBotAI::DrinkManaPerSec() const
     return RestRatePerSec(BotShared::FoodAndDrink::Kind::Drink);
 }
 
+float TeamBotAI::DrinkManaTotal() const
+{
+    using BotShared::FoodAndDrink::Kind;
+    float const rate = DrinkManaPerSec();
+    if (rate <= 0.0f)
+        return 0.0f;
+    SpellEntry const* pSpell = ActiveRest(Kind::Drink);
+    if (!pSpell)
+        pSpell = NextRest(Kind::Drink);
+    int32 const durationMs = pSpell ? pSpell->GetDuration() : 0;
+    return durationMs > 0 ? rate * float(durationMs) / 1000.0f : 0.0f;
+}
+
 float TeamBotAI::FoodHealthPerSec() const
 {
     return RestRatePerSec(BotShared::FoodAndDrink::Kind::Food);
@@ -1482,10 +1506,12 @@ TeamBotAI::RestLines TeamBotAI::RestLinesNow() const
             Commander::WorldModel const& world = commander->GetWorld();
             if (Commander::PartyMemberFacts const* self = world.FindMember(me->GetObjectGuid()))
             {
-                Commander::RestValue::Ready const ready =
-                    Commander::PullPlanner::ReadyShares(commander->GetPlan().pull, *self);
-                return { Commander::RestValue::DrinkBelowShare(world, *self, ready.mana),
-                         Commander::RestValue::EatBelowShare(world, *self, ready.health) };
+                Commander::TeamPlan const& plan = commander->GetPlan();
+                Commander::RestValue::Ready const ready = Commander::PullPlanner::ReadyShares(plan.pull, *self);
+                // (a healer tops it up instead of a food: Coordination/Duties/RestAssigner.h)
+                float const eat = plan.restTopUps.HoldsFood(self->guid) ? 0.0f
+                    : Commander::RestValue::EatBelowShare(world, *self, ready.health);
+                return { Commander::RestValue::DrinkBelowShare(world, *self, ready.mana), eat };
             }
         }
     RestNeedFacts const need = RestNeed();

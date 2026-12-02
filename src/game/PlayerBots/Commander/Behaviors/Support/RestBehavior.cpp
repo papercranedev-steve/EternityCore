@@ -114,8 +114,13 @@ namespace Commander
         if (!self || !self->CanAct())
             return;
 
+        // Just after the fight the top-up plan comes first (TeamPlan::RestTopUpPlan::HoldsNewRest).
+        if (!bot->IsResting() && plan.restTopUps.HoldsNewRest(WorldTimer::getMSTime()))
+            return;
+        // A healer tops it up instead of a food (Coordination/Duties/RestAssigner.h).
         RestValue::Worth const w = RestValue::Of(world, *self, plan.pull.PlannedFight(),
-                                                 PullPlanner::ReadyShares(plan.pull, *self));
+                                                 PullPlanner::ReadyShares(plan.pull, *self),
+                                                 plan.restTopUps.HoldsFood(self->guid));
         if (!w.Pays())
             return;
         // Out of its place: rests only once its stance module reported no way there for
@@ -227,6 +232,15 @@ namespace Commander
         {
             p.action.type = BotActionType::Hold;
             p.reason = "rest: out-of-combat work first (resurrection, buffs, heals)";
+        }
+        // A healer with top-ups to cast (Coordination/Duties/RestAssigner.h): them first, a
+        // drink started now would be thrown away for them. The assigner drops a duty that
+        // makes no progress (RestAssigner::TIMEOUT_MS).
+        else if (p.action.type == BotActionType::Rest && !bot->IsResting() &&
+                 plan.restTopUps.HasDutiesFor(self->guid))
+        {
+            p.action.type = BotActionType::Hold;
+            p.reason = "rest: top up the others first";
         }
         out.push_back(p);
     }

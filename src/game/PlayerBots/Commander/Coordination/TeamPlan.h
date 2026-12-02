@@ -1977,6 +1977,62 @@ namespace Commander
         }
     };
 
+    // Out of combat: which healer bot tops which member up instead of the member eating
+    // (Coordination/Duties/RestAssigner.h, user 2026-12-02). RestTopUp casts it, RestBehavior
+    // holds the member's food meanwhile.
+    struct RestTopUpDuty
+    {
+        ObjectGuid healer;
+        ObjectGuid target;
+        uint8 maxCasts = 1;
+        bool replacesFood = false;  // below its eat line: the casts lift it over (else a touch)
+        float mana = 0.0f;          // the plan's mana (RestAssigner's estimate)
+        uint32 sinceMs = 0;         // assigned
+        uint32 progressMs = 0;      // the last sign of it: the healer casting, health rising
+        uint32 lastHealth = 0;
+    };
+
+    struct RestTopUpPlan
+    {
+        bool active = false;        // the module ran
+        // A healer bot that could top members up when the fight ended (RestAssigner: new rests
+        // wait HOLD_MS for the plan then).
+        bool healers = false;
+        uint32 calmSinceMs = 0;     // the party not fighting since; 0 = fighting
+        std::vector<RestTopUpDuty> duties;
+        // Members whose top-up this rest ended (done, or it did not come): none again until
+        // the next fight; a member below its eat line eats.
+        std::vector<ObjectGuid> settled;
+
+        RestTopUpDuty const* ForTarget(ObjectGuid target) const
+        {
+            for (RestTopUpDuty const& d : duties)
+                if (d.target == target)
+                    return &d;
+            return nullptr;
+        }
+        // Its food waits for the healer (RestBehavior, TeamBotAI::RestLinesNow).
+        bool HoldsFood(ObjectGuid member) const { return active && ForTarget(member); }
+        // The healer has top-ups to cast: she sits down after them (RestBehavior).
+        bool HasDutiesFor(ObjectGuid healer) const
+        {
+            if (!active)
+                return false;
+            for (RestTopUpDuty const& d : duties)
+                if (d.healer == healer)
+                    return true;
+            return false;
+        }
+        // Just after a fight with a healer bot in the team nobody sits down for HOLD_MS: the
+        // plan comes first (a member who ate at once wasted the food the heal replaced, a
+        // healer who drank at once could not heal without throwing the drink away).
+        static constexpr uint32 HOLD_MS = 1000;
+        bool HoldsNewRest(uint32 nowMs) const
+        {
+            return active && healers && calmSinceMs && nowMs - calmSinceMs < HOLD_MS;
+        }
+    };
+
     // Warlock damage curses: which one each warlock bot keeps on its victim (CurseAssigner.h).
     // CurseBehavior casts it when CurseValue says it pays.
     struct CurseDuty
@@ -2263,6 +2319,7 @@ namespace Commander
         BlessingPlan blessings;
         TotemPlan totems;
         FearWardPlan fearWards;
+        RestTopUpPlan restTopUps;
         JudgementPlan judgements;
         CursePlan curses;
         SoulstonePlan soulstones;

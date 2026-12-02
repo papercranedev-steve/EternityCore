@@ -2430,6 +2430,7 @@ namespace WorldModelBuilder
                     f.roleLocked = ai->IsRoleLocked();
                     f.functions = BotFunctions(f, coverage);
                     f.drinkManaPerSec = ai->DrinkManaPerSec();
+                    f.drinkMana = ai->DrinkManaTotal();
                     {
                         TeamBotAI::RestNeedFacts const need = ai->RestNeed();
                         f.manaNeedShare = need.manaShare;

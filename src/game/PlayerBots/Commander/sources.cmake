@@ -430,6 +430,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Perception/Values/RestValue.cpp
   ${COMMANDER_DIR}/Perception/Values/FightSpend.h
   ${COMMANDER_DIR}/Perception/Values/FightSpend.cpp
+  ${COMMANDER_DIR}/Perception/Values/TopUpPlan.h
+  ${COMMANDER_DIR}/Perception/Values/TopUpPlan.cpp
   ${COMMANDER_DIR}/Perception/Forecast/FearRisk.h
   ${COMMANDER_DIR}/Perception/Forecast/FearRisk.cpp
   ${COMMANDER_DIR}/Perception/Values/ControlValue.h
@@ -575,6 +577,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Coordination/Duties/TotemAssigner.cpp
   ${COMMANDER_DIR}/Coordination/Duties/FearWardAssigner.h
   ${COMMANDER_DIR}/Coordination/Duties/FearWardAssigner.cpp
+  ${COMMANDER_DIR}/Coordination/Duties/RestAssigner.h
+  ${COMMANDER_DIR}/Coordination/Duties/RestAssigner.cpp
   ${COMMANDER_DIR}/Coordination/Duties/PurgeAssigner.h
   ${COMMANDER_DIR}/Coordination/Duties/PurgeAssigner.cpp
   ${COMMANDER_DIR}/Coordination/Duties/JudgementAssigner.h
