@@ -931,7 +931,8 @@ namespace Commander
         // Enemies standing where the patrol walks before the fight ends, every refresh while
         // active. Nobody chases them (TeamBotAI::BeginChasing), the tank does not walk over
         // to win them back and nobody is given them as a target (TargetAssigner), unless a bot
-        // was given the enemy to kill (`kill`). Melee enemies walk out by themselves.
+        // was given the enemy to kill (`kill`). Melee enemies walk out by themselves; one
+        // already fighting its victim in the path is not here (PatrolAssigner.h).
         std::vector<ObjectGuid> avoid;
         // Lures: written by PatrolAssigner, the point by PatrolPlanner::Step.
         std::vector<LosLure> lures;

@@ -14,7 +14,11 @@
  * GUARD_TIMEOUT_MS before this fight, the enemies it comes to (PatrolZone) before the fight
  * ends; the first patrol with any is guarded (TeamPlan::patrolGuard):
  *   avoid  = every refresh, those enemies. Nobody chases or walks over to them, they are not
- *            the focus; bots switch off them (TeamPlan.h, PatrolGuardPlan::avoid).
+ *            the focus; bots switch off them (TeamPlan.h, PatrolGuardPlan::avoid). Not an
+ *            enemy that already fights its victim there: within AT_VICTIM_YD of it, or the
+ *            victim stands in the path too (user 2026-12-02, fight-20261202-230858: a Prowler
+ *            jumped the player opening a chest in the path; it never walked to the pile, the
+ *            tank 14 yd off stood still for 9 s until the player stepped out).
  *   lures  = a caster of `avoid` standing back (melee off, or a main ranged spell, more than
  *            LURE_MIN_DISTANCE from its victim) casting at a bot: that bot hides from it
  *            (LosLure; the point: PatrolPlanner::Step, LosBreak.h) and keeps fighting what
@@ -58,6 +62,8 @@ namespace Commander
         static constexpr float LURE_ARRIVED = 8.0f;
         static constexpr uint32 LURE_TIMEOUT_MS = 8 * 1000;
         static constexpr uint32 MAX_LURE_CASTERS = 2;
+        // An enemy this close to its victim fights it there (not in `avoid`).
+        static constexpr float AT_VICTIM_YD = 8.0f;
 
         char const* GetId() const override { return "patrol"; }
         void Assign(WorldModel const& world, TeamPlan& plan) const override;

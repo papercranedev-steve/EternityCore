@@ -161,12 +161,23 @@ namespace Commander
             }
         }
 
-        // The enemies `p` comes to before the fight ends.
+        // It already fights someone where it stands (header "avoid"): at its victim, or its
+        // victim stands in the path too. Staying off it only leaves the victim alone.
+        bool FightsThere(WorldModel const& world, PatrolFacts const& p, EnemyFacts const& e, float remaining)
+        {
+            PartyMemberFacts const* victim = world.FindMember(e.victim);
+            if (!victim || !victim->alive)
+                return false;
+            return PackResolver::Distance(e.pos, victim->pos) <= PatrolAssigner::AT_VICTIM_YD ||
+                   PatrolZone::Comes(world, p, victim->pos, remaining);
+        }
+
+        // The enemies `p` comes to before the fight ends, but for those already fighting there.
         std::vector<ObjectGuid> InPath(WorldModel const& world, PatrolFacts const& p, float remaining)
         {
             std::vector<ObjectGuid> out;
             for (EnemyFacts const& e : world.enemies)
-                if (e.health && PatrolZone::Comes(world, p, e.pos, remaining))
+                if (e.health && PatrolZone::Comes(world, p, e.pos, remaining) && !FightsThere(world, p, e, remaining))
                     out.push_back(e.guid);
             return out;
         }
