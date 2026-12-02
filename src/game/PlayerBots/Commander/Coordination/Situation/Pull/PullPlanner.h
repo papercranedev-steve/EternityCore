@@ -47,6 +47,7 @@
 #include "Commander/Coordination/IAssigner.h"
 #include "Commander/Coordination/TeamPlan.h"
 #include "Commander/Perception/Forecast/PullTimeline.h"
+#include "Commander/Perception/Values/RestValue.h"
 #include <string>
 #include <vector>
 
@@ -263,8 +264,16 @@ namespace Commander
         // A bot drinks up to it (RestValue::DrinkBelowShare) so the pull does not wait for
         // mana it would not drink.
         float ReadyManaShare(PullPlan const& pull, PartyMemberFacts const& m);
+        // The same for health (user 2026-12-02): what the bot's next fight takes
+        // (PartyMemberFacts::healthNeedShare); the pull's tank at least READY_HEALTH_PCT unless
+        // the fight is easy with nobody healing (PullPlan::easy). 0 when no pull waits.
+        float ReadyHealthShare(PullPlan const& pull, PartyMemberFacts const& m);
+        // Both, for RestValue (Of, DrinkBelowShare, EatBelowShare).
+        RestValue::Ready ReadyShares(PullPlan const& pull, PartyMemberFacts const& m);
+        // `pull`: the waiting pull (its tank's health, ReadyHealthShare); null: bots need what
+        // their next fight takes, players READY_HEALTH_PCT.
         std::vector<Issue> CheckReady(WorldModel const& world, float healerManaPct = READY_MANA_PCT,
-                                      Position3 const* planned = nullptr);
+                                      Position3 const* planned = nullptr, PullPlan const* pull = nullptr);
         // CheckReady for `plan`'s waiting pull (its healer mana and planned fight spot), without
         // the mana of bots the player said not to wait for (TeamPlan::readyWaiver).
         std::vector<Issue> CheckPullReady(WorldModel const& world, TeamPlan const& plan);
@@ -272,8 +281,9 @@ namespace Commander
         // regeneration brings it back, the tank asks the player (PullAskKind::NotReady).
         bool NoDrinkIssue(WorldModel const& world, Issue const& issue);
         // An autonomous hunt (Hunt/HuntAssigner.h) has no pull waiting for the party, so bots
-        // drink only below their own drink start share (RestValue::DrinkBelowShare with no pull
-        // share): bots need that share, not READY_MANA_PCT. With READY_MANA_PCT a bot between
+        // drink and eat only below their own start shares (RestValue::DrinkStartShare /
+        // EatStartShare; no standing regeneration counted, the team starts the next fight
+        // itself): bots need those shares, not READY_MANA_PCT / READY_HEALTH_PCT. With READY_MANA_PCT a bot between
         // the two neither drank nor was ready, and the hunt waited for its spirit regeneration.
         // Everything else as CheckReady.
         std::vector<Issue> CheckReadyToHunt(WorldModel const& world);

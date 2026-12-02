@@ -300,10 +300,26 @@ namespace Commander
         return (m.isBot && m.role == ROLE_HEALER) ? healerManaPct : PullPlanner::READY_MANA_PCT;
     }
 
-    // CheckReady and CheckReadyToHunt: `manaNeededOf(m)` is the mana percent member m needs.
-    template <typename ManaNeeded>
+    // The health percent a pull waits for from `m` (CheckReady; `pull` null: none planned).
+    // Players READY_HEALTH_PCT (the leader's own health matters). Bots what their next fight
+    // takes (PartyMemberFacts::healthNeedShare, user 2026-12-02: they ate to 95% before every
+    // pull); the pull's tank at least READY_HEALTH_PCT unless the fight is easy with nobody
+    // healing (PullPlan::easy).
+    float PullHealthPct(PartyMemberFacts const& m, PullPlan const* pull)
+    {
+        if (!m.isBot || m.healthNeedShare <= 0.0f)
+            return PullPlanner::READY_HEALTH_PCT;
+        float const own = m.healthNeedShare * 100.0f;
+        if (pull && m.guid == pull->tank && !pull->easy)
+            return std::max(PullPlanner::READY_HEALTH_PCT, own);
+        return own;
+    }
+
+    // CheckReady and CheckReadyToHunt: `manaNeededOf(m)` / `healthNeededOf(m)` are the mana /
+    // health percent member m needs.
+    template <typename ManaNeeded, typename HealthNeeded>
     std::vector<PullPlanner::Issue> FindIssues(WorldModel const& world, ManaNeeded manaNeededOf,
-                                               Position3 const* planned)
+                                               HealthNeeded healthNeededOf, Position3 const* planned)
     {
         using namespace PullPlanner;
         std::vector<Issue> issues;
@@ -319,7 +335,7 @@ namespace Commander
             }
             if (m.inCombat)
                 issues.push_back({ m.guid, "combat", 0.0f });
-            if (m.healthPct < READY_HEALTH_PCT)
+            if (m.healthPct < healthNeededOf(m))
                 issues.push_back({ m.guid, "hp", m.healthPct });
             float const manaNeeded = manaNeededOf(m);
             // Healers: the mana pool, not manaPct (a shapeshifted healer still heals with it).
@@ -348,11 +364,14 @@ namespace Commander
     }
 
     std::vector<PullPlanner::Issue> PullPlanner::CheckReady(WorldModel const& world, float healerManaPct,
-                                                            Position3 const* planned)
+                                                            Position3 const* planned, PullPlan const* pull)
     {
         return FindIssues(world, [healerManaPct](PartyMemberFacts const& m)
         {
             return PullManaPct(m, healerManaPct);
+        }, [pull](PartyMemberFacts const& m)
+        {
+            return PullHealthPct(m, pull);
         }, planned);
     }
 
@@ -360,7 +379,8 @@ namespace Commander
     {
         Position3 planned;
         bool const hasPlanned = plan.PlannedFightSpot(planned);
-        std::vector<Issue> issues = CheckReady(world, plan.pull.healerManaPct, hasPlanned ? &planned : nullptr);
+        std::vector<Issue> issues = CheckReady(world, plan.pull.healerManaPct, hasPlanned ? &planned : nullptr,
+                                               &plan.pull);
         uint32 const nowMs = world.refreshedAtMs;
         // A fight the tank carries with nobody healing and the casters as they are
         // (PullPlan::noManaWait): no mana is waited for, but a player who sat down to drink
@@ -389,11 +409,15 @@ namespace Commander
 
     std::vector<PullPlanner::Issue> PullPlanner::CheckReadyToHunt(WorldModel const& world)
     {
-        // Bots: the share a new drink starts below (PartyMemberFacts::drinkStartShare), the
-        // same line RestBehavior drinks by when no pull waits.
-        return FindIssues(world, [](PartyMemberFacts const& m)
+        // Bots: the shares a new drink and a new food start below (RestValue::DrinkStartShare /
+        // EatStartShare), the same lines RestBehavior rests by when no pull waits.
+        return FindIssues(world, [&world](PartyMemberFacts const& m)
         {
-            return (m.isBot && m.drinkStartShare > 0.0f) ? m.drinkStartShare * 100.0f : READY_MANA_PCT;
+            return (m.isBot && m.manaNeedShare > 0.0f) ? RestValue::DrinkStartShare(world, m) * 100.0f : READY_MANA_PCT;
+        }, [&world](PartyMemberFacts const& m)
+        {
+            return (m.isBot && m.healthNeedShare > 0.0f) ? RestValue::EatStartShare(world, m) * 100.0f
+                                                         : READY_HEALTH_PCT;
         }, nullptr);
     }
 
@@ -487,6 +511,22 @@ namespace Commander
         return (m.role == ROLE_HEALER ? pull.healerManaPct : READY_MANA_PCT) / 100.0f;
     }
 
+    float PullPlanner::ReadyHealthShare(PullPlan const& pull, PartyMemberFacts const& m)
+    {
+        bool const waits = pull.phase == PullPhase::WaitReady || (pull.wentEarly && pull.phase != PullPhase::None);
+        if (!waits || !m.isBot)
+            return 0.0f;
+        return PullHealthPct(m, &pull) / 100.0f;
+    }
+
+    RestValue::Ready PullPlanner::ReadyShares(PullPlan const& pull, PartyMemberFacts const& m)
+    {
+        RestValue::Ready r;
+        r.mana = ReadyManaShare(pull, m);
+        r.health = ReadyHealthShare(pull, m);
+        return r;
+    }
+
     bool PullPlanner::ForecastReady(WorldModel const& world, PullPlan const& pull, std::vector<Issue> const& issues,
                                     ReadyForecast& out)
     {
@@ -506,7 +546,7 @@ namespace Commander
             bool const mana = !strcmp(issue.what, "mana");
             if (m && m->isBot && (hp || mana))
             {
-                w.readySec = hp ? RestValue::SecondsToHealth(*m, float(m->maxHealth) * READY_HEALTH_PCT / 100.0f)
+                w.readySec = hp ? RestValue::SecondsToHealth(*m, float(m->maxHealth) * PullHealthPct(*m, &pull) / 100.0f)
                                 : RestValue::SecondsToMana(*m, float(m->maxMana) * PullManaPct(*m, pull.healerManaPct) / 100.0f);
                 // Credit only for a rest that is on (a bot still walking to its place may not
                 // sit down in time), and never below a healer's floor.
@@ -976,11 +1016,13 @@ namespace Commander
         }
 
         if (!skipReady && pull.noManaWait)
-            report.push_back(Format("Waiting until everyone is ready (%.0f%% hp, within %.0f yd). No mana needed: "
+            report.push_back(Format("Waiting until everyone is ready (hp: players and the tank %.0f%%, "
+                "bots what their fights take; within %.0f yd). No mana needed: "
                 "the tank carries it with no heals and the casters' mana as it is. '.partybot ai pull now' skips this.",
                 READY_HEALTH_PCT, READY_MAX_DISTANCE));
         else if (!skipReady)
-            report.push_back(Format("Waiting until everyone is ready (%.0f%% hp, healers %.0f%% mana for this fight, "
+            report.push_back(Format("Waiting until everyone is ready (hp: players and the tank %.0f%%, "
+                "bots what their fights take; healers %.0f%% mana for this fight, "
                 "others %.0f%%, within %.0f yd). '.partybot ai pull now' skips this.",
                 READY_HEALTH_PCT, pull.healerManaPct, READY_MANA_PCT, READY_MAX_DISTANCE));
         pull.report = report;

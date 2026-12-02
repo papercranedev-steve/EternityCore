@@ -115,7 +115,7 @@ namespace Commander
             return;
 
         RestValue::Worth const w = RestValue::Of(world, *self, plan.pull.PlannedFight(),
-                                                 PullPlanner::ReadyManaShare(plan.pull, *self));
+                                                 PullPlanner::ReadyShares(plan.pull, *self));
         if (!w.Pays())
             return;
         // Out of its place: rests only once its stance module reported no way there for

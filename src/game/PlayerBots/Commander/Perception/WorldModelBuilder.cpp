@@ -17,6 +17,7 @@
 #include "Commander/Perception/Profiles/QuestNeeds.h"
 #include "Commander/Perception/Values/RescueValue.h"
 #include "Commander/Perception/Values/HotCover.h"
+#include "Commander/Perception/Values/HealthRegen.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "Commander/CommanderMgr.h"
 #include "Commander/Coordination/TeamPlan.h"    // CoveragePlan (the last RoleAssigner result)
@@ -236,6 +237,7 @@ namespace WorldModelBuilder
                 f.manaRegen = player->GetManaRegenPerSec(false) * rate;
                 f.manaRegenCasting = player->GetManaRegenPerSec(true) * rate;
                 f.fiveSecondRuleMs = player->GetLastManaUseTimer();
+                f.healthRegen = HealthRegen::OutOfCombat(player).naturalPerSec;
             }
         }
 
@@ -2428,8 +2430,14 @@ namespace WorldModelBuilder
                     f.roleLocked = ai->IsRoleLocked();
                     f.functions = BotFunctions(f, coverage);
                     f.drinkManaPerSec = ai->DrinkManaPerSec();
-                    f.drinkStartShare = ai->DrinkStartShare();
-                    f.fightManaShare = ai->FightManaShare();
+                    {
+                        TeamBotAI::RestNeedFacts const need = ai->RestNeed();
+                        f.manaNeedShare = need.manaShare;
+                        f.healthNeedShare = need.healthShare;
+                        f.fightManaShare = need.fightManaShare;
+                        f.fightGapSec = need.gapSec;
+                        f.sinceFightSec = need.sinceSec;
+                    }
                     f.foodHealthPerSec = ai->FoodHealthPerSec();
                     f.drinking = ai->IsDrinking();
                     f.hasDrink = f.drinking || ai->NextRest(BotShared::FoodAndDrink::Kind::Drink) != nullptr;

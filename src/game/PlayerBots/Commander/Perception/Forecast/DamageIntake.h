@@ -40,6 +40,12 @@ namespace DamageIntake
     void OnDamage(Unit const* victim, uint32 damage);
 
     Stats Query(ObjectGuid victim, uint32 nowMs);
+
+    // All damage `victim` took while logged, a running sum (Perception/Values/FightSpend.h:
+    // a fight's damage taken, heals not counted = the end's total - the start's). Forgotten
+    // TOTAL_KEEP_MS after its last hit (starts again from 0).
+    static constexpr uint32 TOTAL_KEEP_MS = 10 * 60 * 1000;
+    uint64 TotalTaken(ObjectGuid victim);
 }
 }
 

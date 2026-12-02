@@ -7,23 +7,73 @@ namespace Commander
 {
 namespace RestValue
 {
-    float DrinkStartShare(FightManaSpendState const& spend, bool dungeon)
+    namespace
     {
-        float average = 0.0f;
-        if (!FightManaSpend::Average(spend, dungeon, MIN_FIGHTS, average))
-            return dungeon ? DUNGEON_DRINK_SHARE : OPEN_WORLD_DRINK_SHARE;
-        return std::min(START_SHARE, std::max(MIN_DRINK_SHARE, FIGHTS_MARGIN * average));
+        float Need(bool known, float average, float fallback, float floor)
+        {
+            if (!known)
+                return fallback;
+            return std::min(START_SHARE, std::max(floor, FIGHTS_MARGIN * average));
+        }
+
+        // `need` minus what `regenPerSec` brings in the standing time, at least `floor`.
+        float Start(WorldModel const& world, PartyMemberFacts const& member, float need, float regenPerSec,
+                    uint32 max, float floor)
+        {
+            float const standing = StandingSecBeforeFight(world, member);
+            float const regen = max ? regenPerSec * standing / float(max) : 0.0f;
+            return std::max(floor, need - std::max(0.0f, regen));
+        }
     }
 
-    float DrinkBelowShare(PartyMemberFacts const& member, float pullReadyShare)
+    float ManaNeedShare(FightSpend::Averages const& fights, bool dungeon)
+    {
+        return Need(fights.known, fights.mana, dungeon ? DUNGEON_DRINK_SHARE : OPEN_WORLD_DRINK_SHARE,
+                    MANA_FLOOR_SHARE);
+    }
+
+    float HealthNeedShare(FightSpend::Averages const& fights, bool dungeon)
+    {
+        return Need(fights.known, fights.taken, dungeon ? DUNGEON_EAT_SHARE : OPEN_WORLD_EAT_SHARE,
+                    HEALTH_FLOOR_SHARE);
+    }
+
+    float StandingSecBeforeFight(WorldModel const& world, PartyMemberFacts const& member)
+    {
+        if (member.fightGapSec < 0.0f || member.sinceFightSec < 0.0f)
+            return 0.0f;
+        PartyMemberFacts const* leader = world.FindMember(world.leader);
+        if (!leader || leader->isBot)
+            return 0.0f;
+        return std::max(0.0f, member.fightGapSec - member.sinceFightSec);
+    }
+
+    float DrinkStartShare(WorldModel const& world, PartyMemberFacts const& member)
+    {
+        return Start(world, member, member.manaNeedShare, member.manaRegen, member.maxMana, MANA_FLOOR_SHARE);
+    }
+
+    float EatStartShare(WorldModel const& world, PartyMemberFacts const& member)
+    {
+        return Start(world, member, member.healthNeedShare, member.healthRegen, member.maxHealth, HEALTH_FLOOR_SHARE);
+    }
+
+    float DrinkBelowShare(WorldModel const& world, PartyMemberFacts const& member, float pullReadyShare)
     {
         if (member.drinking)
             return FULL_SHARE;
-        return std::max(member.drinkStartShare, pullReadyShare);
+        return std::max(DrinkStartShare(world, member), pullReadyShare);
+    }
+
+    float EatBelowShare(WorldModel const& world, PartyMemberFacts const& member, float pullReadyShare)
+    {
+        if (member.eating)
+            return FULL_SHARE;
+        return std::max(EatStartShare(world, member), pullReadyShare);
     }
 
     Worth Of(WorldModel const& world, PartyMemberFacts const& member, ManaWorth::Fight const& planned,
-             float pullReadyShare)
+             Ready const& ready)
     {
         Worth w;
         // In combat only a drink already on is worth something: the game starts none there,
@@ -34,7 +84,7 @@ namespace RestValue
         bool const fighting = world.HasPartyEnemy() || !world.targeted.empty();
 
         if (member.UsesMana() && member.drinkManaPerSec > 0.0f &&
-            float(member.mana) < float(member.maxMana) * DrinkBelowShare(member, pullReadyShare))
+            float(member.mana) < float(member.maxMana) * DrinkBelowShare(world, member, ready.mana))
         {
             w.drink = true;
             w.mana = float(member.maxMana) - float(member.mana);
@@ -43,7 +93,7 @@ namespace RestValue
             w.sec = std::max(w.sec, w.mana / std::max(1.0f, rate));
         }
         if (!fighting && !member.inCombat && member.foodHealthPerSec > 0.0f &&
-            float(member.health) < float(member.maxHealth) * (member.eating ? FULL_SHARE : START_SHARE))
+            float(member.health) < float(member.maxHealth) * EatBelowShare(world, member, ready.health))
         {
             w.eat = true;
             w.health = float(member.maxHealth) - float(member.health);

@@ -42,7 +42,7 @@
 #include "Commander/Behaviors/Support/ResurrectApproach.h"
 #include "Commander/Behaviors/Movement/RestCatchUp.h"
 #include "Commander/Behaviors/Support/RestTopUp.h"
-#include "Commander/Perception/Values/FightManaSpend.h"
+#include "Commander/Perception/Values/FightSpend.h"
 #include "Shared/FoodAndDrink.h"
 #include <map>
 #include <memory>
@@ -306,7 +306,7 @@ public:
     bool MayLeaveFormOutOfCombat(uint32 extraMana, bool drinksAfter) const;
     // The rotation keeps caster form out of combat (does not take its combat form back) while
     // the rest goes on: eating or drinking, a rest spell on its way, a cast running (the rest's
-    // self-heals), or eating still to start (health below RestValue::START_SHARE with food).
+    // self-heals), or eating still to start (health below RestLinesNow().eat with food).
     // Not after FORM_REST_WAIT_MS of waiting without any of that (the rest did not come: a pull,
     // the leader walking away): the form back, no leaving for a rest for FORM_REST_LEAVE_PAUSE_MS.
     bool HoldsFormForRest();
@@ -476,16 +476,29 @@ public:
     uint32 OutOfCombatWorkMs() const { return m_outOfCombatWorkMs; }
     // Health (when it has food) or mana (when it drinks) below Commander::RestValue::FULL_SHARE.
     bool NeedsRest() const;
-    // The mana share a new drink starts below, by what its last fights in this kind of place
-    // cost (RestValue::DrinkStartShare, user 2026-11-24). A fact for the Commander
-    // (PartyMemberFacts::drinkStartShare).
-    float DrinkStartShare() const;
-    // The average mana share its last fights in this kind of place cost (FightManaSpend), 0
-    // while too few were recorded. PartyMemberFacts::fightManaShare.
-    float FightManaShare() const;
-    // StartResting's line for a new drink: DrinkStartShare, or higher while a pull waits for
-    // more (RestValue::DrinkBelowShare, PullPlanner::ReadyManaShare).
-    float DrinkBelowShareNow() const;
+    // What its last fights in this kind of place cost (Commander/Perception/Values/FightSpend.h,
+    // user 2026-11-24 / 2026-12-02): the mana and health shares the next fight takes
+    // (RestValue::ManaNeedShare / HealthNeedShare), the average mana share spent (0 while too
+    // few were recorded), the average gap between fights and the time since the last one
+    // (< 0 unknown). Facts for the Commander (PartyMemberFacts::manaNeedShare...).
+    struct RestNeedFacts
+    {
+        float manaShare = 0.0f;
+        float healthShare = 0.0f;
+        float fightManaShare = 0.0f;
+        float gapSec = -1.0f;
+        float sinceSec = -1.0f;
+    };
+    RestNeedFacts RestNeed() const;
+    // StartResting's lines for a new drink and a new food (shares): the Commander's
+    // (RestValue::DrinkBelowShare / EatBelowShare with a waiting pull's, PullPlanner::
+    // ReadyShares), from its last snapshot; without a Commander what the next fight takes.
+    struct RestLines
+    {
+        float drink = 0.0f;
+        float eat = 0.0f;
+    };
+    RestLines RestLinesNow() const;
     // Commander rest (BotActionType::Rest, Behaviors/Support/RestBehavior.h; the original eat and drink
     // is gone): eat when health is missing, drink when mana is, or keep sitting. False in
     // combat, while buffing, with a victim, or with nothing missing. More than 100 yd from the
@@ -694,9 +707,9 @@ public:
     Commander::RestTopUpState m_restTopUp;
     // Out of combat: when its work last cast (OutOfCombatWorkMs).
     uint32 m_outOfCombatWorkMs = 0;
-    // What its last fights cost in mana (Commander/Perception/Values/FightManaSpend.h), every
-    // tick in UpdateBody. Not saved: a new session starts from the place's default.
-    Commander::FightManaSpendState m_fightManaSpend;
+    // What its last fights cost (Commander/Perception/Values/FightSpend.h), every tick in
+    // UpdateBody. Not saved: a new session starts from the place's default.
+    Commander::FightSpendState m_fightSpend;
     // ClickRitualObject: the object it walked to (arrived when that walk is over, as near as
     // the path goes: an altar's centre is inside it).
     ObjectGuid m_ritualWalk;

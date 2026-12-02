@@ -22,8 +22,15 @@ namespace DamageIntake
         // Victims without a hit for KEEP_MS are removed every PRUNE_EVERY hits.
         uint32 const PRUNE_EVERY = 1000;
 
+        struct Total
+        {
+            uint64 sum = 0;
+            uint32 lastMs = 0;
+        };
+
         std::mutex s_lock;
         std::unordered_map<uint64, std::deque<Hit>> s_hits;
+        std::unordered_map<uint64, Total> s_totals;
         uint32 s_sincePrune = 0;
 
         void DropOld(std::deque<Hit>& hits, uint32 nowMs)
@@ -44,6 +51,9 @@ namespace DamageIntake
         std::deque<Hit>& hits = s_hits[key];
         DropOld(hits, nowMs);
         hits.push_back({ nowMs, damage });
+        Total& total = s_totals[key];
+        total.sum += damage;
+        total.lastMs = nowMs;
 
         if (++s_sincePrune >= PRUNE_EVERY)
         {
@@ -56,7 +66,21 @@ namespace DamageIntake
                 else
                     ++itr;
             }
+            for (auto itr = s_totals.begin(); itr != s_totals.end();)
+            {
+                if (WorldTimer::getMSTimeDiff(itr->second.lastMs, nowMs) > TOTAL_KEEP_MS)
+                    itr = s_totals.erase(itr);
+                else
+                    ++itr;
+            }
         }
+    }
+
+    uint64 TotalTaken(ObjectGuid victim)
+    {
+        std::lock_guard<std::mutex> guard(s_lock);
+        auto const found = s_totals.find(victim.GetRawValue());
+        return found == s_totals.end() ? 0 : found->second.sum;
     }
 
     Stats Query(ObjectGuid victim, uint32 nowMs)

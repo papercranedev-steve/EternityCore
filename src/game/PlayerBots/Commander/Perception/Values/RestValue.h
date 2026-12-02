@@ -23,15 +23,15 @@
  *            is Urgent and comes first). Others: their part of the fight while sitting,
  *            Value::ContributionPerSecAt(incoming) x seconds.
  * Members without the rates (players, no pool for drinking): nothing to rest.
- * Drinking starts only below DrinkBelowShare (the next fight's mana, below), eating below
- * START_SHARE.
+ * Drinking starts only below DrinkBelowShare, eating only below EatBelowShare (what the next
+ * fight takes, below); the one on runs to full.
  */
 
 #ifndef MANGOS_COMMANDER_REST_VALUE_H
 #define MANGOS_COMMANDER_REST_VALUE_H
 
 #include "Commander/Perception/Values/ManaWorth.h"
-#include "Commander/Perception/Values/FightManaSpend.h"
+#include "Commander/Perception/Values/FightSpend.h"
 
 namespace Commander
 {
@@ -42,29 +42,56 @@ namespace Commander
     {
         // Mana and health at or above this share count as full (resting ends at 100%).
         static constexpr float FULL_SHARE = 0.99f;
-        // A new food starts below this share only (user 2026-11-21: each sitting uses one up,
-        // a sip for the last few percent wastes it); the one on keeps going to full. Also the
-        // highest share a new drink starts below (DrinkStartShare).
+        // The highest share a new food or drink starts below (user 2026-11-21: each sitting
+        // uses one up, a sip for the last few percent wastes it); the one on goes to full.
         static constexpr float START_SHARE = 0.95f;
 
-        // A new drink (user 2026-11-24: casters drank after every open-world creature): when
-        // the mana left will not cover the next fight. Below FIGHTS_MARGIN x the average cost
-        // of the last fights in this kind of place (Values/FightManaSpend.h), once
-        // MIN_FIGHTS were recorded there; before that the place's default: open world
-        // OPEN_WORLD_DRINK_SHARE, dungeons and raids DUNGEON_DRINK_SHARE (user: 50% / 90%).
-        // Kept between MIN_DRINK_SHARE and START_SHARE. The drink on still runs to full.
+        // A new drink or food only when what is left will not cover the next fight (user
+        // 2026-11-24 for drinks: casters drank after every open-world creature; 2026-12-02 the
+        // same for food, and standing regeneration counted).
+        //  need   what the next fight takes: FIGHTS_MARGIN x the average of the last fights in
+        //         this kind of place (Values/FightSpend.h: mana spent; damage taken with no
+        //         heals, so the one hits land on eats to live through the next fight unhealed
+        //         and the others eat little), once MIN_FIGHTS were recorded there; before that
+        //         the place's default (open world / dungeons and raids: mana 50% / 90%, health
+        //         70% / 90%). Kept between the floor and START_SHARE.
+        //  start  need minus what standing regeneration brings until the next fight
+        //         (StandingSecBeforeFight), never below the floor: below the floor it always
+        //         rests (MANA_FLOOR_SHARE user 2026-12-02: one escape's mana left for a creature
+        //         walking by; HEALTH_FLOOR_SHARE: the damage dealers' line, a stray hit).
         static constexpr float OPEN_WORLD_DRINK_SHARE = 0.50f;
         static constexpr float DUNGEON_DRINK_SHARE = 0.90f;
+        static constexpr float OPEN_WORLD_EAT_SHARE = 0.70f;
+        static constexpr float DUNGEON_EAT_SHARE = 0.90f;
         static constexpr float FIGHTS_MARGIN = 1.5f;
         static constexpr uint32_t MIN_FIGHTS = 3;
-        static constexpr float MIN_DRINK_SHARE = 0.30f;
-        float DrinkStartShare(FightManaSpendState const& spend, bool dungeon);
+        static constexpr float MANA_FLOOR_SHARE = 0.20f;
+        static constexpr float HEALTH_FLOOR_SHARE = 0.70f;
+        float ManaNeedShare(FightSpend::Averages const& fights, bool dungeon);
+        float HealthNeedShare(FightSpend::Averages const& fights, bool dungeon);
 
-        // The share below which `member` drinks now: to full while drinking, else the higher
-        // of its own (PartyMemberFacts::drinkStartShare) and `pullReadyShare`, the mana a
-        // pull waiting for the party wants from it (PullPlanner::ReadyManaShare; 0 = none):
-        // the pull would wait for mana the bot did not drink otherwise.
-        float DrinkBelowShare(PartyMemberFacts const& member, float pullReadyShare);
+        // Seconds `member` still stands before the next fight: the average gap between its
+        // last fights here minus the time since the last one ended. Only with a real player
+        // leading (he starts the next fight when he wants, nobody waits for the bot's rest);
+        // a team of bots decides that itself and waits for its members (HuntAssigner, the
+        // pull's WaitReady): 0. 0 too while the gap is unknown.
+        float StandingSecBeforeFight(WorldModel const& world, PartyMemberFacts const& member);
+        float DrinkStartShare(WorldModel const& world, PartyMemberFacts const& member);
+        float EatStartShare(WorldModel const& world, PartyMemberFacts const& member);
+
+        // What a pull waiting for the party wants from a member (PullPlanner::ReadyShares;
+        // 0 = nothing): it drinks and eats up to that too, the pull would wait for mana and
+        // health it did not rest for otherwise.
+        struct Ready
+        {
+            float mana = 0.0f;
+            float health = 0.0f;
+        };
+
+        // The share below which `member` drinks / eats now: to full while the drink / food is
+        // on, else the higher of its start share and the pull's.
+        float DrinkBelowShare(WorldModel const& world, PartyMemberFacts const& member, float pullReadyShare);
+        float EatBelowShare(WorldModel const& world, PartyMemberFacts const& member, float pullReadyShare);
 
         struct Worth
         {
@@ -81,9 +108,9 @@ namespace Commander
         };
 
         // `planned`: the pull's estimate (sec 0 = none), used while no damage comes in yet.
-        // `pullReadyShare`: DrinkBelowShare's.
+        // `ready`: DrinkBelowShare's and EatBelowShare's.
         Worth Of(WorldModel const& world, PartyMemberFacts const& member, ManaWorth::Fight const& planned,
-                 float pullReadyShare);
+                 Ready const& ready);
 
         // Seconds eating and drinking from `health` and `mana` to full take: the longer of the
         // two (both run at once). Eating assumed allowed.

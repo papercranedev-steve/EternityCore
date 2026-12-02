@@ -159,8 +159,8 @@ bool TeamBotAI::UpdateBody()
 {
     PublishGearRole();
 
-    // What its fights cost in mana, for when it drinks (Commander/Perception/Values/FightManaSpend.h).
-    Commander::FightManaSpend::Update(me, m_fightManaSpend);
+    // What its fights cost, for when it drinks and eats (Commander/Perception/Values/FightSpend.h).
+    Commander::FightSpend::Update(me, m_fightSpend);
 
     // Dropping down on the leader's trail: a cast (buff, heal) would stop the fall in the air.
     // Flying back from a knockback: likewise.
@@ -1378,14 +1378,14 @@ bool TeamBotAI::StartResting()
     if (IsRestPending())
         return true;
 
-    // A new food only below RestValue::START_SHARE (user 2026-11-21: each sitting uses one up;
-    // a sip for the last few percent wastes it), a new drink only below what the next fight
-    // needs (RestValue::DrinkBelowShare, user 2026-11-24). The one on runs to full.
-    float const start = Commander::RestValue::START_SHARE;
+    // A new food or drink only below what the next fight takes (RestValue::EatBelowShare /
+    // DrinkBelowShare, users 2026-11-21, 2026-11-24, 2026-12-02: each sitting uses one up).
+    // The one on runs to full.
+    RestLines const lines = RestLinesNow();
     bool const startEat = needToEat && !ActiveRest(Kind::Food) &&
-        float(me->GetHealth()) < float(me->GetMaxHealth()) * start;
+        float(me->GetHealth()) < float(me->GetMaxHealth()) * lines.eat;
     bool const startDrink = needToDrink && !ActiveRest(Kind::Drink) &&
-        float(me->GetPower(POWER_MANA)) < float(me->GetMaxPower(POWER_MANA)) * DrinkBelowShareNow();
+        float(me->GetPower(POWER_MANA)) < float(me->GetMaxPower(POWER_MANA)) * lines.drink;
 
     // In a form nothing is eaten (bag items are refused shapeshifted, HandleUseItemOpcode; the
     // free food went down in bear form until 2026-11-27): out of it first, for eating only
@@ -1457,30 +1457,39 @@ bool TeamBotAI::StepOffWallToRest()
     return true;
 }
 
-float TeamBotAI::DrinkStartShare() const
+TeamBotAI::RestNeedFacts TeamBotAI::RestNeed() const
 {
-    return Commander::RestValue::DrinkStartShare(m_fightManaSpend, me->GetMap()->IsDungeon());
+    namespace RV = Commander::RestValue;
+    bool const dungeon = me->GetMap()->IsDungeon();
+    Commander::FightSpend::Averages const fights =
+        Commander::FightSpend::Average(m_fightSpend, dungeon, RV::MIN_FIGHTS);
+    RestNeedFacts n;
+    n.manaShare = RV::ManaNeedShare(fights, dungeon);
+    n.healthShare = RV::HealthNeedShare(fights, dungeon);
+    n.fightManaShare = fights.known ? fights.mana : 0.0f;
+    n.gapSec = fights.known ? fights.gapSec : -1.0f;
+    n.sinceSec = Commander::FightSpend::SinceFightSec(m_fightSpend, dungeon, WorldTimer::getMSTime());
+    return n;
 }
 
-float TeamBotAI::FightManaShare() const
+TeamBotAI::RestLines TeamBotAI::RestLinesNow() const
 {
-    float share = 0.0f;
-    if (!Commander::FightManaSpend::Average(m_fightManaSpend, me->GetMap()->IsDungeon(),
-                                            Commander::RestValue::MIN_FIGHTS, share))
-        return 0.0f;
-    return share;
-}
-
-float TeamBotAI::DrinkBelowShareNow() const
-{
-    // The same share RestBehavior proposed the rest by (RestValue::Of), from this tick's
-    // facts: its own (DrinkStartShare, not the snapshot's) and a waiting pull's.
-    float pullShare = 0.0f;
+    // The same lines RestBehavior proposed the rest by (RestValue::Of): the snapshot's facts
+    // and a waiting pull's.
     if (sCommanderMgr.IsEnabled())
         if (std::shared_ptr<Commander::PartyCommander> commander = sCommanderMgr.FindCommander(me))
-            if (Commander::PartyMemberFacts const* self = commander->GetWorld().FindMember(me->GetObjectGuid()))
-                pullShare = Commander::PullPlanner::ReadyManaShare(commander->GetPlan().pull, *self);
-    return std::max(DrinkStartShare(), pullShare);
+        {
+            Commander::WorldModel const& world = commander->GetWorld();
+            if (Commander::PartyMemberFacts const* self = world.FindMember(me->GetObjectGuid()))
+            {
+                Commander::RestValue::Ready const ready =
+                    Commander::PullPlanner::ReadyShares(commander->GetPlan().pull, *self);
+                return { Commander::RestValue::DrinkBelowShare(world, *self, ready.mana),
+                         Commander::RestValue::EatBelowShare(world, *self, ready.health) };
+            }
+        }
+    RestNeedFacts const need = RestNeed();
+    return { need.manaShare, need.healthShare };
 }
 
 bool TeamBotAI::IsRestPending() const
@@ -2487,7 +2496,7 @@ bool TeamBotAI::HoldsFormForRest()
         return true;
     }
     bool const eatToStart = FoodHealthPerSec() > 0.0f &&
-        float(me->GetHealth()) < float(me->GetMaxHealth()) * Commander::RestValue::START_SHARE;
+        float(me->GetHealth()) < float(me->GetMaxHealth()) * RestLinesNow().eat;
     bool const paused = m_formRest.pauseSinceMs &&
         WorldTimer::getMSTimeDiff(m_formRest.pauseSinceMs, now) < FORM_REST_LEAVE_PAUSE_MS;
     if (!eatToStart || paused)

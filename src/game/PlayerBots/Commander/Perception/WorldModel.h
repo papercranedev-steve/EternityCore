@@ -807,12 +807,21 @@ namespace Commander
         // Bots with a mana pool: mana per second their drink restores (TeamBotAI::DrinkManaPerSec),
         // on top of manaRegen. Perception/Values/RestValue.h.
         float drinkManaPerSec = 0.0f;
-        // Bots: the mana share a new drink starts below, by what their last fights here cost
-        // (TeamBotAI::DrinkStartShare, RestValue::DrinkStartShare).
-        float drinkStartShare = 0.0f;
+        // Bots: the mana and health shares the next fight takes, by what their last fights
+        // here cost (RestValue::ManaNeedShare / HealthNeedShare; TeamBotAI::RestNeed). The
+        // shares a new drink / food starts below: RestValue::DrinkStartShare / EatStartShare.
+        float manaNeedShare = 0.0f;
+        float healthNeedShare = 0.0f;
         // Bots: the average mana share their last fights in this kind of place cost (net,
-        // FightManaSpend::Average); 0 = not enough fights recorded yet.
+        // FightSpend::Average); 0 = not enough fights recorded yet.
         float fightManaShare = 0.0f;
+        // Bots: the average seconds between their last fights here (FightSpend), and the
+        // seconds since the last one ended; < 0 unknown.
+        float fightGapSec = -1.0f;
+        float sinceFightSec = -1.0f;
+        // Players: health regenerated per second by itself out of combat (HealthRegen::
+        // OutOfCombat natural; 0 in combat).
+        float healthRegen = 0.0f;
         float foodHealthPerSec = 0.0f;  // bots: health per second their food restores
         bool drinking = false;      // bots: the drink is on (TeamBotAI::IsDrinking)
         // Bots: something to drink in the bags (or the free drink, TeamBotAI::NextRest), or the
