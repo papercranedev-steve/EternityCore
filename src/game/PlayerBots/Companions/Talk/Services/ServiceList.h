@@ -21,7 +21,7 @@ namespace Talk
     std::unique_ptr<Service> MakeTeamService();
     // 主动开怪 / 被动开怪: the player's pull stance for his party (Commander PullStance.h). Anyone.
     std::unique_ptr<Service> MakePullStanceService();
-    // "让我看看你的包": the inspect window with his bags (Gates ManageBags).
+    // "让我看看你的包": the inspect window with his bags (Gates ViewBags; changing them: ManageBags).
     std::unique_ptr<Service> MakeBagsService();
     // His sheet, talents, quest log (addon windows). Anyone.
     std::unique_ptr<Service> MakeLookService();

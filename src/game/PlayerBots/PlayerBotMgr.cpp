@@ -2039,7 +2039,10 @@ bool ChatHandler::HandlePartyBotUnequipCommand(char* args)
 // Replies are system messages in a machine readable form, ';' separated:
 //   PBINV;<name>;BEGIN
 //   PBINV;<name>;B;<bag 0-4>;<size>;<id:count|0>,...   (bag 0 = backpack)
+//   PBINV;<name>;M;<copper>;<may take 0/1>;<affinity it takes>
+//   PBINV;<name>;R;<may manage 0/1>;<affinity it takes>   (below: the addon only shows the bags)
 //   PBINV;<name>;END
+// `.partybot bags` needs the ViewBags gate, every command that changes his bags ManageBags.
 //   PBOK;<name>;equip;<itemId>
 //   PBOK;<name>;unequip;<itemId>;<mailed 0/1>
 //   PBERR;<name>;<code>[;<detail>]
@@ -2200,7 +2203,7 @@ bool ChatHandler::HandlePartyBotBagsCommand(char* args)
 {
     std::string name;
     Player* pBot = ExtractPartyBotTarget(&args, name);
-    if (!pBot || !PartyBotGateAllows(pBot, name, uint8(Companions::Gates::Gate::ManageBags)))
+    if (!pBot || !PartyBotGateAllows(pBot, name, uint8(Companions::Gates::Gate::ViewBags)))
         return false;
 
     SendPartyBotInventory(pBot);
@@ -2221,6 +2224,11 @@ void ChatHandler::SendPartyBotInventory(Player const* pBot)
     Companions::Gates::Gate const takeMoney = Companions::Gates::Gate::TakeMoney;
     PSendSysMessage("PBINV;%s;M;%u;%u;%u", name, pBot->GetMoney(),
         uint32(Companions::Gates::Allows(pBot->GetGUIDLow(), takeMoney)), Companions::Gates::Of(takeMoney).affinity);
+
+    // Whether the player may change them (ManageBags); before that the addon only shows them.
+    Companions::Gates::Gate const manage = Companions::Gates::Gate::ManageBags;
+    PSendSysMessage("PBINV;%s;R;%u;%u", name,
+        uint32(Companions::Gates::Allows(pBot->GetGUIDLow(), manage)), Companions::Gates::Of(manage).affinity);
 
     PSendSysMessage("PBINV;%s;END", name);
 }

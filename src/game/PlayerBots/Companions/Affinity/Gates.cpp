@@ -18,7 +18,8 @@ namespace Companions
             std::vector<Info> const g_gates = {
                 { Gate::TradeBasics,   6,   0,       true,  "trade" },
                 { Gate::TradeAnything, 15,  0,       true,  "tradeany" },
-                { Gate::ManageBags,    22,  0,       true,  "bags" },
+                { Gate::ViewBags,      15,  0,       true,  "viewbags" },   // (user 2026-12-03: with trading anything)
+                { Gate::ManageBags,    20,  0,       true,  "bags" },
                 { Gate::WarlockSummon, 25,  WARLOCK, true,  "summon" },
                 { Gate::Crafting,      30,  0,       true,  "craft" },
                 { Gate::MagePortal,    45,  MAGE,    true,  "portal" },

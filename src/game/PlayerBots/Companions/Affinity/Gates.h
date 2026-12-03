@@ -27,7 +27,8 @@ namespace Companions
         {
             TradeBasics,    // gold, food, drink, gear better than what it wears, a bigger bag
             TradeAnything,  // any item (a lockbox for a rogue too)
-            ManageBags,
+            ViewBags,       // the player sees its bags (the addon's panels), changes nothing
+            ManageBags,     // the player moves, equips, hands over its items
             WarlockSummon,
             Crafting,       // with the player's materials
             MagePortal,

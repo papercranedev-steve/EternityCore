@@ -17,7 +17,7 @@ namespace Talk
 
             void Offer(Context const& ctx, std::vector<Option>& out) const override
             {
-                if (!Gates::Allows(ctx.bot->GetGUIDLow(), Gates::Gate::ManageBags))
+                if (!Gates::Allows(ctx.bot->GetGUIDLow(), Gates::Gate::ViewBags))
                     return;
                 Option option;
                 option.id = Key();
