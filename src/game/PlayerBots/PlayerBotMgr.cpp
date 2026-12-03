@@ -26,6 +26,7 @@
 #include "Shared/ArtisanTrainers.h"
 #include "Shared/GearSources.h"
 #include "Shared/QuestOverrides.h"
+#include "Shared/QuestAreaTriggers.h"
 #include "Shared/QuestRules.h"
 #include "Shared/ClassQuestChains.h"
 #include "Shared/I18n.h"
@@ -173,6 +174,8 @@ void PlayerBotMgr::Load()
     // The addon's messages (Shared/AddonChannel): what is on the player's screen.
     BotShared::Gaze::Load();
     BotShared::QuestOverrides::Load();
+    // Exploration and event quests: the area triggers a bot's missing client would send.
+    BotShared::QuestAreaTriggers::Load();
     // Mirror quests of class quests (companions' quests in the player's log), before anyone logs in.
     static bool mirrorsBuilt = false;
     if (!mirrorsBuilt)

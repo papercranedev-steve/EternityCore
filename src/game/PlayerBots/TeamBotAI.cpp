@@ -464,6 +464,9 @@ bool TeamBotAI::UpdateFrameHands(uint32 diff)
     Commander::Landing::Update(this, m_landing);
     // Commander melee stance's chase: does it stand where it cannot hit (ChaseStallMs).
     WatchChase();
+    // The client's area trigger message for the quests it holds (own CHECK_MS inside).
+    if (m_initialized)
+        BotShared::QuestAreaTriggers::Update(me, m_questAreaTriggers);
 
     // Warrior stance swap (DoCastWithStance): cast the spell as soon as the stance is up, every
     // frame, so the bot stays in the other stance for one spell update instead of a bot interval.

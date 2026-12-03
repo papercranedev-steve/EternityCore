@@ -44,6 +44,7 @@
 #include "Commander/Behaviors/Support/RestTopUp.h"
 #include "Commander/Perception/Values/FightSpend.h"
 #include "Shared/FoodAndDrink.h"
+#include "Shared/QuestAreaTriggers.h"
 #include <map>
 #include <memory>
 
@@ -114,6 +115,8 @@ public:
     // JumpCast, TrailFollow, Landing), the stance swap's spell, and the wake-up when a cast or
     // the global cooldown ends. True: the stance swap cast this frame, nothing else this frame.
     bool UpdateFrameHands(uint32 diff);
+    // The quest area triggers the bot walked into (Shared/QuestAreaTriggers, from UpdateFrameHands).
+    BotShared::QuestAreaTriggers::State m_questAreaTriggers;
 
     // The commanded bot update in three steps; the subclass's UpdateAI puts its own life
     // (following, errands, a population bot's routine) between them:
