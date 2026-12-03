@@ -1199,6 +1199,8 @@ class Player final: public Unit
         void SendQuestConfirmAccept(Quest const* pQuest, Player const* pReceiver) const;
         void SendPushToPartyResponse(Player const* pPlayer, uint8 msg) const;
         void SendQuestUpdateAddItem(Quest const* pQuest, uint32 item_idx, uint32 current, uint32 count);
+        // Item progress in the quest log field (the modern client via HermesProxy reads it there).
+        void SetQuestSlotItemCounter(Quest const* pQuest, uint32 item_idx, uint32 count);
         void SendQuestUpdateAddCreatureOrGo(Quest const* pQuest, ObjectGuid guid, uint32 creatureOrGO_idx, uint32 count);
 
         auto const& GetQuestShareInfo() const { return m_questShareInfo; }

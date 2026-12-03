@@ -13926,6 +13926,8 @@ void Player::AdjustQuestReqItemCount(Quest const* pQuest, QuestStatusData& quest
 
                 questStatusData.m_itemcount[i] = std::min(curItemCount, reqItemCount);
                 if (questStatusData.uState != QUEST_NEW) questStatusData.uState = QUEST_CHANGED;
+                // at login and at accept: the quest log field starts at 0
+                SetQuestSlotItemCounter(pQuest, i, questStatusData.m_itemcount[i]);
             }
         }
     }
@@ -14079,6 +14081,7 @@ void Player::ItemRemovedQuestCheck(uint32 entry, uint32 count)
                     q_status.m_itemcount[j] = newItemCount;
                     if (q_status.uState != QUEST_NEW)
                         q_status.uState = QUEST_CHANGED;
+                    SetQuestSlotItemCounter(qInfo, j, newItemCount);
                     IncompleteQuest(questid);
                 }
                 break;
@@ -14557,16 +14560,22 @@ void Player::SendQuestUpdateAddItem(Quest const* pQuest, uint32 item_idx, uint32
         GetSession()->SendPacket(std::move(packet));
 
         // Update player field and fire UNIT_QUEST_LOG_CHANGED for self for the current batch
-        uint16 slot = FindQuestSlot(pQuest->GetQuestId());
-        if (slot < MAX_QUEST_LOG_SIZE) {
-            // item counters are stored after the creature or GO counters within the same quest slot
-            uint8 counterIdx = uint8(item_idx + pQuest->GetReqCreatureOrGOcount());
-            if (counterIdx < QUEST_OBJECTIVES_COUNT)
-                SetQuestSlotCounter(slot, counterIdx, uint8(current + batchCount));
-        }
+        SetQuestSlotItemCounter(pQuest, item_idx, current + batchCount);
 
         count -= batchCount;
+        current += batchCount;
     }
+}
+
+void Player::SetQuestSlotItemCounter(Quest const* pQuest, uint32 item_idx, uint32 count)
+{
+    uint16 const slot = FindQuestSlot(pQuest->GetQuestId());
+    if (slot >= MAX_QUEST_LOG_SIZE)
+        return;
+    // item counters are stored after the creature or GO counters within the same quest slot
+    uint32 const counterIdx = item_idx + pQuest->GetReqCreatureOrGOcount();
+    if (counterIdx < QUEST_OBJECTIVES_COUNT)
+        SetQuestSlotCounter(slot, uint8(counterIdx), uint8(std::min(count, 63u)));  // 6 bits
 }
 
 void Player::SendQuestUpdateAddCreatureOrGo(Quest const* pQuest, ObjectGuid guid, uint32 creatureOrGO_idx, uint32 count)
