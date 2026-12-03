@@ -78,8 +78,10 @@
  *            (distance - HEAL_RANGE) x PATH_FACTOR / run speed, at most H). Another tank takes
  *            most damage and counts the most.
  *   enemies  Exposure::LossAt (Perception/Values/Exposure.h, shared with the ranged stance):
- *            for every enemy not hitting the healer TURN_CHANCE x (HitLoss + LostAction) over
- *            the seconds an enemy that turns to the healer gets before the tank takes it back.
+ *            for every enemy not hitting the healer TURN_CHANCE x (the death penalty x the
+ *            chance it kills the healer before it is taken back, by how many seconds the
+ *            healer lasts + its run there; + LostAction while it is on the healer). Since
+ *            2026-12-03 the health of hits it survives is not counted.
  * Before: yards with made-up weights (-1 per yd walk, +4 per member in range, tanks x3,
  * +0.5 per yd of enemy gap up to 20).
  *   sight    (in the fight, cells that see the anchor; 2026-11-14, stockade-20261114-224312:

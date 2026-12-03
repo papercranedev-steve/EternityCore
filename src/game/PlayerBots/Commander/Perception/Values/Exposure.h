@@ -4,10 +4,20 @@
  * ranged stance modules, so both price "too close" the same way.
  *
  * An enemy that turns to the member (it gets aggro: a heal's threat, an overpull) reaches it
- * after gap / ENEMY_RUN_SPEED seconds; the tank takes it back within MAX_GAIN_SEC. The member
- * is exposed for max(0, MAX_GAIN_SEC - gap / ENEMY_RUN_SPEED) seconds:
- *   Loss = TURN_CHANCE x (Value::HitLoss(enemy, member, exposed) + Value::LostAction(member, exposed))
- * (hits taken and casts pushed back or stopped meanwhile). gap = to the enemy's edge.
+ * after arrival = gap / ENEMY_RUN_SPEED seconds (gap = to the enemy's edge):
+ *   Loss = TURN_CHANCE x (DeathPenalty(member) x DeathChance + Value::LostAction(member, exposed))
+ *  - exposed = max(0, MAX_GAIN_SEC - arrival): the usual case, the tank takes it back within
+ *    MAX_GAIN_SEC; the member's casts are pushed back or stopped meanwhile.
+ *  - DeathChance = clamp(1 - (arrival + survive) / reclaim, 0, 1) (user 2026-12-03: "a few hits
+ *    kill me: stand farthest; five or six: stand and cast"). survive = (health + absorbs) /
+ *    (what hits the member now + this enemy); reclaim = min(RECLAIM_WORST_SEC, the enemy's time
+ *    to die): the time until someone takes it back, the member gets away or it dies, taken as
+ *    anything up to that (other duties may fail). The farther the spot, the later it arrives:
+ *    the less sturdy the member, the more each yard back is worth.
+ * The health the hits take is not counted (until 2026-12-03 Value::HitLoss over `exposed`):
+ * a hit it survives is healed or drunk back, and in a small party it outweighed the member's
+ * whole action (open world: a mage walked to 21 yd from one mob fighting the player before its
+ * first cast).
  * Moved here from HealerStanceBehavior (its SpotLoss "enemies" term, step E).
  */
 
@@ -24,9 +34,18 @@ namespace Exposure
     float const TURN_CHANCE = 0.5f;         // an enemy turns to the member within the horizon
     float const ENEMY_RUN_SPEED = 7.0f;
     float const MAX_GAIN_SEC = 3.0f;
+    // Longest an enemy that turned stays on the member (header DeathChance): about six melee
+    // hits (user 2026-12-03 estimate, not measured).
+    float const RECLAIM_WORST_SEC = 12.0f;
 
     // Gap from `p` to the edge of `e`, 2D.
     float Gap(EnemyFacts const& e, Position3 const& p);
+
+    // Seconds `member` lives once `e` hits it too, with what hits it now (header).
+    float SurviveSec(WorldModel const& world, PartyMemberFacts const& member, EnemyFacts const& e);
+
+    // `e` at `gapYd` turns to `member`: the chance it dies before `e` is taken back (header).
+    float DeathChance(WorldModel const& world, PartyMemberFacts const& member, EnemyFacts const& e, float gapYd);
 
     // One enemy at `gapYd` (header).
     float Loss(WorldModel const& world, PartyMemberFacts const& member, EnemyFacts const& e, float gapYd);

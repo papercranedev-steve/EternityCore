@@ -23,7 +23,9 @@
  *    a walk longer than that never went, library-20261115-220153). Then the best cell that
  *    passes the live checks.
  *  - otherwise: loss here = Exposure::LossAt(here) (Perception/Values/Exposure.h, the enemies
- *    that fight someone else turning to the bot; the walk here is 0). A cell is taken when its
+ *    that fight someone else turning to the bot: the chance one kills it before it is taken
+ *    back, so a sturdy bot stays and casts and a fragile one stands back, user 2026-12-03,
+ *    plus its casts pushed back; the walk here is 0). A cell is taken when its
  *    loss (SpotCost::Walk + Exposure::LossAt) is lower by more than SpotCost::Walk(
  *    MOVE_MARGIN_SEC): tier Assigned, benefit = the exposure saved, cost = the walk. So the bot
  *    stands back as far as the walk is worth it, with no distance lines (the 12 / 14 yd lines
