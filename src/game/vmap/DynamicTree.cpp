@@ -166,6 +166,23 @@ struct DynamicTreeIntersectionCallback
     bool didHit() const { return did_hit; }
 };
 
+// Only doors and gates (GameObjectModel::blocksWalk): the walls the navmesh does not know.
+struct DynamicTreeWalkBlockCallback
+{
+    bool did_hit;
+    DynamicTreeWalkBlockCallback() : did_hit(false) {}
+    bool operator()(const G3D::Ray& r, GameObjectModel const& obj, float& distance, bool stopAtFirst, bool ignoreM2Model)
+    {
+        if (!obj.blocksWalk())
+            return false;
+        const bool hit = obj.intersectRay(r, distance, stopAtFirst, ignoreM2Model);
+        if (hit)
+            did_hit = true;
+        return stopAtFirst && hit;
+    }
+    bool didHit() const { return did_hit; }
+};
+
 struct DynamicTreeIntersectionCallback_WithLogger
 {
     bool did_hit;
@@ -274,6 +291,29 @@ bool DynamicMapTree::getObjectHitPos(Vector3 const& pPos1, Vector3 const& pPos2,
         result = false;
     }
     return result;
+}
+
+bool DynamicMapTree::getWalkBlockHitPos(Vector3 const& pPos1, Vector3 const& pPos2, Vector3& pResultHitPos, float pModifyDist) const
+{
+    float const maxDist = (pPos2 - pPos1).magnitude();
+    MANGOS_ASSERT(maxDist < std::numeric_limits<float>::max());
+    pResultHitPos = pPos2;
+    if (maxDist < 1e-10f || pPos1 == pPos2)
+        return false;
+    Vector3 const dir = (pPos2 - pPos1) / maxDist;
+    G3D::Ray ray(pPos1, dir);
+    float dist = maxDist;
+    DynamicTreeWalkBlockCallback callback;
+    impl.intersectRay(ray, callback, dist, pPos2, false /*stopAtFirst*/, false);
+    if (!callback.didHit())
+        return false;
+    // (as getObjectHitPos: pModifyDist < 0 stops that much before the hit, not behind the start)
+    pResultHitPos = pPos1 + dir * dist;
+    if (pModifyDist < 0)
+        pResultHitPos = (pResultHitPos - pPos1).magnitude() > -pModifyDist ? pResultHitPos + dir * pModifyDist : pPos1;
+    else
+        pResultHitPos = pResultHitPos + dir * pModifyDist;
+    return true;
 }
 
 bool DynamicMapTree::isInLineOfSight(float x1, float y1, float z1, float x2, float y2, float z2, bool ignoreM2Model) const

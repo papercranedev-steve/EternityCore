@@ -3472,6 +3472,12 @@ bool Map::GetDynamicObjectHitPos(Movement::Vector3 start, Movement::Vector3 end,
     return m_dynamicTree.getObjectHitPos(start, end, out, finalDistMod);
 }
 
+bool Map::GetDoorHitPos(Movement::Vector3 start, Movement::Vector3 end, Movement::Vector3 &out, float finalDistMod) const
+{
+    std::shared_lock<std::shared_timed_mutex> lock(m_dynamicTreeLock);
+    return m_dynamicTree.getWalkBlockHitPos(start, end, out, finalDistMod);
+}
+
 float Map::GetDynamicTreeHeight(float x, float y, float z, float maxSearchDist) const
 {
     std::shared_lock<std::shared_timed_mutex> lock(m_dynamicTreeLock);

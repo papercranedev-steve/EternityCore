@@ -37,6 +37,8 @@ class GameObject;
 class GameObjectModel
 {
         bool collision_enabled;
+        // A door or gate: the only gameobjects a player bot's path stops at (PathInfo::CutPathWithDynamicLoS).
+        bool blocks_walk;
         G3D::AABox iBound;
         G3D::Matrix3 iInvRot;
         G3D::Vector3 iPos;
@@ -45,7 +47,7 @@ class GameObjectModel
         float iScale;
         std::shared_ptr<VMAP::WorldModel> iModel;
 
-        GameObjectModel() : collision_enabled(false), iInvScale(0), iScale(0), iModel(nullptr) {}
+        GameObjectModel() : collision_enabled(false), blocks_walk(false), iInvScale(0), iScale(0), iModel(nullptr) {}
         bool initialize(GameObject const* const pGo, GameObjectDisplayInfoEntry const* pDisplayInfo);
 
     public:
@@ -60,6 +62,7 @@ class GameObjectModel
         /** Enables\disables collision. */
         void disable() { collision_enabled = false;}
         void enable(bool enabled) { collision_enabled = enabled;}
+        bool blocksWalk() const { return blocks_walk; }
 
         bool intersectRay(G3D::Ray const& ray, float& MaxDist, bool StopAtFirstHit, bool ignoreM2Model) const;
 

@@ -68,6 +68,10 @@ bool PathInfo::calculate(Vector3 const& start, Vector3 dest, bool forceDest, boo
     // The navmesh does not know gameobjects: a client is stopped by a closed door (or any
     // gameobject with collision on), a player bot walked through it (Stratholme's gates).
     // Bots stop in front of it like a client; pets do the same in TargetedMovementGenerator.
+    // Fix: at every gameobject, the mage that touched something by Sergeant Major Germaine
+    // (Ironforge) got a 0 yd path to the north and west, every time: the follow never started
+    // and he stood there. The navmesh leads through these objects, so a stop there has no way
+    // around; only closed doors and gates stop a bot (GameObjectModel::blocksWalk).
     if (StopsAtGameObjects() && m_pathPoints.size() >= 2)
         CutPathWithDynamicLoS();
     return calculated;
@@ -1140,7 +1144,7 @@ void PathInfo::CutPathWithDynamicLoS()
         start.z += 1.0f;
         end.z += 1.0f;
 
-        if (m_sourceUnit->GetMap()->GetDynamicObjectHitPos(start, end, out, -0.1f))
+        if (m_sourceUnit->GetMap()->GetDoorHitPos(start, end, out, -0.1f))
         {
             out.z -= 1.0f;
             m_pathPoints[i] = out;

@@ -98,6 +98,9 @@ bool GameObjectModel::initialize(GameObject const* const pGo, GameObjectDisplayI
     name = it->second.name;
     iPos = Vector3(pGo->GetPositionX(), pGo->GetPositionY(), pGo->GetPositionZ());
     collision_enabled = true;
+    // (the navmesh knows the static world, not gameobjects: a bot stopped at a mailbox or a
+    // crate it touched had no way around it and stood there; a closed door it must not pass)
+    blocks_walk = pGo->GetGoType() == GAMEOBJECT_TYPE_DOOR;
     iScale = pGo->GetObjectScale();
     iInvScale = 1.f / iScale;
 
