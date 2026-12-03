@@ -19,6 +19,7 @@ namespace Requests
             { Intent::Artisan,      "artisan",   30 * SEC,  0,          0 },
             { Intent::Supply,       "supply",    30 * SEC,  0,          0 },
             { Intent::Departure,    "leave",     20 * SEC,  0,          0 },
+            { Intent::Fare,         "fare",      30 * SEC,  0,          0 },
             { Intent::Summon,       "summon",    60 * SEC,  0,          0 },
             { Intent::QuestOffer,   "questoffer", 30 * SEC, 0,          0 },
             // (the pull stance remembers the answer per area / pack itself)

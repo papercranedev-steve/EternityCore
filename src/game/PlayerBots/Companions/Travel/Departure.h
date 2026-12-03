@@ -1,8 +1,8 @@
 /*
  * Companions, travel: the player leaves the team by hearthstone (or any spell that teleports
- * himself: a mage's Teleport, Astral Recall) or a flight path, and one of the party asks "shall
- * we wait here?" (design .kiro/docs/2026-11-21-companion-talk.md §4; agent suggestion written
- * into the doc: only those two ways of leaving, the whole party stays).
+ * himself: a mage's Teleport, Astral Recall), and one of the party asks "shall we wait here?"
+ * (design .kiro/docs/2026-11-21-companion-talk.md §4; the whole party stays). A flight path is
+ * no longer asked about: the party flies after him (Companions/Travel/FlyAlong, user 2026-12-03).
  *
  * One bot of the party asks (the first party bot of the group next to him), once per departure
  * (again only after he was back with it). "Wait here" (or no answer) puts every party bot of the

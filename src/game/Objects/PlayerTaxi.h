@@ -70,6 +70,9 @@ public:
     void SetDiscount(float discount) { m_discount = discount; }
     uint32 GetTaxiSource() const { return m_TaxiDestinations.empty() ? 0 : m_TaxiDestinations.front(); }
     uint32 GetTaxiDestination() const { return m_TaxiDestinations.size() < 2 ? 0 : m_TaxiDestinations[1]; }
+    // The nodes still ahead, the first where the current hop started (PlayerBots: a party bot
+    // takes the same flight as its leader, Companions/Travel/FlyAlong).
+    std::deque<uint32> const& GetTaxiDestinations() const { return m_TaxiDestinations; }
     uint32 GetCurrentTaxiPath() const;
     uint32 GetCurrentTaxiCost() const;
     uint32 NextTaxiDestination()

@@ -1214,8 +1214,8 @@ void PartyBotAI::UpdateAI(uint32 const diff)
     if (!staying && m_waitAround.nextActMs)
         Life::Pastimes::WaitAround::End(me, m_waitAround);
 
-    // He leaves by hearthstone or flight path: shall we wait? A waiting warlock: shall I summon
-    // you back? (before the taxi wait below: the question comes as he takes off)
+    // He leaves by hearthstone or a teleport: shall we wait? A waiting warlock: shall I summon
+    // you back?
     // (his hearthstone, ours bound at his inn: home together, before anyone asks)
     Companions::HearthAlong::Update(me, pLeader, m_hearthAlong, staying, PersonalityTags());
     Companions::Departure::Update(me, pLeader, m_departure, staying, PersonalityTags());
@@ -1226,6 +1226,11 @@ void PartyBotAI::UpdateAI(uint32 const diff)
         Companions::SummonOffer::Update(me, pLeader, m_summonOffer, staying, PersonalityTags());
     // "clear the wolves around here?" when the pull stance wants to know (the tank asks).
     Companions::PullQuestion::Update(this, pLeader, m_pullQuestion, PersonalityTags());
+
+    // He takes a flight path: it flies after him (asking for the fare when short); in the air
+    // nothing else runs (before the taxi wait below, which would stop its own flight).
+    if (Companions::FlyAlong::Update(me, pLeader, m_flyAlong, staying, PersonalityTags()))
+        return;
 
     // (a bot waiting somewhere else does not care how the leader travels)
     if (pLeader->IsTaxiFlying() && !staying)

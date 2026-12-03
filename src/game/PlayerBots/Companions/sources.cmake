@@ -54,6 +54,8 @@ set(COMPANIONS_SRCS
   ${COMPANIONS_DIR}/Travel/HomeBind.cpp
   ${COMPANIONS_DIR}/Travel/HearthAlong.h
   ${COMPANIONS_DIR}/Travel/HearthAlong.cpp
+  ${COMPANIONS_DIR}/Travel/FlyAlong.h
+  ${COMPANIONS_DIR}/Travel/FlyAlong.cpp
   ${COMPANIONS_DIR}/Talk/TalkService.h
   ${COMPANIONS_DIR}/Talk/Talk.h
   ${COMPANIONS_DIR}/Talk/Talk.cpp

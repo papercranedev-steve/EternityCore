@@ -27,8 +27,10 @@ namespace Requests
                         // its asks itself)
         Supply,         // "shall I make you water / a healthstone?", "can you make us water?"
                         // (Life/Errands/GiveProvisions, AskProvisions; they keep their own quiet)
-        Departure,      // "you are leaving (hearthstone, flight path): shall we wait here?"
+        Departure,      // "you are leaving (hearthstone, a teleport): shall we wait here?"
                         // (Companions/Travel/Departure; once per departure)
+        Fare,           // "I'm short of the flight's fare: lend me some?" (Companions/Travel/FlyAlong;
+                        // once per take-off)
         Summon,         // "shall I summon you back?" (Companions/Travel/SummonOffer; once per departure)
         QuestOffer,     // "you can't take this quest here: shall I?" (Life/Errands/QuestOffer; keeps
                         // its own quiet per quest)

@@ -56,6 +56,7 @@
 #include "Companions/Travel/Departure.h"
 #include "Companions/Fight/PullQuestion.h"
 #include "Companions/Travel/HearthAlong.h"
+#include "Companions/Travel/FlyAlong.h"
 #include "Companions/Travel/SummonOffer.h"
 #include "Life/Errands/Travel.h"
 #include "Life/Errands/WalkAway.h"
@@ -260,7 +261,7 @@ public:
     SummonHands m_summonHands;
     // A summon confirmation came (SMSG_SUMMON_REQUEST): accepted at the next update out of combat.
     bool m_summonOffered = false;
-    // The leader leaves by hearthstone or flight path: "shall we wait here?" (one bot asks,
+    // The leader leaves by hearthstone or a teleport: "shall we wait here?" (one bot asks,
     // Companions/Travel/Departure.h); a waiting warlock offers to summon him back (SummonOffer.h).
     Companions::Departure::State m_departure;
     // The pull stance's question to the player, when it is this bot's (the main tank) to ask
@@ -268,6 +269,8 @@ public:
     Companions::PullQuestion::State m_pullQuestion;
     // He hearths, ours bound at the same inn: it hearths with him (Companions/Travel/HearthAlong.h).
     Companions::HearthAlong::State m_hearthAlong;
+    // He takes a flight path: it takes the same flight, short of the fare it asks him (FlyAlong.h).
+    Companions::FlyAlong::State m_flyAlong;
     Companions::SummonOffer::State m_summonOffer;
     static constexpr uint32 PB_SUMMON_HELPERS_MS = 60 * IN_MILLISECONDS;   // nobody clicked: it gives up
     static constexpr uint32 PB_SUMMON_ACCEPT_MS = 125 * IN_MILLISECONDS;   // the confirmation's 2 minutes

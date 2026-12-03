@@ -33,9 +33,10 @@ namespace Departure
             return false;
         }
 
+        // (a flight path is no departure: the party flies after him, FlyAlong)
         bool Leaving(Player* leader)
         {
-            return leader->IsTaxiFlying() || LeavesBySpell(leader);
+            return LeavesBySpell(leader);
         }
 
         std::vector<Player*> PartyBots(Player* leader)
@@ -51,12 +52,11 @@ namespace Departure
             return bots;
         }
 
-        // The first party bot of the group with him (a flight starts fast: a little more room).
+        // The first party bot of the group with him.
         bool IsAsker(Player* me, Player* leader)
         {
-            float const range = leader->IsTaxiFlying() ? NEAR_YD * 2.0f : NEAR_YD;
             for (Player* bot : PartyBots(leader))
-                if (bot->IsAlive() && bot->IsWithinDistInMap(leader, range))
+                if (bot->IsAlive() && bot->IsWithinDistInMap(leader, NEAR_YD))
                     return bot == me;
             return false;
         }
