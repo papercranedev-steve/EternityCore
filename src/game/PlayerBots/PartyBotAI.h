@@ -40,6 +40,7 @@
 #include "Companions/RewardChoice.h"
 #include "Companions/ClassQuests/MirrorSync.h"
 #include "Companions/ClassQuests/ClassQuestFlow.h"
+#include "Companions/QuestPins.h"
 #include "Companions/ArtisanTrip.h"
 #include "Companions/Affinity/AffinitySources.h"
 #include "Companions/Affinity/TraitEffects.h"
@@ -296,6 +297,8 @@ public:
     // The quest of this bot the leader follows in its quest log (Companions/ClassQuests/MirrorSync.h).
     // Set by the class quest flow (and `.partybot mirror follow`).
     Companions::MirrorSync::Link m_mirrorLink;
+    // Its quests told to the leader's addon for the map (Companions/QuestPins.h).
+    Companions::QuestPins::State m_questPins;
     // A companion's class quest asks (Companions/ClassQuests/ClassQuestFlow.h).
     Companions::ClassQuestFlow::State m_classQuestFlow;
     // A companion asks to be taken to an Artisan trainer (Companions/ArtisanTrip.h); near one it

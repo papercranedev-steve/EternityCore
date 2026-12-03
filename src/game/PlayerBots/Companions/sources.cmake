@@ -11,6 +11,8 @@ set(COMPANIONS_SRCS
   ${COMPANIONS_DIR}/CompanionSpellbook.h
   ${COMPANIONS_DIR}/CompanionSpellbook.cpp
   ${COMPANIONS_DIR}/CompanionQuestLog.cpp
+  ${COMPANIONS_DIR}/QuestPins.h
+  ${COMPANIONS_DIR}/QuestPins.cpp
   ${COMPANIONS_DIR}/RewardChoice.h
   ${COMPANIONS_DIR}/RewardChoice.cpp
   ${COMPANIONS_DIR}/Personality.h

@@ -50,6 +50,7 @@
 #include "Companions/CompanionMgr.h"
 #include "Companions/Affinity/TradeGate.h"
 #include "Companions/Affinity/Gates.h"
+#include "Shared/QuestMirror.h"
 #include "Shared/Phrases.h"
 #include "Shared/BotChat.h"
 #include "Shared/Trade.h"
@@ -1198,6 +1199,11 @@ void PartyBotAI::UpdateAI(uint32 const diff)
         Companions::MirrorSync::Event const mirrorEvent = Companions::MirrorSync::Update(me, pLeader, m_mirrorLink);
         if (mirrorEvent != Companions::MirrorSync::Event::None)
             Companions::ClassQuestFlow::OnMirrorEvent(me, pLeader, m_classQuestFlow, m_mirrorLink, mirrorEvent, PersonalityTags());
+        // Its quests for the leader's map; the class quest it waits to be taken to (the leader
+        // has its placeholder) marks the giver.
+        uint32 const waiting = m_mirrorLink.questId && m_mirrorLink.shownId == BotShared::QuestMirror::PlaceholderId(m_mirrorLink.questId)
+            ? m_mirrorLink.questId : 0;
+        Companions::QuestPins::Update(me, pLeader, m_questPins, waiting);
     }
 
     sCommanderMgr.OnBotUpdate(this);

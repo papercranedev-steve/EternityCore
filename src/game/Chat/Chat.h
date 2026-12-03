@@ -342,6 +342,7 @@ class ChatHandler
         bool ExtractCompanionSlotTarget(char** args, char const* usage, Player*& player, uint32& guid, std::string& name);
         bool HandlePartyBotCompanionCommand(char * args);   // PlayerBots/Companions/CompanionSheet.cpp
         bool HandlePartyBotQuestLogCommand(char * args);    // PlayerBots/Companions/CompanionQuestLog.cpp
+        bool HandlePartyBotQuestPinsCommand(char * args);   // PlayerBots/Companions/QuestPins.cpp
         bool HandlePartyBotTalkCommand(char * args);        // PlayerBots/Companions/Talk/TalkCommands.cpp
         bool HandlePartyBotLanguageCommand(char * args);    // PlayerBots/Shared/I18nCommands.cpp
         bool HandlePartyBotVoiceCommand(char * args);       // PlayerBots/Commander/Commands/Voice/VoiceCommands.cpp
@@ -988,6 +989,7 @@ class ChatHandler
         bool HandleStartCommand(char* args);
         bool HandleMountCommand(char* args);
         bool HandleDismountCommand(char* args);
+        bool HandleTaxiLandCommand(char* args);
         bool HandleSaveCommand(char* args);
 
         bool HandleNamegoCommand(char* args);
