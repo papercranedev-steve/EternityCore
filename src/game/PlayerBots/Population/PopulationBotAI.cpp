@@ -159,6 +159,7 @@ namespace Population
 
     void PopulationBotAI::OnPlayerLogin()
     {
+        TeamBotAI::OnPlayerLogin();
         if (!m_initialized)
             me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_SPAWNING);
     }

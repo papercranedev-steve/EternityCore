@@ -137,6 +137,10 @@ class ChatHandler
         GameObject* GetGameObjectWithGuid(uint32 lowguid,uint32 entry);
         WorldSession* GetSession() { return m_session; }
 
+        // A right click on a bot (CMSG_GOSSIP_HELLO, NPCHandler.cpp): the talk window, as
+        // `.partybot talk <bot>` (PlayerBots/Companions/Talk/TalkCommands.cpp).
+        bool OpenPartyBotTalk(Player* bot);
+
         void SendBanResult(BanMode mode, BanReturn result, std::string& banTarget, uint32 duration_secs, std::string& reason);
 
         /**

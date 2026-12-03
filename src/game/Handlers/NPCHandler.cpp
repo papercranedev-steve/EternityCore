@@ -345,6 +345,15 @@ void WorldSession::HandleTrainerBuySpellOpcode(WorldPackets::Npc::TrainerBuySpel
 
 void WorldSession::HandleGossipHelloOpcode(WorldPackets::Npc::GossipHello const& packet)
 {
+    // A bot with the gossip flag (TeamBotAI::OnPlayerLogin): our talk window instead of a gossip menu.
+    if (packet.npcGuid.IsPlayer())
+    {
+        Player* bot = GetPlayer()->GetMap()->GetPlayer(packet.npcGuid);
+        if (bot && bot != GetPlayer() && bot->HasFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP))
+            ChatHandler(this).OpenPartyBotTalk(bot);
+        return;
+    }
+
     Creature* pCreature = GetPlayer()->GetNPCIfCanInteractWith(packet.npcGuid, UNIT_NPC_FLAG_NONE);
     if (!pCreature)
     {

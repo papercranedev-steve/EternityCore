@@ -78,6 +78,11 @@ TeamBotAI::~TeamBotAI()
         BotShared::GearUpgrade::SetRole(m_gearRoleGuid, ROLE_INVALID);
 }
 
+void TeamBotAI::OnPlayerLogin()
+{
+    me->SetFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
+}
+
 void TeamBotAI::PublishGearRole()
 {
     // (armor cannot be changed in a fight: the new role's gear waits until it is over)

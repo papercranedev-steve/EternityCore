@@ -1053,6 +1053,7 @@ void PartyBotAI::ReceiveEmote(Player* from, uint32 textEmote)
 
 void PartyBotAI::OnPlayerLogin()
 {
+    TeamBotAI::OnPlayerLogin();
     // A new session: the quests the leader said no to may be asked about again.
     Life::QuestOffer::Reset(m_questOffer);
     if (!m_initialized)

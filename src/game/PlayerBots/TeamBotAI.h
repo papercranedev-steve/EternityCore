@@ -58,6 +58,11 @@ public:
     TeamBotAI() : CombatBotBaseAI() { m_updateTimer.Reset(2000); }
     ~TeamBotAI() override;
 
+    // Every team bot can be talked to: the gossip npc flag gives it the speech bubble cursor,
+    // and a right click on it sends CMSG_GOSSIP_HELLO, which opens the talk window
+    // (HandleGossipHelloOpcode -> ChatHandler::OpenPartyBotTalk). Subclasses call it first.
+    void OnPlayerLogin() override;
+
     // The team's leader the bot plays with (the player of a party), null without one.
     virtual Player* GetPartyLeader() const = 0;
     // Out of combat, about to be put next to its team at once (a party bot far behind the

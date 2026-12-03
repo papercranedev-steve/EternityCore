@@ -4,6 +4,7 @@
  * window sends them.
  *
  *   .partybot talk <bot>                  open the talk window: he turns to you and greets you
+ *                                         (a right click on him does the same: OpenPartyBotTalk)
  *     PBTALK;<bot>;BEGIN;<race:gender:class>;<his words>
  *     PBTALK;<bot>;OPT;<option id>;<icon key>;<price copper, 0 = none>;<your words>
  *     PBTALK;<bot>;END
@@ -160,6 +161,12 @@ bool ChatHandler::HandlePartyBotTalkCommand(char* args)
             break;
     }
     return true;
+}
+
+bool ChatHandler::OpenPartyBotTalk(Player* bot)
+{
+    std::string name = bot->GetName();
+    return HandlePartyBotTalkCommand(&name[0]);
 }
 
 bool ChatHandler::HandlePartyBotRecipesCommand(char* args)
