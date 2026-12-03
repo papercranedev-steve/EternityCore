@@ -1932,6 +1932,10 @@ class Player final: public Unit
         bool ActivateTaxiPathTo(uint32 taxi_path_id, uint32 spellid = 0, bool nocheck = false);
         void TaxiStepFinished(bool lastPointReached);
         void ContinueTaxiFlight();
+        // Early landing (the 1.14 client's "request early landing", .taxiland): a multi-hop
+        // flight ends at the next flight point on its way; the hops after it are not flown nor
+        // paid. False: not flying, or the next stop is the last already.
+        bool TaxiLandEarly();
 
         /*********************************************************/
         /***                 CINEMATIC SYSTEM                  ***/

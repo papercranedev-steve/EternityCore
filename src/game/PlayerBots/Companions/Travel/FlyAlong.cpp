@@ -119,6 +119,25 @@ namespace FlyAlong
             Hold(me);
         }
 
+        // In the air: his flight ends sooner than ours (he landed early) and that point is our
+        // next stop: we land there too.
+        void LandWithHim(Player* me, Player* leader, State& state)
+        {
+            if (leader->IsTaxiFlying())
+            {
+                auto const& his = leader->GetTaxi().GetTaxiDestinations();
+                if (!his.empty())
+                    state.leaderEnd = his.back();
+            }
+            auto const& mine = me->GetTaxi().GetTaxiDestinations();
+            if (!state.leaderEnd || mine.size() <= 2 || mine.back() == state.leaderEnd ||
+                me->GetTaxi().GetTaxiDestination() != state.leaderEnd)
+                return;
+            if (me->TaxiLandEarly())
+                sLog.Out(LOG_BASIC, LOG_LVL_DETAIL, "[Companion] %s lands early with %s at taxi node %u.",
+                    me->GetName(), leader->GetName(), state.leaderEnd);
+        }
+
         // He has just taken off from a node next to it: fly after him, or ask for the fare.
         bool Start(Player* me, Player* leader, State& state, bool staying, std::vector<std::string> const& tags, uint32 now)
         {
@@ -128,6 +147,7 @@ namespace FlyAlong
 
             auto const& nodes = leader->GetTaxi().GetTaxiDestinations();
             state.route.assign(nodes.begin(), nodes.end());
+            state.leaderEnd = state.route.empty() ? 0 : state.route.back();
             TaxiNodesEntry const* source = SourceOf(state);
             if (state.route.size() < 2 || !source || !me->IsAlive() || me->IsInCombat() ||
                 source->map_id != me->GetMapId() || DistToNode(me, source) > FROM_YD)
@@ -258,6 +278,7 @@ namespace FlyAlong
         if (me->IsTaxiFlying())
         {
             state.phase = State::Phase::Flying;
+            LandWithHim(me, leader, state);
             return true;
         }
         if (state.phase == State::Phase::Flying)

@@ -1238,6 +1238,14 @@ bool ChatHandler::HandleDismountCommand(char* /*args*/)
     return true;
 }
 
+// .taxiland: the flight ends at the next flight point on its way (HermesProxy sends it for the
+// 1.14 client's "request early landing"; quiet: the client shows nothing either way).
+bool ChatHandler::HandleTaxiLandCommand(char* /*args*/)
+{
+    m_session->GetPlayer()->TaxiLandEarly();
+    return true;
+}
+
 bool ChatHandler::HandleSaveCommand(char* /*args*/)
 {
     Player* player = m_session->GetPlayer();

@@ -73,6 +73,18 @@ public:
     // The nodes still ahead, the first where the current hop started (PlayerBots: a party bot
     // takes the same flight as its leader, Companions/Travel/FlyAlong).
     std::deque<uint32> const& GetTaxiDestinations() const { return m_TaxiDestinations; }
+    // Early landing (Player::TaxiLandEarly): the current hop's destination becomes the last,
+    // and the multi path keeps its first `count` nodes.
+    void KeepCurrentDestinationOnly()
+    {
+        if (m_TaxiDestinations.size() > 2)
+            m_TaxiDestinations.resize(2);
+    }
+    void KeepTaxiPathNodes(size_t count)
+    {
+        if (count < m_taxiPath.size())
+            m_taxiPath.crop(0, uint32(m_taxiPath.size() - count));
+    }
     uint32 GetCurrentTaxiPath() const;
     uint32 GetCurrentTaxiCost() const;
     uint32 NextTaxiDestination()

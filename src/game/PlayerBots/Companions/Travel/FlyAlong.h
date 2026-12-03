@@ -18,8 +18,9 @@
  *    holds the boarding until it is over; a stay order cancels it; a walk longer than
  *    WALK_GIVE_UP_MS or a refused take-off leaves the bot to follow as before (Travel).
  *  - In the air: nothing else of the bot runs (Update returns true) until it lands.
- *
- * Not yet: he lands early (the 1.14 client's "request early landing" reaches no handler).
+ *  - He lands early (Player::TaxiLandEarly: his flight now ends at the next flight point): it
+ *    lands early too, once that point is its own next stop (it flies a little behind him and
+ *    may still be on the hop before).
  *
  * Map thread of the bot (he took off on its map: his money is touched only while he is there).
  */
@@ -52,6 +53,7 @@ namespace FlyAlong
         uint32 boardAtMs = 0;
         uint32 walkSinceMs = 0;     // 0: not walking to the node
         bool handled = false;       // this take-off of his is dealt with (cleared once he lands)
+        uint32 leaderEnd = 0;       // the node his flight ends at, as last seen in the air
     };
 
     float constexpr FROM_YD = 60.0f;

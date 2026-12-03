@@ -18282,6 +18282,48 @@ void Player::ContinueTaxiFlight()
     GetSession()->SendDoFlight(mountDisplayId, path, startNode);
 }
 
+bool Player::TaxiLandEarly()
+{
+    if (!IsTaxiFlying() || GetMotionMaster()->GetCurrentMovementGeneratorType() != FLIGHT_MOTION_TYPE)
+        return false;
+    // A single hop flies its own path to its only stop; more hops fly the player's multi path.
+    TaxiPathNodeList const& multi = m_taxi.GetTaxiPath();
+    if (m_taxi.GetTaxiDestinations().size() <= 2 || multi.empty())
+        return false;
+    FlightPathMovementGenerator* flight = static_cast<FlightPathMovementGenerator*>(GetMotionMaster()->top());
+    if (&flight->GetPath() != &multi)
+        return false;
+    uint32 const hopPath = m_taxi.GetCurrentTaxiPath();
+    if (!hopPath || hopPath >= sTaxiPathNodesByPath.size())
+        return false;
+
+    // The current hop's nodes at or after the bird (its destination is popped a node before
+    // the hop starts, FlightPathMovementGenerator::Update: they may start after it).
+    size_t last = multi.size();
+    for (size_t i = flight->GetCurrentNode(); i < multi.size(); ++i)
+    {
+        if (multi[i].path == hopPath)
+            last = i;
+        else if (last != multi.size())
+            break;
+    }
+    if (last == multi.size())
+        return false;
+
+    // The multi path cut where this hop turns into the next, then the rest of this hop's own
+    // path down to its flight point.
+    uint32 const turnIndex = multi[last].index;
+    m_taxi.KeepTaxiPathNodes(last + 1);
+    TaxiPathNodeList const& hop = sTaxiPathNodesByPath[hopPath];
+    for (size_t i = turnIndex + 1; i < hop.size(); ++i)
+        m_taxi.AddTaxiPathNode(hop[i]);
+    m_taxi.KeepCurrentDestinationOnly();
+
+    flight->Reset(*this);
+    sLog.Out(LOG_BASIC, LOG_LVL_DETAIL, "Player %s lands early at taxi node %u.", GetName(), m_taxi.GetTaxiDestination());
+    return true;
+}
+
 UnitMountResult Player::Mount(uint32 mount, uint32 spellId)
 {
     if (!mount)
