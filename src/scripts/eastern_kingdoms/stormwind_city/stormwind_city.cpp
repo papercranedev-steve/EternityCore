@@ -72,8 +72,10 @@ struct npc_bartlebyAI : public ScriptedAI
         {
             uiDamage = 0;
 
-            if (pDoneBy->GetTypeId() == TYPEID_PLAYER)
-                ((Player*)pDoneBy)->AreaExploredOrEventHappens(QUEST_BEAT);
+            // The whole group gets the credit: a party member or a pet may land the blow that
+            // brings him down, not only the warrior who took the quest.
+            if (Player* pPlayer = pDoneBy->GetCharmerOrOwnerPlayerOrPlayerItself())
+                pPlayer->GroupEventHappens(QUEST_BEAT, m_creature);
 
             EnterEvadeMode();
         }
