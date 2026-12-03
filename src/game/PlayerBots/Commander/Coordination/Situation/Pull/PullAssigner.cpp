@@ -164,26 +164,6 @@ namespace Commander
             return std::string();
         }
 
-        // The player casts at a creature of this pull (user 2026-12-01): he decided.
-        bool PlayerOpens(WorldModel const& world, PullPlan const& pull)
-        {
-            PartyMemberFacts const* leader = world.FindMember(world.leader);
-            return leader && !leader->isBot && !leader->pendingHit.target.IsEmpty() &&
-                   Contains(pull.expected, leader->pendingHit.target);
-        }
-
-        // The player opens instead of the planned ranged opener bot (PullPlan::opener): the
-        // enemy runs at him, so the tank waits next to him and takes it on its way, not next
-        // to the bot. fight-20261203-202559: the warrior walked 12 yd back to the mage, then
-        // 12 yd forward again to the priest who had opened. Returns whether it changed.
-        bool PlayerTakesOpener(WorldModel const& world, PullPlan& pull)
-        {
-            if (pull.opener.IsEmpty() || pull.opener == world.leader)
-                return false;
-            pull.opener = world.leader;
-            return true;
-        }
-
         // How long the pack may take to reach the tank (PullAssigner::ARRIVAL_*).
         uint32 ArrivalTimeoutMs(WorldModel const& world, PullPlan const& pull, Position3 const& tankAt)
         {
@@ -268,16 +248,16 @@ namespace Commander
                 }
                 // The player casts at a creature of this pull (user 2026-12-01): he decided, the
                 // tank goes now and does not wait for anyone. A cancelled cast keeps it going.
-                if (PlayerOpens(world, pull))
-                {
-                    plan.notes.push_back(PlayerTakesOpener(world, pull) ?
-                        "You are opening on it: going now, " + NameIn(pull, world, pull.tank) + " waits next to you." :
-                        std::string("You are opening on it: going now."));
-                    pull.readyAnnounced = true;
-                    pull.wentEarly = false;
-                    enter(PullPhase::Approach);
-                    return;
-                }
+                if (PartyMemberFacts const* leader = world.FindMember(world.leader))
+                    if (!leader->isBot && !leader->pendingHit.target.IsEmpty() &&
+                        std::find(pull.expected.begin(), pull.expected.end(), leader->pendingHit.target) != pull.expected.end())
+                    {
+                        plan.notes.push_back("You are opening on it: going now.");
+                        pull.readyAnnounced = true;
+                        pull.wentEarly = false;
+                        enter(PullPhase::Approach);
+                        return;
+                    }
                 std::vector<PullPlanner::Issue> const issues = PullPlanner::CheckPullReady(world, plan);
                 // Nothing to drink: the tank asks the player (PullQuestions, PullAskKind::NotReady).
                 pull.noDrink.clear();
@@ -352,9 +332,6 @@ namespace Commander
                 // The opener went out this Approach (PullShotState::openedAtMs, the tank's tick).
                 PullShotState const& shot = pull.rangedShot;
                 uint32 const openedAtMs = shot.approachSinceMs == pull.phaseSinceMs ? shot.openedAtMs : 0;
-                // The player opens before the planned opener bot did (PlayerTakesOpener).
-                if (!fightStarted && !openedAtMs && PlayerOpens(world, pull) && PlayerTakesOpener(world, pull))
-                    plan.notes.push_back("You are opening on it: " + NameIn(pull, world, pull.tank) + " waits next to you.");
                 std::string guardWhy;
                 std::vector<PullPlanner::Issue> earlyIssues;
                 std::vector<ObjectGuid> unexpected;

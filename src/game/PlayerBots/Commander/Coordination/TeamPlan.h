@@ -450,8 +450,7 @@ namespace Commander
         // (PullBehavior, TeamBotAI::IsOpeningOn); the tank waits next to it and charges the
         // enemy on its way, unless the opener wins that fight alone (SoloFight.h). Empty = the
         // tank opens. Cleared when it has not opened within PullAssigner::OPENER_FALLBACK_MS
-        // (the tank walks in). The player casting at the pull before the bot opened takes it
-        // over (the leader's guid): the enemy runs at him, the tank waits next to him.
+        // (the tank walks in).
         ObjectGuid opener;
         std::vector<ObjectGuid> expected;   // AssistPredictor result, target included
         // Where the party fights: brought back, the first point safe enough on the walk back
