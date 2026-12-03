@@ -170,7 +170,8 @@ namespace TrailFollow
             state.jumpActive = false;
             if (stopMoving && state.active && me->IsInWorld())
             {
-                if (!me->IsStopped())
+                // (a leg's spline sets no moving unit state: IsStopped() alone missed it)
+                if (!me->IsStopped() || !me->movespline->Finalized())
                     me->StopMoving();
                 me->GetMotionMaster()->Clear(false, true);
                 me->GetMotionMaster()->MoveIdle();
@@ -436,6 +437,13 @@ namespace TrailFollow
             if (me->GetVictim() || bot->IsStanceControlled())
             {
                 End(bot, state, true, "fight");
+                return;
+            }
+            // A cast that a step breaks (the hearthstone with the leader's, HearthAlong): the
+            // next leg broke it again and again (user 2026-12-03).
+            if (me->IsNoMovementSpellCasted())
+            {
+                End(bot, state, true, "a cast that moving breaks");
                 return;
             }
             if (Reached(now, state.deadlineMs))

@@ -10,6 +10,7 @@
 #include "SQLStorages.h"
 #include "Map.h"
 #include "MotionMaster.h"
+#include "MoveSpline.h"
 #include "ObjectMgr.h"
 #include "WorldSession.h"
 #include "Timer.h"
@@ -164,7 +165,10 @@ namespace Travel
 
     bool UseHearth(Player* me)
     {
-        if (!me->IsStopped())
+        // A step breaks the cast. The spline too: a caller that cleared the movement generators
+        // first (HearthAlong) left IsStopped() true with the follow's spline still running, the
+        // bot walked on and its cast broke again and again (user 2026-12-03).
+        if (!me->IsStopped() || !me->movespline->Finalized())
             me->StopMoving();
         SpellCastTargets targets;
         targets.setUnitTarget(me);

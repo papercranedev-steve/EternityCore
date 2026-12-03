@@ -37,7 +37,8 @@
  *             would leave it hanging). A spline takes no fall damage; the leader did.
  *             (a Jump leg holds and returns the same way)
  * Ends at the trail's end (the original follow goes on), when another movement generator or
- * module takes the bot, a victim or stance control comes (not in the air), the bot cannot move
+ * module takes the bot, a victim, stance control or a cast that moving breaks comes (not in
+ * the air: the hearthstone with the leader's, Companions/Travel/HearthAlong), the bot cannot move
  * freely, is not where the leg ended (LEG_END_YD), or after the walk's time twice + 5 s.
  *
  * Map thread of the bot.
