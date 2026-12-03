@@ -16,6 +16,10 @@
  * open. Ability chains first, then by level. A visit in which it never got to ask is not used.
  * Answers: yes -> Active; no answer -> one ask less; no -> one ask left the first time, none
  * the second time. Leader abandons the mirror (or the bot its quest) during Active: a "no".
+ * An Active chain that is not the way picked for it any more (ClassQuestChains::ChainsFor: the
+ * bot is on another capital's version), or whose next step can never be taken (StepClosed):
+ * the record moves to the picked way (the leader's placeholder too); none: Exhausted (ability)
+ * or Dropped (gear), told in party chat. Checked at load, and the closed step once a second.
  *
  * Map thread (the bot's AI). The records are the AI's (loaded at its first update).
  */

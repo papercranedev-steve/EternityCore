@@ -8,7 +8,9 @@
 #include "Database/DatabaseEnv.h"
 #include "Log.h"
 #include <algorithm>
+#include <cmath>
 #include <map>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -19,6 +21,56 @@ namespace BotShared
         std::vector<ClassQuestChains::Chain> g_chains;
         std::unordered_map<uint32, size_t> g_byId;
         std::unordered_map<uint32, std::vector<uint32>> g_givers;  // quest -> creatures that give it
+        std::unordered_set<uint32> g_steps;                        // the quests of every chain's ways (IsStep)
+
+        struct Spawn
+        {
+            uint32 mapId = 0;
+            float x = 0.0f, y = 0.0f;
+        };
+        std::unordered_map<uint32, std::vector<Spawn>> g_giverSpawns;  // creature giving a class quest -> its spawns
+
+        float const FAR_YD = 1.0e9f;
+
+        // How far the nearest creature that gives `quest` stands from where the player's race
+        // and class begin (2d): its home city's giver is the nearest. FAR_YD: none on that map.
+        float HomeDistance(Player const* player, Quest const* quest)
+        {
+            PlayerInfo const* start = sObjectMgr.GetPlayerInfo(player->GetRace(), player->GetClass());
+            auto const givers = g_givers.find(quest->GetQuestId());
+            if (!start || givers == g_givers.end())
+                return FAR_YD;
+            float best = FAR_YD;
+            for (uint32 entry : givers->second)
+            {
+                auto const spawns = g_giverSpawns.find(entry);
+                if (spawns == g_giverSpawns.end())
+                    continue;
+                for (Spawn const& s : spawns->second)
+                    if (s.mapId == start->mapId)
+                        best = std::min(best, std::hypot(s.x - start->positionX, s.y - start->positionY));
+            }
+            return best;
+        }
+
+        // The steps the player has turned in or has in its log.
+        uint32 Progress(Player const* player, std::vector<Quest const*> const& steps)
+        {
+            uint32 n = 0;
+            for (Quest const* step : steps)
+                if (player->GetQuestRewardStatus(step->GetQuestId()) || player->IsCurrentQuest(step->GetQuestId()))
+                    ++n;
+            return n;
+        }
+
+        // Its next step (the first not turned in) can still be taken some day.
+        bool Open(Player const* player, std::vector<Quest const*> const& steps)
+        {
+            for (Quest const* step : steps)
+                if (!player->GetQuestRewardStatus(step->GetQuestId()))
+                    return !ClassQuestChains::StepClosed(player, step);
+            return true;
+        }
 
         // How the creatures that give `quest` stand to the player's team: 2 friendly (one is),
         // 1 neutral or nobody gives it, 0 hostile (all are).
@@ -137,6 +189,8 @@ namespace BotShared
             g_chains.clear();
             g_byId.clear();
             g_givers.clear();
+            g_giverSpawns.clear();
+            g_steps.clear();
             for (auto const& relation : sObjectMgr.GetCreatureQuestRelationsMap())
                 g_givers[relation.second].push_back(relation.first);
 
@@ -144,6 +198,28 @@ namespace BotShared
             for (auto const& itr : sObjectMgr.GetQuestTemplates())
                 if (IsChainQuest(itr.second.get()))
                     classQuests.push_back(itr.second.get());
+
+            // Where their givers stand (HomeDistance).
+            std::unordered_set<uint32> giverEntries;
+            for (Quest const* quest : classQuests)
+            {
+                auto const givers = g_givers.find(quest->GetQuestId());
+                if (givers != g_givers.end())
+                    giverEntries.insert(givers->second.begin(), givers->second.end());
+            }
+            auto collect = [&](CreatureDataPair const& pair)
+            {
+                CreatureData const& d = pair.second;
+                if ((d.spawn_flags & SPAWN_FLAG_DISABLED) || !d.creature_id[0] || !giverEntries.count(d.creature_id[0]))
+                    return false;
+                Spawn s;
+                s.mapId = d.position.mapId;
+                s.x = d.position.x;
+                s.y = d.position.y;
+                g_giverSpawns[d.creature_id[0]].push_back(s);
+                return false;
+            };
+            sObjectMgr.DoCreatureData(collect);
 
             // Continued: some class quest comes after it.
             std::unordered_set<uint32> continued;
@@ -164,10 +240,11 @@ namespace BotShared
 
                 uint32 const classMask = last->GetRequiredClasses();
                 uint32 const raceMask = last->GetRequiredRaces();
-                std::vector<Quest const*> const path = QuestGrant::ChainUpTo(last, [&](Quest const* q)
+                auto const fits = [&](Quest const* q)
                 {
                     return IsChainQuest(q) && (q->GetRequiredClasses() & classMask) && RacesOverlap(q->GetRequiredRaces(), raceMask);
-                });
+                };
+                std::vector<Quest const*> const path = QuestGrant::ChainUpTo(last, fits);
 
                 // A chain that goes on after its last ability (Defensive Stance, then a weapon) is two:
                 // the ability chain ends with that quest, the rest is a gear chain after it.
@@ -223,6 +300,10 @@ namespace BotShared
 
                     g_byId[chain.id] = g_chains.size();
                     g_chains.push_back(std::move(chain));
+                    // every way's steps (another capital's starter too)
+                    for (std::vector<Quest const*> const& way : QuestGrant::AllChainsUpTo(end, fits))
+                        for (Quest const* step : way)
+                            g_steps.insert(step->GetQuestId());
                 };
 
                 if (abilityEnd)
@@ -260,19 +341,29 @@ namespace BotShared
             if (!player || !last || !player->SatisfyQuestClass(last, false) || !player->SatisfyQuestRace(last, false))
                 return {};
             // Several ways can lead to the last quest (one starter per capital, a Horde and an
-            // Alliance branch): the one whose first giver is friendliest, then the longest (a way
-            // that stops early ran into the other side's quest).
+            // Alliance branch), none with a hostile first giver: the one the player has gone
+            // furthest on, then the one whose first giver is friendliest, then the longest (a way
+            // that stops early ran into the other side's quest), then its home city's.
             std::vector<Quest const*> steps;
             int bestStanding = 0;
+            uint32 bestProgress = 0;
+            float bestHome = FAR_YD;
             for (std::vector<Quest const*>& way : QuestGrant::AllChainsUpTo(last, [player](Quest const* q)
                  {
                      return IsChainQuest(q) && player->SatisfyQuestClass(q, false) && player->SatisfyQuestRace(q, false);
                  }))
             {
                 int const standing = GiverStanding(player, way.front());
-                if (standing > bestStanding || (standing == bestStanding && standing && way.size() > steps.size()))
+                if (!standing)
+                    continue;
+                uint32 const progress = Progress(player, way);
+                float const home = HomeDistance(player, way.front());
+                auto const rank = std::make_tuple(progress, standing, way.size(), -home);
+                if (steps.empty() || rank > std::make_tuple(bestProgress, bestStanding, steps.size(), -bestHome))
                 {
                     bestStanding = standing;
+                    bestProgress = progress;
+                    bestHome = home;
                     steps = std::move(way);
                 }
             }
@@ -295,8 +386,11 @@ namespace BotShared
         std::vector<Chain const*> ChainsFor(Player const* player)
         {
             std::vector<Chain const*> chains;
-            // ability keys -> (index in chains, how friendly its first giver is)
-            std::map<std::vector<uint32>, std::pair<size_t, int>> byAbilities;
+            // Among the ones giving the same abilities: the one the player has gone furthest on,
+            // then one it can still take, then its home city's, then the friendliest first giver.
+            using Rank = std::tuple<uint32, bool, float, int>;
+            // ability keys -> (index in chains, its rank)
+            std::map<std::vector<uint32>, std::pair<size_t, Rank>> byAbilities;
             for (Chain const& chain : g_chains)
             {
                 std::vector<Quest const*> const steps = StepsFor(player, chain);
@@ -307,18 +401,19 @@ namespace BotShared
                     chains.push_back(&chain);
                     continue;
                 }
-                int const standing = GiverStanding(player, steps.front());
+                Rank const rank(Progress(player, steps), Open(player, steps), -HomeDistance(player, steps.front()),
+                    GiverStanding(player, steps.front()));
                 std::vector<uint32> keys = AbilityKeys(chain);
                 auto const same = byAbilities.find(keys);
                 if (same == byAbilities.end())
                 {
-                    byAbilities.emplace(std::move(keys), std::make_pair(chains.size(), standing));
+                    byAbilities.emplace(std::move(keys), std::make_pair(chains.size(), rank));
                     chains.push_back(&chain);
                 }
-                else if (standing > same->second.second)
+                else if (rank > same->second.second)
                 {
                     chains[same->second.first] = &chain;
-                    same->second.second = standing;
+                    same->second.second = rank;
                 }
             }
 
@@ -333,6 +428,31 @@ namespace BotShared
                 return chain->after && !picked.count(chain->after);
             }), chains.end());
             return chains;
+        }
+
+        Chain const* PickedFor(Player const* player, Chain const& chain)
+        {
+            std::vector<uint32> const keys = chain.kind == Kind::Ability ? AbilityKeys(chain) : std::vector<uint32>();
+            for (Chain const* picked : ChainsFor(player))
+            {
+                if (picked == &chain)
+                    return picked;
+                if (chain.kind == Kind::Ability && picked->kind == Kind::Ability && AbilityKeys(*picked) == keys)
+                    return picked;
+            }
+            return nullptr;
+        }
+
+        bool IsStep(uint32 questId)
+        {
+            return g_steps.count(questId) != 0;
+        }
+
+        bool StepClosed(Player const* player, Quest const* step)
+        {
+            if (player->GetQuestRewardStatus(step->GetQuestId()) || player->IsCurrentQuest(step->GetQuestId()))
+                return false;
+            return !player->SatisfyQuestExclusiveGroup(step, false) || !player->SatisfyQuestNextChain(step, false);
         }
 
         bool IsDone(Player const* player, Chain const& chain)

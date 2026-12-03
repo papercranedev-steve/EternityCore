@@ -121,6 +121,71 @@ namespace Companions
                 Save(me, chainId, r);
             }
 
+            // The Active chain `chainId` cannot go on as it is: another way of the same abilities is
+            // picked now (the bot took another capital's version), or its next step can never be
+            // taken (StepClosed). The help moves to the picked way; none left: as if nobody helped
+            // (§4: an ability chain done by the bot itself at its next login, a gear chain dropped).
+            void Reroute(Player* me, Player* leader, State& state, MirrorSync::Link& link, uint32 chainId,
+                std::vector<std::string> const& tags)
+            {
+                Chains::Chain const* chain = Chains::Find(chainId);
+                if (!chain)
+                    return;
+                // The leader's placeholder or mirror of the old way's step goes (a previous session's too).
+                MirrorSync::Stop(leader, link);
+                Quest const* oldStep = NextStep(me, *chain);
+                if (leader && oldStep)
+                {
+                    BotShared::QuestMirror::Remove(leader, BotShared::QuestMirror::PlaceholderId(oldStep->GetQuestId()));
+                    BotShared::QuestMirror::Remove(leader, BotShared::QuestMirror::MirrorId(oldStep->GetQuestId()));
+                }
+
+                Record const old = RecordOf(state, chainId);
+                Chains::Chain const* picked = Chains::PickedFor(me, *chain);
+                if (picked && picked != chain && Chains::IsDone(me, *picked))
+                {
+                    // Done the other way already (the abilities are there).
+                    Record& r = state.records[chainId];
+                    r.state = RecordState::Done;
+                    Save(me, chainId, r);
+                    sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[Companion] '%s' class quest chain %u: done as chain %u.",
+                        me->GetName(), chainId, picked->id);
+                    return;
+                }
+                Quest const* step = picked && picked != chain ? NextStep(me, *picked) : nullptr;
+                if (step && !Chains::StepClosed(me, step) && RecordOf(state, picked->id).state != RecordState::Done)
+                {
+                    state.records.erase(chainId);
+                    if (Persists(me))
+                        CharacterDatabase.PExecute("DELETE FROM `custom_soulbot_request` WHERE `char_guid` = %u AND `chain_id` = %u",
+                            me->GetGUIDLow(), chainId);
+                    state.records[picked->id] = old;
+                    Save(me, picked->id, old);
+                    MirrorSync::Follow(link, step->GetQuestId(), picked->id);
+                    BotShared::Phrases::Vars vars;
+                    vars["quest"] = TitleFor(leader, *picked);
+                    Say(me, "classquest.rerouted", tags, vars);
+                    sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[Companion] '%s' class quest chain %u goes on as chain %u.",
+                        me->GetName(), chainId, picked->id);
+                    return;
+                }
+
+                Record& r = state.records[chainId];
+                bool const ability = chain->kind == Chains::Kind::Ability;
+                r.state = ability ? RecordState::Exhausted : RecordState::Dropped;
+                Save(me, chainId, r);
+                Say(me, ability ? "classquest.closed" : "classquest.closed.gear", tags);
+                sLog.Out(LOG_BASIC, LOG_LVL_MINIMAL, "[Companion] '%s' class quest chain %u: next step can never be taken (%s).",
+                    me->GetName(), chainId, ability ? "done by itself at the next login" : "dropped");
+            }
+
+            // The Active chain's next step can never be taken (cheap: no ChainsFor).
+            bool StepClosedFor(Player const* me, Chains::Chain const& chain)
+            {
+                Quest const* step = NextStep(me, chain);
+                return step && Chains::StepClosed(me, step);
+            }
+
             void Load(Player* me, Player* leader, State& state, MirrorSync::Link& link, std::vector<std::string> const& tags)
             {
                 state.loaded = true;
@@ -145,6 +210,20 @@ namespace Companions
                     }
                 }
 
+                // An Active chain that is no longer the way picked for it (it took another capital's
+                // version since), or whose next step can never be taken: the help moves (Reroute).
+                std::vector<uint32> stuck;
+                for (auto const& itr : state.records)
+                {
+                    if (itr.second.state != RecordState::Active)
+                        continue;
+                    Chains::Chain const* chain = Chains::Find(itr.first);
+                    if (chain && !Chains::IsDone(me, *chain) && (Chains::PickedFor(me, *chain) != chain || StepClosedFor(me, *chain)))
+                        stuck.push_back(itr.first);
+                }
+                for (uint32 chainId : stuck)
+                    Reroute(me, leader, state, link, chainId, tags);
+
                 // Before the player's help ran out last time: done by itself now (§4), the first
                 // one told in party chat.
                 bool told = false;
@@ -154,7 +233,8 @@ namespace Companions
                     if (!chain)
                         continue;
                     Record& r = itr.second;
-                    if (r.state == RecordState::Exhausted)
+                    bool const justClosed = std::find(stuck.begin(), stuck.end(), itr.first) != stuck.end();
+                    if (r.state == RecordState::Exhausted && !justClosed)   // (just closed: at the next login)
                     {
                         if (!Chains::IsDone(me, *chain))
                             Chains::GrantDone(me, *chain);
@@ -309,6 +389,19 @@ namespace Companions
             if (state.lastCheckMs && WorldTimer::getMSTimeDiff(state.lastCheckMs, now) < CHECK_MS)
                 return;
             state.lastCheckMs = now;
+
+            // The Active chain's next step closed while helping (it took another capital's version).
+            for (auto const& itr : state.records)
+            {
+                if (itr.second.state != RecordState::Active)
+                    continue;
+                Chains::Chain const* chain = Chains::Find(itr.first);
+                if (chain && StepClosedFor(me, *chain))
+                {
+                    Reroute(me, leader, state, link, itr.first, tags);
+                    return;     // (the records changed)
+                }
+            }
 
             bool const inCapital = leader->IsInWorld() && InCapital(leader);
             if (inCapital && !state.leaderInCapital)

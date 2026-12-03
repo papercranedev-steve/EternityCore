@@ -3,6 +3,7 @@
 #include "Life/Errands/GiverVisit.h"
 #include "Life/Requests/RequestBoard.h"
 #include "Shared/BotChat.h"
+#include "Shared/ClassQuestChains.h"
 #include "Shared/GameNames.h"
 #include "Shared/I18n.h"
 #include "Shared/Phrases.h"
@@ -52,6 +53,11 @@ namespace QuestOffer
             {
                 Quest const* quest = sObjectMgr.GetQuestTemplate(questId);
                 if (!quest || !Offerable(quest) || state.approved.count(questId) || state.declined.count(questId))
+                    continue;
+                // A class quest chain's step goes with the class quest flow (Companions/ClassQuests):
+                // taken on the way it may close the chain the bot does with the player (another
+                // capital's version of the same step).
+                if (BotShared::ClassQuestChains::IsStep(questId))
                     continue;
                 auto const quiet = state.quietUntilMs.find(questId);
                 if (quiet != state.quietUntilMs.end() && now < quiet->second)

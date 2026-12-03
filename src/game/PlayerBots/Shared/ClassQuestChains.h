@@ -61,9 +61,26 @@ namespace BotShared
         std::vector<Quest const*> StepsFor(Player const* player, Chain const& chain);
 
         // The chains for `player` (StepsFor not empty). Ability chains that give the same abilities
-        // (one per start zone, like the five Defensive Stance chains) count once: the one whose first
-        // quest giver is friendly to it, else the lowest id. Order: All()'s.
+        // (one per start zone, like the five Defensive Stance chains) count once: the one it has
+        // gone furthest on (steps turned in or in its log), then one whose next step it can still
+        // take (StepClosed), then its home city's (first giver nearest to where its race and class
+        // begin, playercreateinfo), then the friendliest first giver. Order: All()'s.
+        // (StepsFor picks among the ways to one last quest the same way: furthest, friendliest,
+        // longest, home.)
         std::vector<Chain const*> ChainsFor(Player const* player);
+
+        // The chain of ChainsFor that stands for `chain`: itself, or the one picked among those
+        // giving the same abilities. Null: none (not for this player).
+        Chain const* PickedFor(Player const* player, Chain const& chain);
+
+        // A quest of some chain's ways (any capital's starter): the class quest flow's business,
+        // not a quest to take on the way (Life/Errands/QuestOffer).
+        bool IsStep(uint32 questId);
+
+        // The player can never take `step`: another quest of its exclusive group (another
+        // capital's version) or the next quest of its chain is taken or done. False when it has
+        // turned it in or has it.
+        bool StepClosed(Player const* player, Quest const* step);
 
         // Its last quest is rewarded.
         bool IsDone(Player const* player, Chain const& chain);

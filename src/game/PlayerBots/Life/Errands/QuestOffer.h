@@ -10,7 +10,8 @@
  * that the bot has not done and cannot take yet for a reason it would see in game (too low, log
  * full, bags full) is told to the leader once per TOLD_MS (TakeBlocked; the caller says it).
  * Not offered: quests a bot cannot do along with the player (event or exploration objectives such
- * as escorts, timed quests, spell objectives) and mirror quests.
+ * as escorts, timed quests, spell objectives), mirror quests, and the steps of class quest chains
+ * (Shared/ClassQuestChains::IsStep: the class quest flow's, user 2026-12-03).
  *
  * One question for the party (Desk, like the mage's water in ProvisionDesk.h): the bots wanting
  * quests at that giver queue up; after GATHER_MS the first asks for all of them (their names and
