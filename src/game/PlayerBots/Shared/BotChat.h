@@ -26,10 +26,15 @@ namespace BotShared
         // `speaker` says `text` aloud (white /say: everyone in say range). False on empty text.
         bool Say(Player* speaker, std::string const& text);
 
+        // How a line said aloud shows in the chat frame: white as a player's /say, or yellow
+        // "<name> says:" as an NPC's (a bot standing in for an NPC, e.g. the drill instructor).
+        enum class Voice : uint8 { Player, Npc };
+
         // `speaker` says a line aloud to everyone in say range, each human in his own language:
         // `textFor` gives the line per language (called once per language heard; empty: not
         // sent). True when somebody heard it.
-        bool SayToEach(Player* speaker, std::function<std::string(I18n::Lang)> const& textFor);
+        bool SayToEach(Player* speaker, std::function<std::string(I18n::Lang)> const& textFor,
+                       Voice voice = Voice::Player);
 
         // A system message to `to` only.
         void SystemTo(Player* to, std::string const& text);

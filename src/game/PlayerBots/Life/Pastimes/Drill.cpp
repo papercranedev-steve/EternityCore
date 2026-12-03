@@ -35,7 +35,7 @@ namespace Drill
                 line = BotShared::Phrases::Pick(lang, key, {});
             last = line;
             return line;
-        });
+        }, BotShared::BotChat::Voice::Npc);   // yellow, as the camp's NPCs talk
         if (!heard)
         {
             state.nextLineMs = now + QUIET_CHECK_MS;

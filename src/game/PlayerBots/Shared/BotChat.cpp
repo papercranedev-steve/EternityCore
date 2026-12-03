@@ -34,8 +34,9 @@ namespace BotChat
         return true;
     }
 
-    bool SayToEach(Player* speaker, std::function<std::string(I18n::Lang)> const& textFor)
+    bool SayToEach(Player* speaker, std::function<std::string(I18n::Lang)> const& textFor, Voice voice)
     {
+        ChatMsg const type = voice == Voice::Npc ? CHAT_MSG_MONSTER_SAY : CHAT_MSG_SAY;
         if (!speaker || !speaker->IsInWorld())
             return false;
         // (the range of Player::Say)
@@ -58,7 +59,7 @@ namespace BotChat
             if (lines[i].empty())
                 continue;
             WorldPacket data;
-            ChatHandler::BuildChatPacket(data, CHAT_MSG_SAY, lines[i].c_str(), LANG_UNIVERSAL, CHAT_TAG_NONE,
+            ChatHandler::BuildChatPacket(data, type, lines[i].c_str(), LANG_UNIVERSAL, CHAT_TAG_NONE,
                 speaker->GetObjectGuid(), speaker->GetName());
             p->GetSession()->SendPacket(&data);
             heard = true;
