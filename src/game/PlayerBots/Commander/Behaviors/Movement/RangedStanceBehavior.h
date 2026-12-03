@@ -29,8 +29,12 @@
  *    loss (SpotCost::Walk + Exposure::LossAt) is lower by more than SpotCost::Walk(
  *    MOVE_MARGIN_SEC): tier Assigned, benefit = the exposure saved, cost = the walk. So the bot
  *    stands back as far as the walk is worth it, with no distance lines (the 12 / 14 yd lines
- *    of 2026-11-10 are gone). Still within DANGER_ENEMY_GAP of such an enemy's edge: tier
- *    Urgent, score -walk seconds (the tier rule stays, doc section 5.6).
+ *    of 2026-11-10 are gone). Since 2026-12-03 the exposure only prices the enemies that may
+ *    turn to the bot (Exposure::Turnable: its threat is on them, or it heals whom they hit).
+ *    Still within DANGER_ENEMY_GAP of the edge of any enemy fighting us (Exposure::Fighting,
+ *    turnable or not: cleaves and area spells): the spot is not valid, tier Urgent, score
+ *    -walk seconds (the tier rule stays, doc section 5.6); the search takes cells out of that
+ *    gap first (any cell when none is).
  *    No exposure before the fight.
  *  - The area phase's caster (TeamPlan::area PlacesCaster: the phase, or its prep spot;
  *    AreaSpot.h, 2026-11-12): the area phase places it. Before the fight nothing here; in the

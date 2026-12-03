@@ -205,8 +205,12 @@ namespace Commander
         bool const useExposure = !prepare && !placed;
         std::vector<EnemyFacts const*> const turnable =
             useExposure ? Exposure::Turnable(world, self->guid) : std::vector<EnemyFacts const*>();
+        // The enemies' melee is every enemy fighting us, not only those that may turn (their
+        // cleaves and area spells; Exposure::Turnable is narrower since 2026-12-03).
+        std::vector<EnemyFacts const*> const fighting =
+            useExposure ? Exposure::Fighting(world, self->guid) : std::vector<EnemyFacts const*>();
         float gapHere = 1000.0f;
-        for (EnemyFacts const* e : turnable)
+        for (EnemyFacts const* e : fighting)
             gapHere = std::min(gapHere, Exposure::Gap(*e, here));
         bool const danger = gapHere < DANGER_ENEMY_GAP;
         float const exposureHere = Exposure::LossAt(world, *self, turnable, here);
@@ -267,7 +271,8 @@ namespace Commander
         float const interruptHere = hasInterruptReach ? StandLoss::InterruptReachLoss(world, *self, interruptReach, here) : 0.0f;
         float const lossHere = exposureHere + sightHere + guardHere + anchorHere + lockoutHere + interruptHere;
         // The spot here is still good (header "When"): a cell must save more than the margin.
-        bool const hereValid = !unsafe && (inReach || placed);
+        // (in the enemies' melee: not valid, the exposure no longer prices every enemy there)
+        bool const hereValid = !unsafe && !danger && (inReach || placed);
         float const margin = SpotCost::Walk(world, *self, MOVE_MARGIN_SEC);
         if (hereValid && lossHere <= margin)
         {
@@ -324,11 +329,29 @@ namespace Commander
                                 controlYd = std::max(1.0f, CombatBotBaseAI::SpellMaxRange(me, spell) -
                                                            CONTROL_RANGE_MARGIN_YD) + held->GetCombatReach();
                             }
+        // Out of the enemies' melee (DANGER_ENEMY_GAP; header "Where"): since the exposure only
+        // prices the enemies that may turn, a cell next to another enemy would cost nothing and
+        // be left Urgent on the next tick. No such cell: any cell.
+        auto const outOfMelee = [&fighting](RangedSpot::Spot const& s)
+        {
+            for (EnemyFacts const* e : fighting)
+                if (Exposure::Gap(*e, s.pos) < DANGER_ENEMY_GAP)
+                    return false;
+            return true;
+        };
         if (controlYd > 0.0f)
-            q.keep = [controlAt, controlYd](RangedSpot::Spot const& s) { return Distance2d(s.pos, controlAt) <= controlYd; };
+            q.keep = [controlAt, controlYd, outOfMelee](RangedSpot::Spot const& s)
+                     { return Distance2d(s.pos, controlAt) <= controlYd && outOfMelee(s); };
+        else if (!fighting.empty())
+            q.keep = outOfMelee;
         RangedSpot::Result found;
         bool spotFound = RangedSpot::Find(me, world, *self, idle, q, budget, found);
-        if (!spotFound && controlYd > 0.0f)
+        if (!spotFound && controlYd > 0.0f && !fighting.empty())
+        {
+            q.keep = outOfMelee;
+            spotFound = RangedSpot::Find(me, world, *self, idle, q, budget, found);
+        }
+        if (!spotFound && q.keep)
         {
             q.keep = nullptr;
             spotFound = RangedSpot::Find(me, world, *self, idle, q, budget, found);
