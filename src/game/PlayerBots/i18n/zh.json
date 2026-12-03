@@ -969,6 +969,7 @@
   "//31": "Affinity gates (Companions/Affinity/Gates): what the player may do now, short and general.",
   "gate.trade": "和他做简单的交易",
   "gate.tradeany": "交易给他任何物品",
+  "gate.viewbags": "看他的背包",
   "gate.bags": "管理他的背包",
   "gate.summon": "请他召唤你",
   "gate.craft": "用你的材料请他代工",

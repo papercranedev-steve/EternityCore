@@ -931,6 +931,7 @@
   "trait.grit.text": "Receives stronger healing when low on health.",
   "gate.trade": "Trade basic supplies and gear",
   "gate.tradeany": "Trade any items",
+  "gate.viewbags": "See their packs",
   "gate.bags": "Manage their packs",
   "gate.summon": "Ask for a summon",
   "gate.craft": "Craft using your reagents",
