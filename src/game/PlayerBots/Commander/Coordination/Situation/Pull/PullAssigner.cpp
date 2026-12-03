@@ -153,9 +153,6 @@ namespace Commander
             float const moved = PackResolver::Distance(at, pull.packAt);
             if (moved > PullAssigner::TARGET_MOVED_YD)
                 return Format("the target walked %.0f yd from where the pull was planned.", moved);
-            // A ranged opener (PullPlan::opener): the tank does not walk to it.
-            if (!pull.opener.IsEmpty())
-                return std::string();
             // The walk by the rule the planner chose walking in by (PullWalk.h): only a creature
             // that came into the way since then calls it off.
             RouteFact const* route = world.FindRoute(pull.tank, pull.target);

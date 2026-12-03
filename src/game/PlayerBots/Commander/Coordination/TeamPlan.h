@@ -447,10 +447,10 @@ namespace Commander
         ObjectGuid tank;
         // A ranged damage dealer bot opens instead of the tank (Situation/Pull/RangedOpener.h,
         // user 2026-12-02): its first cast from its place for the planned fight starts it
-        // (PullBehavior, TeamBotAI::IsOpeningOn); the tank waits next to it and charges the
-        // enemy on its way, unless the opener wins that fight alone (SoloFight.h). Empty = the
-        // tank opens. Cleared when it has not opened within PullAssigner::OPENER_FALLBACK_MS
-        // (the tank walks in).
+        // (PullBehavior, TeamBotAI::IsOpeningOn); the tank walks in to the target all the same
+        // and meets it on its way (user 2026-12-03), charging it when it runs at someone else,
+        // unless that member wins the fight alone (SoloFight.h). Empty = the tank opens.
+        // Cleared when it has not opened within PullAssigner::OPENER_FALLBACK_MS.
         ObjectGuid opener;
         std::vector<ObjectGuid> expected;   // AssistPredictor result, target included
         // Where the party fights: brought back, the first point safe enough on the walk back

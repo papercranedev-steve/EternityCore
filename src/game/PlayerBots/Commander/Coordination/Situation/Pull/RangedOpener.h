@@ -13,10 +13,13 @@
  * least MIN_MANA_PCT mana (a mana user); the one with the most soloDps.
  * What then (PullBehavior): the opener takes its place for the planned fight (the ranged stance,
  * PullPlan::PullFightSpot) and attacks once the target is in its filler's range and sight, after
- * the tank stands near it (TANK_NEAR_YD); the tank waits there and charges the enemy as it runs
- * at the opener (ClassKit::OpenerCharge) unless the opener wins it alone (SoloFight.h: the
- * tank need not take it, RescueAssigner leaves it too). Not opened within
- * PullAssigner::OPENER_FALLBACK_MS: the tank walks in as before.
+ * the tank, walking in to the target, is no more than TANK_NEAR_YD farther from it than the
+ * opener. The tank walks in as for its own pull and meets the enemy on its way (user 2026-12-03:
+ * waiting next to the opener took the fight to the caster, and the tank ran back and forth
+ * when the player opened instead); it charges the enemy running at someone else
+ * (ClassKit::OpenerCharge) unless that member wins it alone (SoloFight.h: the tank need not
+ * take it, RescueAssigner leaves it too). Not opened within PullAssigner::OPENER_FALLBACK_MS:
+ * the opener is dropped, the tank's walk-in opens.
  * Pure: WorldModel facts.
  */
 
@@ -33,7 +36,7 @@ namespace RangedOpener
     uint32 const MAX_ENEMIES = 2;
     float const MIN_RANGE_YD = 20.0f;
     float const MIN_MANA_PCT = 30.0f;
-    // The opener waits until the tank stands this near it.
+    // The opener waits until the tank is at most this much farther from the target than itself.
     float const TANK_NEAR_YD = 15.0f;
 
     // The pull of `expected` (`elites` of them elite) may be opened from range (header "Fits",

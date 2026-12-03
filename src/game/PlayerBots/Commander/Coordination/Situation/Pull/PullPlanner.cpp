@@ -914,9 +914,8 @@ namespace Commander
         else if (!pull.opener.IsEmpty())
         {
             Player const* opener = map->GetPlayer(pull.opener);
-            report.push_back(Format("Ranged opener: %s opens on %s from its place; %s waits next to it and takes it on its "
-                "way, unless it wins that fight alone.", opener ? opener->GetName() : "?", best.pullTarget->GetName(),
-                tank->GetName()));
+            report.push_back(Format("Ranged opener: %s opens on %s from its place; %s walks in and meets it on its "
+                "way.", opener ? opener->GetName() : "?", best.pullTarget->GetName(), tank->GetName()));
         }
         else if (best.ranged)
         {
