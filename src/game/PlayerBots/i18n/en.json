@@ -340,6 +340,28 @@
   "leave.follow": "Alright, we'll follow.",
   "leave.opt.yes": "Wait here for me",
   "leave.opt.no": "Follow along",
+  "fly.loan.ask": {
+    "default": "{leader}, I'm {gold} short for the flight. Could you lend me some?",
+    "chatty": "Oops, {leader}, I'm {gold} short on the fare... spot me? I'll be right behind you!",
+    "quiet": "{gold} short for the fare. Lend me some?"
+  },
+  "fly.loan.opt.yes": "Lend it",
+  "fly.loan.opt.no": "No",
+  "fly.loan.thanks": {
+    "default": "Thanks, right behind you.",
+    "chatty": "Thanks, {leader}! On my way!",
+    "quiet": "Thanks."
+  },
+  "fly.wait": {
+    "default": "I'll wait here for you then.",
+    "chatty": "Fine, I'll hang around the flight master. Don't be long!",
+    "quiet": "Waiting here."
+  },
+  "fly.broke": {
+    "default": "{leader}, I'm {gold} short and you can't cover it either... I'll wait here.",
+    "chatty": "{gold} short and neither of us has it... no worries, I'll wait here for you!",
+    "quiet": "Can't afford it. Waiting here."
+  },
   "pull.ask.area": {
     "default": "{leader}, should we clear out the {name} around here?",
     "chatty": "{leader}, lots of {name} around here. Want us to clear them while we're at it?",

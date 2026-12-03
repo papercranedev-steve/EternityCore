@@ -344,7 +344,7 @@
   "craft.stop.bagsfull": "我包里放不下了，腾点地方再说。",
   "craft.stop.failed": "这个实在做不成——多半缺趁手的工具，或者得找个铁砧炉火才行。",
   "craft.stop.cooldown": "这手艺急不得，得缓一阵子才能再做。",
-  "//12": "He leaves by hearthstone or flight path (Companions/Travel/Departure). {leader}.",
+  "//12": "He leaves by hearthstone or a teleport (Companions/Travel/Departure). {leader}.",
   "leave.ask": {
     "default": "{leader}，你要走啊？我们在这儿等你？",
     "chatty": "{leader}要去哪儿？我们就在这儿等你回来好不好？",
@@ -353,6 +353,29 @@
   "leave.follow": "好，我们跟上。",
   "leave.opt.yes": "在这等我",
   "leave.opt.no": "跟上来",
+  "//12a": "He takes a flight path, the bot is short of the fare (Companions/Travel/FlyAlong). {leader}, {gold} (what it lacks).",
+  "fly.loan.ask": {
+    "default": "{leader}，我坐鸟的钱还差{gold}，先借我点？",
+    "chatty": "哎呀{leader}，路费还差{gold}……借我点呗，到了就跟上你！",
+    "quiet": "路费差{gold}，借点？"
+  },
+  "fly.loan.opt.yes": "借给你",
+  "fly.loan.opt.no": "不借",
+  "fly.loan.thanks": {
+    "default": "谢啦，这就跟上。",
+    "chatty": "谢啦{leader}！马上就来！",
+    "quiet": "谢了。"
+  },
+  "fly.wait": {
+    "default": "那我就在这儿等你回来。",
+    "chatty": "行吧，那我就在飞行点这儿等你，早点回来啊！",
+    "quiet": "我在这儿等。"
+  },
+  "fly.broke": {
+    "default": "{leader}，路费还差{gold}，你身上也不够……我就在这儿等你吧。",
+    "chatty": "路费差{gold}，咱俩都凑不出来……没事，我在这儿等你回来！",
+    "quiet": "钱不够，我在这儿等。"
+  },
   "//12b": "The pull stance asks before a pull (Companions/Fight/PullQuestion). {leader}, {name} (a creature), {count}.",
   "pull.ask.area": {
     "default": "{leader}，这附近的{name}要不要清掉？",
