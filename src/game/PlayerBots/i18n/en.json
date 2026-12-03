@@ -66,6 +66,9 @@
     "lazy": "Guess it can wait. No hurry anyway."
   },
   "classquest.dropped": "I'll set that aside for now then.",
+  "classquest.rerouted": "I'm already on the {quest} path, so let's carry on with that one. Check your quest log.",
+  "classquest.closed": "I can't take that quest any more. I'll sort it out myself later.",
+  "classquest.closed.gear": "I can't take that quest any more, let's leave it.",
   "classquest.step": "That part's done—check your quest log for what's next.",
   "classquest.thanks": {
     "default": "All done! Couldn't have managed without you—thanks!",

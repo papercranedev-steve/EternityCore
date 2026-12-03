@@ -69,6 +69,9 @@
     "lazy": "那就先不做了，反正也不急。"
   },
   "classquest.dropped": "那这个任务我先放着了。",
+  "classquest.rerouted": "我这边已经走上{quest}这条路了，就接着做这个吧，看看任务日志。",
+  "classquest.closed": "这个任务我已经接不了了，以后我自己去补上。",
+  "classquest.closed.gear": "这个任务我已经接不了了，先放下吧。",
   "classquest.step": "这一步完成了，下一步看任务日志。",
   "classquest.thanks": {
     "default": "做完了！多亏有你，谢了！",
