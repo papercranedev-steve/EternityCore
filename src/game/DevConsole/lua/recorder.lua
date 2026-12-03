@@ -891,7 +891,7 @@ function rec.autoAttach()
         rec.crashed = nil
     end
     for _, p in ipairs(players()) do
-        if not p:isbot() then
+        if p:human() or p:headless() then
             for _, m in ipairs(p:group()) do
                 if m:isbot() then
                     rec.watch(p)

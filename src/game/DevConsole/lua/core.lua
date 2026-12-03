@@ -92,10 +92,10 @@ function filter(list, fn)
     return out
 end
 
--- The first online player with a client (not a party bot, not headless), handy when only one person plays.
+-- The first online player with a client (no bot session: party, population or headless), handy when only one person plays.
 function me()
     for _, p in ipairs(players()) do
-        if not p:isbot() and not p:headless() then return p end
+        if p:human() then return p end
     end
 end
 

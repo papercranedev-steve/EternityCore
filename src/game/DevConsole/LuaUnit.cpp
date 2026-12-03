@@ -296,6 +296,13 @@ namespace DevConsole
     static int U_isplayer(lua_State* L) { lua_pushboolean(L, LuaUnit_Check(L, 1)->IsPlayer()); return 1; }
     static int U_isbot(lua_State* L) { lua_pushboolean(L, GetPartyBotAI(LuaUnit_Check(L, 1)) != nullptr); return 1; }
     static int U_headless(lua_State* L) { lua_pushboolean(L, GetHeadlessAI(LuaUnit_Check(L, 1)->ToPlayer()) != nullptr); return 1; }
+    // u:human(): a player on a client session; false for every bot session (party, population, headless).
+    static int U_human(lua_State* L)
+    {
+        Player* p = LuaUnit_Check(L, 1)->ToPlayer();
+        lua_pushboolean(L, p && p->GetSession() && !p->IsBot());
+        return 1;
+    }
     static int U_alive(lua_State* L) { lua_pushboolean(L, LuaUnit_Check(L, 1)->IsAlive()); return 1; }
     static int U_incombat(lua_State* L) { lua_pushboolean(L, LuaUnit_Check(L, 1)->IsInCombat()); return 1; }
     static int U_hp(lua_State* L) { lua_pushinteger(L, LuaUnit_Check(L, 1)->GetHealth()); return 1; }
@@ -2838,7 +2845,7 @@ namespace DevConsole
         static luaL_Reg const methods[] = {
             { "exists", U_exists }, { "guid", U_guid }, { "name", U_name }, { "entry", U_entry }, { "dbguid", U_dbguid },
             { "level", U_level }, { "class", U_class }, { "race", U_race }, { "isplayer", U_isplayer },
-            { "isbot", U_isbot }, { "headless", U_headless }, { "alive", U_alive }, { "incombat", U_incombat }, { "hp", U_hp },
+            { "isbot", U_isbot }, { "headless", U_headless }, { "human", U_human }, { "alive", U_alive }, { "incombat", U_incombat }, { "hp", U_hp },
             { "maxhp", U_maxhp }, { "hppct", U_hppct }, { "power", U_power }, { "maxpower", U_maxpower },
             { "powertype", U_powertype }, { "faction", U_faction }, { "moving", U_moving }, { "pos", U_pos },
             { "teleporting", U_teleporting },
