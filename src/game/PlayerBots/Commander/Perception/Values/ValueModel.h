@@ -85,30 +85,34 @@ namespace Commander
         // DeathPenalty of every alive member summed (5-man: 30 + 30 + 3 x 15 = 105).
         float HolderDeathPenalty(WorldModel const& world, PartyMemberFacts const& holder);
 
-        // Damage the party deals per second: measured in this fight, else the last fight's
-        // (RateFacts::lastFightDps, scaled by the number of damage dealers), else the sum of
-        // the damage dealers' own estimates (PartyMemberFacts::soloDps; FALLBACK_DPS_PER_LEVEL
-        // x level where unknown). In the first DEALT_TRUST_SEC of a fight the measurement is
+        // A member's own damage per second from its gear and spells: PartyMemberFacts::soloDps,
+        // FALLBACK_DPS_PER_LEVEL x level where unknown. CombatRates calibrates it into
+        // PartyMemberFacts::expectedDps.
+        float OwnEstimateDps(PartyMemberFacts const& member);
+        // Damage the party deals per second: measured in this fight, else the damage dealers
+        // taking part (RateFacts::fightingDealers' rule) with their PartyMemberFacts::expectedDps
+        // summed (user 2026-12-05: a bot's damage is steady, its spells tell it; the last
+        // fight's whole-fight rate counted walking in and waiting for the tank, and a lone
+        // Coyote Packleader was "too hard"). In the first DEALT_TRUST_SEC of a fight the measurement is
         // blended with that estimate by the fight's age: its first 2 s window holds the walk-in
         // and the opener (agathelos-20261129-234522: 26/s measured at 2 s against ~220/s, the
         // fight "lasted" 300 s and the healer drank a mana potion at 52% mana).
         static constexpr float DEALT_TRUST_SEC = 6.0f;
         float DealtDps(WorldModel const& world);
-        // Where DealtDps comes from now: "measured", "last fight" or "gear estimate".
+        // Where DealtDps comes from now: "measured" or "member estimates".
         char const* DealtDpsSource(WorldModel const& world);
         // What the party deals per second over a fight, for forecasts of a fight (FightLoad):
         // this fight so far (RateFacts::fightDpsPerDealer x the damage dealers that can act
         // now), else as DealtDps without its few-second measurement. DealtDps stays the
         // current pace ("how soon does this enemy die").
         float CapacityDps(WorldModel const& world);
-        // Where CapacityDps comes from now: "this fight", "last fight" or "gear estimate".
+        // Where CapacityDps comes from now: "this fight" or "member estimates".
         char const* CapacityDpsSource(WorldModel const& world);
-        // CapacityDps with every damage dealer acting (2026-11-15, user): per dealer the larger
-        // of this fight's and the last fight's, x the damage dealers that can act. This fight's
+        // CapacityDps with every damage dealer acting (2026-11-15, user): the larger of this
+        // fight's pace and every damage dealer that can act with its expectedDps. This fight's
         // pace counts a dealer stuck out of reach as 0 (stockade-20261115-012103: 116/s with the
         // mage in the corridor, the last fights 210/s and more); a forecast of what happens once
-        // it walks in must not price it at that pace. The gear estimate is not taken (it ran
-        // twice the real damage). Nothing measured: CapacityDps.
+        // it walks in must not price it at that pace.
         float ActingDps(WorldModel const& world);
         // Seconds until all current enemies are dead at the current rate.
         float FightRemainingSec(WorldModel const& world);

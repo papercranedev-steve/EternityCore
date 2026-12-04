@@ -4,9 +4,37 @@
 #include "SharedDefines.h"
 #include "Timer.h"
 #include <algorithm>
+#include <cmath>
 
 namespace Commander
 {
+    void CombatRates::AnnotateMembers(WorldModel& world)
+    {
+        for (PartyMemberFacts& m : world.party)
+        {
+            if (!m.DealsDamage())
+                continue;
+            float const own = Value::OwnEstimateDps(m);
+            MemberDps& d = m_members[m.guid.GetRawValue()];
+            DamageDealt::Activity const now = DamageDealt::ActivityOf(m.guid);
+            // (fewer than seen: its record was dropped after a long time without a hit)
+            if (now.sec < d.seen.sec || now.damage < d.seen.damage)
+                d.seen = DamageDealt::Activity();
+            float const sec = now.sec - d.seen.sec;
+            if (sec > 0.0f || now.damage > d.seen.damage)
+            {
+                float const keep = std::exp(-sec / MEMBER_MEMORY_SEC);
+                d.damage = d.damage * keep + (now.damage - d.seen.damage);
+                d.sec = d.sec * keep + sec;
+                d.estimated = d.estimated * keep + own * sec;
+            }
+            d.seen = now;
+            m.expectedDps = own;
+            if (d.sec >= MIN_MEMBER_SEC && d.estimated > 0.0f)
+                m.expectedDps = own * std::max(MIN_MEMBER_FACTOR, std::min(MAX_MEMBER_FACTOR, d.damage / d.estimated));
+        }
+    }
+
     void CombatRates::Annotate(WorldModel& world, uint32 nowMs)
     {
         RateFacts& r = world.rates;
@@ -58,28 +86,18 @@ namespace Commander
         }
         r.worthDps = r.incomingDps > 0.0f ? r.incomingDps : heldDps;
 
-        // No enemies: the fight is over, start a new measurement next time. A long enough fight
-        // is remembered for the next pull (Value::DealtDps before it is measured).
+        AnnotateMembers(world);
+
+        // No enemies: the fight is over, start a new measurement next time.
         if (!world.HasPartyEnemy())
         {
-            if (m_fightStartMs && WorldTimer::getMSTimeDiff(m_fightStartMs, m_fightLastMs) >= MIN_REMEMBERED_FIGHT_MS)
-            {
-                m_lastFightDps = m_fightLost / (WorldTimer::getMSTimeDiff(m_fightStartMs, m_fightLastMs) / 1000.0f);
-                // (nothing could be hit the whole time: the dealers there are now)
-                m_lastFightDealers = m_hittableMs && m_dealerSec > 0.0f
-                    ? m_dealerSec / (m_hittableMs / 1000.0f) : float(r.damageDealers);
-            }
             m_fightStartMs = 0;
             m_fightLost = 0.0f;
             m_hittableMs = 0;
             m_dealerSec = 0.0f;
             m_samples.clear();
-            r.lastFightDps = m_lastFightDps;
-            r.lastFightDealers = m_lastFightDealers;
             return;
         }
-        r.lastFightDps = m_lastFightDps;
-        r.lastFightDealers = m_lastFightDealers;
 
         while (!m_samples.empty() && WorldTimer::getMSTimeDiff(m_samples.front().timeMs, nowMs) > MAX_WINDOW_MS)
             m_samples.pop_front();
@@ -140,7 +158,7 @@ namespace Commander
         }
         m_fightLastMs = nowMs;
         r.fightSec = WorldTimer::getMSTimeDiff(m_fightStartMs, nowMs) / 1000.0f;
-        if (m_hittableMs >= MIN_REMEMBERED_FIGHT_MS && m_dealerSec > 0.0f)
+        if (m_hittableMs >= MIN_MEASURED_FIGHT_MS && m_dealerSec > 0.0f)
             r.fightDpsPerDealer = m_fightLost / m_dealerSec;
 
         Sample sample;

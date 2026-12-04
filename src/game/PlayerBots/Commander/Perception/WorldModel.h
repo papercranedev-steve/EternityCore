@@ -789,9 +789,16 @@ namespace Commander
         float movingHealHps = 0.0f;
         // Damage per second this member deals on its own, estimated from its gear and spells
         // (WorldModelBuilder: weapon damage fields x Value::MELEE_ABILITY_FACTOR, a bot's
-        // ClassKit::Filler x Value::CASTER_UPTIME, the larger). Value::DealtDps uses it before
-        // a fight of this party was measured. 0 = unknown (pets, healer bots).
+        // ClassKit::Filler x Value::CASTER_UPTIME, the larger). Value::OwnEstimateDps uses it. 0 = unknown (pets, healer bots).
         float soloDps = 0.0f;
+        // Damage dealers: what this member deals per second while it is dealing damage, its pets
+        // and totems with it (CombatRates, user 2026-12-05): Value::OwnEstimateDps x its measured
+        // damage over that estimate while it was hitting (DamageDealt::ActivityOf: walking in,
+        // waiting for the tank and the time between fights left out), the last
+        // CombatRates::MEMBER_MEMORY_SEC of hitting weighted most. The estimate alone until it
+        // hit for CombatRates::MIN_MEMBER_SEC. A player's estimate is his weapon only: the
+        // measurement makes most of his. Value::EstimatedDps sums it before a fight is measured.
+        float expectedDps = 0.0f;
         // Bots with soloDps whose filler costs mana (fillerManaPerSec): what they still deal
         // once the mana is gone (user 2026-12-01): the wand with a ranged weapon, else melee
         // white hits (CombatBotBaseAI::MeleesOutOfMana; a melee class's x MELEE_ABILITY_FACTOR).
@@ -1474,16 +1481,14 @@ namespace Commander
         float fightSec = 0.0f;          // seconds since this fight's first sample (0 = no fight)
         // This fight so far (CombatRates): enemy health lost per second per fighting damage
         // dealer (fightingDealers), over the time something could be hit (not every enemy held
-        // by a control that breaks on damage); 0 until that time reaches CombatRates::MIN_REMEMBERED_FIGHT_MS.
+        // by a control that breaks on damage); 0 until that time reaches CombatRates::MIN_MEASURED_FIGHT_MS.
         // Value::CapacityDps uses it: dealtDps covers only the last few seconds, 45/s while
         // one small enemy was left and the rogue held fire, and the party waited 20 s for mana
         // before a 16k-health enemy it killed at 345/s (strat-20261114-174903).
         float fightDpsPerDealer = 0.0f;
-        // The last fight's damage per second over its whole length (CombatRates), 0 = none
-        // yet, and how many damage dealers fought in it on average (fightingDealers over the
-        // time something could be hit). Value::DealtDps uses it before the next fight is measured.
-        float lastFightDps = 0.0f;
-        float lastFightDealers = 0.0f;
+        // (The last fight's whole-fight damage per second was the estimate before a fight until
+        // 2026-12-05: walking in and waiting for the tank counted, a lone Coyote Packleader
+        // was "too hard". Now each member's PartyMemberFacts::expectedDps.)
         float enemyHealth = 0.0f;       // current health of all enemies
         // Members that can act (alive, not controlled) by function, not by role: a lone healer
         // counts in both (PartyMemberFacts::HealsTeam, DealsDamage).

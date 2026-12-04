@@ -90,26 +90,21 @@ namespace Value
 
     namespace
     {
-        // Before anything is measured: the last fight, scaled to the damage dealers there are
-        // now, else the damage dealers' own estimates.
-        float EstimatedDps(WorldModel const& world)
+        // Before anything is measured: the damage dealers' PartyMemberFacts::expectedDps summed,
+        // those taking part (RateFacts::fightingDealers' rule) or, `all`, every one that can act.
+        float EstimatedDps(WorldModel const& world, bool all = false)
         {
-            if (world.rates.lastFightDps > 0.0f && world.rates.lastFightDealers > 0.0f)
-                return std::max(1.0f, world.rates.lastFightDps * float(world.rates.fightingDealers) /
-                                      world.rates.lastFightDealers);
-
+            bool const fight = world.HasPartyEnemy();
             float estimate = 0.0f;
             for (PartyMemberFacts const& m : world.party)
-                if (m.alive && m.DealsDamage())
-                    estimate += m.soloDps > 0.0f ? m.soloDps : FALLBACK_DPS_PER_LEVEL * m.level;
+                if (m.CanAct() && m.DealsDamage() && (all || m.isBot || m.inCombat || !fight))
+                    estimate += m.expectedDps > 0.0f ? m.expectedDps : OwnEstimateDps(m);
             return std::max(1.0f, estimate);
         }
 
-        char const* EstimatedDpsSource(WorldModel const& world)
+        char const* EstimatedDpsSource(WorldModel const&)
         {
-            if (world.rates.lastFightDps > 0.0f && world.rates.lastFightDealers > 0.0f)
-                return "last fight";
-            return "gear estimate";
+            return "member estimates";
         }
 
         bool FightMeasured(WorldModel const& world)
@@ -144,12 +139,15 @@ namespace Value
 
     float ActingDps(WorldModel const& world)
     {
-        float perDealer = FightMeasured(world) ? world.rates.fightDpsPerDealer : 0.0f;
-        if (world.rates.lastFightDps > 0.0f && world.rates.lastFightDealers > 0.0f)
-            perDealer = std::max(perDealer, world.rates.lastFightDps / world.rates.lastFightDealers);
-        if (perDealer <= 0.0f || !world.rates.fightingDealers)
-            return CapacityDps(world);
-        return std::max(1.0f, perDealer * float(world.rates.fightingDealers));
+        float const estimate = EstimatedDps(world, true);
+        if (!FightMeasured(world))
+            return estimate;
+        return std::max(estimate, world.rates.fightDpsPerDealer * float(world.rates.fightingDealers));
+    }
+
+    float OwnEstimateDps(PartyMemberFacts const& member)
+    {
+        return member.soloDps > 0.0f ? member.soloDps : FALLBACK_DPS_PER_LEVEL * float(member.level);
     }
 
     char const* CapacityDpsSource(WorldModel const& world)

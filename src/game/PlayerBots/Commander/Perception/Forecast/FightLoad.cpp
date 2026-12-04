@@ -467,14 +467,14 @@ namespace FightLoad
             }
         }
 
-        // The damage dealers' own estimates summed (PartyMemberFacts::soloDps; FALLBACK_DPS_PER_LEVEL
-        // x level where unknown): the scale to take a share of a measured partyDps by.
-        float SummedSoloDps(WorldModel const& world)
+        // The damage dealers' own estimates summed (Value::OwnEstimateDps), or with `expected`
+        // their calibrated PartyMemberFacts::expectedDps: the scale to take a share of partyDps by.
+        float SummedDps(WorldModel const& world, bool expected)
         {
             float summed = 0.0f;
             for (PartyMemberFacts const& m : world.party)
                 if (m.alive && m.DealsDamage())
-                    summed += m.soloDps > 0.0f ? m.soloDps : Value::FALLBACK_DPS_PER_LEVEL * m.level;
+                    summed += expected && m.expectedDps > 0.0f ? m.expectedDps : Value::OwnEstimateDps(m);
             return summed;
         }
 
@@ -484,12 +484,13 @@ namespace FightLoad
             if (!m.CanAct() || m.spareHealRates.empty() || !m.UsesMana())
                 return;
             // Healing instead of hitting: its share of the party's damage leaves it. A share, not
-            // its soloDps: partyDps may be measured, on another scale than the estimates (a level
-            // 15 priest player's staff estimate took all of a measured 16/s, a lone Coyote
-            // Packleader was "too hard" at 1/s, fight-20261205-001959).
-            float const summed = SummedSoloDps(world);
+            // its own rate: partyDps may be measured, on another scale (a level 15 priest
+            // player's staff estimate took all of a measured 16/s, a lone Coyote Packleader was
+            // "too hard" at 1/s, fight-20261205-001959).
+            float const summed = SummedDps(world, true);
+            float const own = m.expectedDps > 0.0f ? m.expectedDps : Value::OwnEstimateDps(m);
             if (summed > 0.0f && m.DealsDamage())
-                out.partyDps = std::max(1.0f, out.partyDps * (1.0f - std::min(1.0f, m.soloDps / summed)));
+                out.partyDps = std::max(1.0f, out.partyDps * (1.0f - std::min(1.0f, own / summed)));
             Healer h;
             h.guid = m.guid;
             h.rates = m.spareHealRates;
@@ -512,7 +513,7 @@ namespace FightLoad
 
     void LimitByMana(WorldModel const& world, Input& in)
     {
-        float const summed = SummedSoloDps(world);
+        float const summed = SummedDps(world, false);
         if (summed <= 0.0f)
             return;
         float const scale = std::max(1.0f, in.partyDps) / summed;
@@ -644,10 +645,18 @@ namespace FightLoad
         if (!StartInput(world, out, tank))
             return false;
         if (Trace::On())
+        {
+            // Each damage dealer: own estimate -> calibrated (PartyMemberFacts::expectedDps).
+            std::string dealers;
+            for (PartyMemberFacts const& m : world.party)
+                if (m.alive && m.DealsDamage())
+                    dealers += (dealers.empty() ? "" : ",") + Trace::Format("{\"who\":\"%s\",\"own\":%.1f,\"dps\":%.1f}",
+                        Trace::Guid(m.guid).c_str(), Value::OwnEstimateDps(m), m.expectedDps);
             Trace::Emit("party", "fight input", Trace::Format(
-                "{\"partyDps\":%.1f,\"dpsSource\":\"%s\",\"tank\":\"%s\",\"tankHealth\":%u,\"tankMax\":%u,\"tankArmor\":%u}",
+                "{\"partyDps\":%.1f,\"dpsSource\":\"%s\",\"tank\":\"%s\",\"tankHealth\":%u,\"tankMax\":%u,\"tankArmor\":%u,\"dealers\":[%s]}",
                 out.partyDps, Value::CapacityDpsSource(world), Trace::Guid(tank->guid).c_str(), tank->health, tank->maxHealth,
-                uint32(tank->armor)));
+                uint32(tank->armor), dealers.c_str()));
+        }
         for (ObjectGuid g : creatures)
             if (Creature const* c = map->GetCreature(g))
                 if (c->IsAlive())
