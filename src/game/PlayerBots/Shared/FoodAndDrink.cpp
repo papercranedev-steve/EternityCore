@@ -147,19 +147,24 @@ namespace FoodAndDrink
 
     Item* NextInBags(Player const* player, Kind kind)
     {
-        Item* best = nullptr;
-        Item* bestSmall = nullptr;
+        // [conjured][small stack]: the best of each
+        Item* best[2][2] = {};
         for (Item* item : Inventory::BagItems(player))
         {
             ItemPrototype const* proto = item->GetProto();
             if (!IsUsable(player, proto, kind))
                 continue;
-            if (!best || Better(player, proto, best->GetProto(), kind))
-                best = item;
-            if (item->GetCount() <= SMALL_STACK && (!bestSmall || Better(player, proto, bestSmall->GetProto(), kind)))
-                bestSmall = item;
+            bool const conjured = (proto->Flags & ITEM_FLAG_CONJURED) != 0;
+            bool const small = item->GetCount() <= SMALL_STACK;
+            Item*& b = best[conjured][small];
+            if (!b || Better(player, proto, b->GetProto(), kind))
+                b = item;
         }
-        return bestSmall ? bestSmall : best;
+        for (int conjured = 1; conjured >= 0; --conjured)
+            for (int small = 1; small >= 0; --small)
+                if (best[conjured][small])
+                    return best[conjured][small];
+        return nullptr;
     }
 
     SpellEntry const* Active(Player const* player, Kind kind)

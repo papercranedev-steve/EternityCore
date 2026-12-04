@@ -50,8 +50,10 @@ namespace BotShared
         // bag slot, the leftovers of older food do not pile up).
         constexpr uint32 SMALL_STACK = 3;
 
-        // The usable item of that kind to eat / drink next from the backpack and bags, or null:
-        // the best of the small stacks (SMALL_STACK), else the best of all.
+        // The usable item of that kind to eat / drink next from the backpack and bags, or null.
+        // Conjured ones first (a mage's food and water, user 2026-12-04: they cost nothing and
+        // the mage makes more), then the rest; in each the best of the small stacks
+        // (SMALL_STACK), else the best of all.
         Item* NextInBags(Player const* player, Kind kind);
 
         // The eating / drinking aura of that kind on the player now (from any source), or null.
