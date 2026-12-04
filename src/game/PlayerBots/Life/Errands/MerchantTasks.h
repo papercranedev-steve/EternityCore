@@ -8,6 +8,7 @@
  *    (Shared/Supplies, Shared/Vendor::PlanPurchases) keeping the money the class trainer
  *    will want for the important lessons (Trip/LessonPriority.h) for everything but critical
  *    needs.
+ *  - AuctionTask: at an auctioneer by the party post the auction house items (Fate::Market).
  *  - TrainerTask: at its class trainer learn what it can pay (Shared/ClassTraining, paid), the
  *    most important first (Trip/LessonPriority.h), the junk only when the money covers all.
  *    TakeLearned tells the bot AI to rebuild its spell data.
@@ -47,6 +48,24 @@ namespace Life
         std::vector<Item*> ToSell(Player* me) const;
 
         Lessons::Context const* m_lessons;
+        BotShared::BagSorting::Rules const* m_bags;
+    };
+
+    // At an auctioneer by the party (user 2026-12-05): post what the auction house pays more
+    // for (Fate::Market) as the town trip's auction stop does (Shared/AuctionMarket::Post).
+    // Only what the money pays the deposit of; the money comes by mail once it sells.
+    class AuctionTask final : public INpcTask
+    {
+    public:
+        explicit AuctionTask(BotShared::BagSorting::Rules const* bags = nullptr) : m_bags(bags) {}
+
+        char const* Name() const override { return "auction"; }
+        bool Wants(Player* me, Creature* npc) override;
+        uint32 Do(Player* me, Creature* npc) override;
+
+    private:
+        std::vector<Item*> ToPost(Player* me, Creature* npc) const;
+
         BotShared::BagSorting::Rules const* m_bags;
     };
 

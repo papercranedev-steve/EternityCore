@@ -101,25 +101,34 @@ namespace AuctionMarket
         return asked;
     }
 
-    uint32 Post(Player* player, Creature* auctioneer, std::vector<Item*> const& items)
+    std::vector<Item*> Postable(Player const* player, Creature* auctioneer, std::vector<Item*> const& items)
     {
+        std::vector<Item*> out;
         AuctionHouseEntry const* houseEntry = AuctionHouseMgr::GetAuctionHouseEntry(auctioneer);
         if (!houseEntry)
-            return 0;
+            return out;
         uint32 const seconds = POST_HOURS * HOUR;
         uint32 money = player->GetMoney();
-        uint32 posted = 0;
         for (Item* item : items)
         {
-            if (!item)
-                continue;
-            uint32 const buyout = MarketValue::AuctionPrice(item->GetEntry(), item->GetCount());
-            if (!buyout)
+            if (!item || !MarketValue::AuctionPrice(item->GetEntry(), item->GetCount()))
                 continue;
             uint32 const deposit = AuctionHouseMgr::GetAuctionDeposit(houseEntry, seconds, item);
             if (deposit > money)
                 continue;
             money -= deposit;
+            out.push_back(item);
+        }
+        return out;
+    }
+
+    uint32 Post(Player* player, Creature* auctioneer, std::vector<Item*> const& items)
+    {
+        uint32 const seconds = POST_HOURS * HOUR;
+        uint32 posted = 0;
+        for (Item* item : Postable(player, auctioneer, items))
+        {
+            uint32 const buyout = MarketValue::AuctionPrice(item->GetEntry(), item->GetCount());
             auto packet = std::make_unique<WorldPackets::AuctionHouse::AuctionSellItem>();
             packet->auctioneerGuid = auctioneer->GetObjectGuid();
             packet->itemGuid = item->GetObjectGuid();

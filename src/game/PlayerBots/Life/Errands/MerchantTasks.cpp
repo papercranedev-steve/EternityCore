@@ -1,5 +1,6 @@
 #include "Life/Errands/MerchantTasks.h"
 #include "Shared/ArtisanTrainers.h"
+#include "Shared/AuctionMarket.h"
 #include "Shared/ClassTraining.h"
 #include "Shared/Professions.h"
 #include "Shared/Supplies.h"
@@ -69,6 +70,25 @@ namespace Life
         sLog.Out(LOG_BASIC, LOG_LVL_DETAIL, "[Life] %s at vendor %s: sold for %u, repaired for %u, bought for %u copper.",
             me->GetName(), npc->GetName(), earned, repaired, spent);
         return sold + (repaired ? 1 : 0) + uint32(purchases.size());
+    }
+
+    std::vector<Item*> AuctionTask::ToPost(Player* me, Creature* npc) const
+    {
+        BotShared::BagSorting::Rules const rules = m_bags ? *m_bags : BotShared::BagSorting::Rules();
+        return BotShared::AuctionMarket::Postable(me, npc,
+            BotShared::BagSorting::WithFate(me, rules, { BotShared::BagSorting::Fate::Market }));
+    }
+
+    bool AuctionTask::Wants(Player* me, Creature* npc)
+    {
+        return npc->HasFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_AUCTIONEER) && !ToPost(me, npc).empty();
+    }
+
+    uint32 AuctionTask::Do(Player* me, Creature* npc)
+    {
+        uint32 const posted = BotShared::AuctionMarket::Post(me, npc, ToPost(me, npc));
+        sLog.Out(LOG_BASIC, LOG_LVL_DETAIL, "[Life] %s at auctioneer %s: %u items posted.", me->GetName(), npc->GetName(), posted);
+        return posted;
     }
 
     bool TrainerTask::Wants(Player* me, Creature* npc)

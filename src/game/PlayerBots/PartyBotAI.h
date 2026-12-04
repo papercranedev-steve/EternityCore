@@ -387,6 +387,8 @@ public:
     void RefreshBagRules();
     Life::NpcVisitState m_vendorVisit;
     Life::VendorTask m_vendorTask{ &m_lessonContext, &m_bagRules };
+    Life::NpcVisitState m_auctionVisit;
+    Life::AuctionTask m_auctionTask{ &m_bagRules };
     Life::NpcVisitState m_trainerVisit;
     Life::TrainerTask m_trainerTask{ &m_lessonContext };
     // Out in the field: important lessons waiting at the trainer (Life/Errands/LessonReminder.h).

@@ -160,6 +160,7 @@ void PartyBotAI::StopErrands()
     Life::QuestItemUse::Stop(me, m_questItemUse);
     Life::QuestNpcAct::Stop(me, m_questNpcAct);
     Life::NpcVisit::Stop(me, m_vendorVisit);
+    Life::NpcVisit::Stop(me, m_auctionVisit);
     Life::NpcVisit::Stop(me, m_trainerVisit);
     Life::NpcVisit::Stop(me, m_artisanVisit);
     Companions::ArtisanTrip::Stop(m_artisanTrip);
@@ -1444,6 +1445,7 @@ void PartyBotAI::UpdateAI(uint32 const diff)
                 UpdateQuestTurnIn(pLeader) ||
                 UpdateQuestPickUp(pLeader, bonded) ||
                 (errands && (Life::NpcVisit::Update(me, m_vendorVisit, pLeader, m_vendorTask) ||
+                    Life::NpcVisit::Update(me, m_auctionVisit, pLeader, m_auctionTask) ||
                     Life::NpcVisit::Update(me, m_trainerVisit, pLeader, m_trainerTask) ||
                     Life::NpcVisit::Update(me, m_artisanVisit, pLeader, m_artisanTask) ||
                     Life::TownTrip::Update(me, m_townTrip, pLeader, { &m_shoppingPlanner, &m_trainingPlanner, &m_professionPlanner }, PersonalityTags(),

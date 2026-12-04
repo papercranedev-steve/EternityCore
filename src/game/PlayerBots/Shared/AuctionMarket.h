@@ -65,6 +65,10 @@ namespace BotShared
         constexpr uint32 POST_BID_PCT = 75;     // as launcher/ahbot-prices.ps1 BidRatio
         constexpr uint32 POST_HOURS = 24;
         uint32 Post(Player* player, Creature* auctioneer, std::vector<Item*> const& items);
+
+        // Of `items`, those Post would post at `auctioneer` now (a reference price, a deposit
+        // the money pays, in this order: the deposits add up).
+        std::vector<Item*> Postable(Player const* player, Creature* auctioneer, std::vector<Item*> const& items);
     }
 }
 
