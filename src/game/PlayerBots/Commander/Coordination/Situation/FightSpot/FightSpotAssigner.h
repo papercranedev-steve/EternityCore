@@ -5,7 +5,7 @@
  *
  * While the party fights, the main tank (a bot) can act and holds most enemies (at least half
  * of the acting, uncontrolled ones fighting the party hit it) and most of those can follow it
- * (not rooted: HeldMostlyRooted): FightSpot::Choose, the tank's
+ * (not rooted, not standing back: HeldMostlyStay): FightSpot::Choose, the tank's
  * place against the field cells around it (FightSpot.h: patrols walking in, controls that
  * break on damage next to the pile, the walk). Nothing to gain there, no search (cheap every
  * refresh). A better cell: TeamPlan::fightSpot moves, with its spots (TankStanceBehavior walks
@@ -69,8 +69,9 @@ namespace Commander
         // (fodder the tank need not hold, TeamPlan::AreaFodder, not counted).
         static bool HoldsMost(WorldModel const& world, TeamPlan const& plan, ObjectGuid tank);
         // More than half of the acting, uncontrolled enemies hitting `tank` are rooted
-        // (EnemyFacts::rooted): they would not follow a move.
-        static bool HeldMostlyRooted(WorldModel const& world, ObjectGuid tank);
+        // (EnemyFacts::rooted) or stand back (Tags::EngageOf): they would not follow a move.
+        // `why` (optional): "are rooted" or "stand back and cast", whichever are more.
+        static bool HeldMostlyStay(WorldModel const& world, ObjectGuid tank, char const** why = nullptr);
 
     private:
         void PlanAhead(WorldModel const& world, TeamPlan& plan) const;

@@ -6,6 +6,7 @@
 #include "Commander/Perception/Spatial/PackResolver.h"
 #include "Commander/Perception/Profiles/ProfileStore.h"
 #include "Commander/Perception/Profiles/CreatureProfile.h"
+#include "Commander/Perception/Profiles/Tags.h"
 #include "Commander/Perception/Tanks.h"
 #include "Commander/Perception/Values/SpotCost.h"
 #include "Timer.h"
@@ -94,10 +95,11 @@ namespace Commander
         return onTank * 2 >= total;
     }
 
-    bool FightSpotAssigner::HeldMostlyRooted(WorldModel const& world, ObjectGuid tank)
+    bool FightSpotAssigner::HeldMostlyStay(WorldModel const& world, ObjectGuid tank, char const** why)
     {
         uint32 onTank = 0;
         uint32 rooted = 0;
+        uint32 standBack = 0;
         for (EnemyFacts const& e : world.enemies)
         {
             if (!e.acting || !e.health || e.crowdControlled || e.onAllyOnly || e.victim != tank)
@@ -105,8 +107,12 @@ namespace Commander
             ++onTank;
             if (e.rooted)
                 ++rooted;
+            else if (Tags::EngageOf(e) == Engage::StandBack)
+                ++standBack;
         }
-        return rooted * 2 > onTank;
+        if (why)
+            *why = rooted >= standBack ? "are rooted" : "stand back and cast";
+        return (rooted + standBack) * 2 > onTank;
     }
 
     void FightSpotAssigner::Clear(TeamPlan& plan) const
@@ -126,10 +132,12 @@ namespace Commander
             End(m);
             return;
         }
-        // Rooted on the way (a Frost Nova): the pile stays, the tank would walk out of it.
-        if (HeldMostlyRooted(world, tank.guid))
+        // Rooted on the way (a Frost Nova) or standing back: the pile stays, the tank would walk
+        // out of it.
+        char const* why = nullptr;
+        if (HeldMostlyStay(world, tank.guid, &why))
         {
-            plan.notes.push_back(name + ": the enemies on the tank are rooted and would not follow; fighting here.");
+            plan.notes.push_back(name + ": the enemies on the tank " + why + " and would not follow; fighting here.");
             End(m);
             return;
         }
@@ -241,7 +249,11 @@ namespace Commander
         // Most of them rooted (a Frost Nova) cannot follow the tank: they turn to whoever is in
         // reach once it walks off (anastari-20261127-224529: 7 moves in 15 s, 3 ended at once
         // with the pile on the mage). Judged again when the root ends.
-        if (HeldMostlyRooted(world, tank->guid))
+        // Most of them standing back (a thrower, a caster) neither: a short move leaves them
+        // where they stand casting, the tank walks back to them and the next move starts
+        // (fight-20261204-233722: 15 s of the tank walking 5 yd off and back from a Defias
+        // Smuggler throwing next to a sheep). The caster lure brings them over instead.
+        if (HeldMostlyStay(world, tank->guid))
             return;
 
         // The boss module's place for him (BossLayout): the fight goes back there, nowhere else.
