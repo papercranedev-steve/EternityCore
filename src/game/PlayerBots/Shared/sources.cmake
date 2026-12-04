@@ -107,6 +107,8 @@ set(BOTSHARED_SRCS
   ${BOTSHARED_DIR}/QuestOverrides.cpp
   ${BOTSHARED_DIR}/QuestAreaTriggers.h
   ${BOTSHARED_DIR}/QuestAreaTriggers.cpp
+  ${BOTSHARED_DIR}/QuestActs.h
+  ${BOTSHARED_DIR}/QuestActs.cpp
   ${BOTSHARED_DIR}/QuestRules.h
   ${BOTSHARED_DIR}/QuestRules.cpp
   ${BOTSHARED_DIR}/Purchasing.h

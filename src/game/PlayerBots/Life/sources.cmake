@@ -35,6 +35,8 @@ set(LIFE_SRCS
   ${LIFE_DIR}/Errands/QuestOffer.cpp
   ${LIFE_DIR}/Errands/QuestItemUse.h
   ${LIFE_DIR}/Errands/QuestItemUse.cpp
+  ${LIFE_DIR}/Errands/QuestNpcAct.h
+  ${LIFE_DIR}/Errands/QuestNpcAct.cpp
   ${LIFE_DIR}/Errands/NpcVisit.h
   ${LIFE_DIR}/Errands/NpcVisit.cpp
   ${LIFE_DIR}/Errands/MerchantTasks.h

@@ -27,6 +27,7 @@
 #include "Shared/GearSources.h"
 #include "Shared/QuestOverrides.h"
 #include "Shared/QuestAreaTriggers.h"
+#include "Shared/QuestActs.h"
 #include "Shared/QuestRules.h"
 #include "Shared/ClassQuestChains.h"
 #include "Shared/I18n.h"
@@ -176,6 +177,8 @@ void PlayerBotMgr::Load()
     BotShared::QuestOverrides::Load();
     // Exploration and event quests: the area triggers a bot's missing client would send.
     BotShared::QuestAreaTriggers::Load();
+    // Quests done at an NPC: an emote, a talk (custom_bot_quest_act).
+    BotShared::QuestActs::Load();
     // Mirror quests of class quests (companions' quests in the player's log), before anyone logs in.
     static bool mirrorsBuilt = false;
     if (!mirrorsBuilt)

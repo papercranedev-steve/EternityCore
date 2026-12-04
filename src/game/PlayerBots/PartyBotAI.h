@@ -49,6 +49,7 @@
 #include "Life/Errands/QuestPickUp.h"
 #include "Life/Errands/QuestOffer.h"
 #include "Life/Errands/QuestItemUse.h"
+#include "Life/Errands/QuestNpcAct.h"
 #include "Life/Errands/GiveProvisions.h"
 #include "Life/Errands/AskProvisions.h"
 #include "Life/Errands/LessonReminder.h"
@@ -320,6 +321,8 @@ public:
     Life::QuestOffer::QuestOfferState m_questOffer;
     // Out of combat: a quest item used on the creature it is for (taming rods; Life/Errands/QuestItemUse.h).
     Life::QuestItemUseState m_questItemUse;
+    // Out of combat: an emote or a talk at the NPC a quest names (/salute; Life/Errands/QuestNpcAct.h).
+    Life::QuestNpcActState m_questNpcAct;
     // Resurrection before eating/drinking (UpdateAI): the last corpse tried, and since when the
     // bot has been trying without a success (per bot, whatever the corpse; empty guid = no window).
     // Longer than a 10 s Resurrection cast, so one slow cast that lands is not cut off.
