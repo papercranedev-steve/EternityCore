@@ -57,7 +57,11 @@ namespace PullQuestions
             if (q.kind == PullAskKind::Area)
             {
                 Camps::RememberAnswer(plan.autoClear.camps, q.entries, q.where, yes, q.forQuest, nowMs);
-                Note(plan, yes ? "You want that camp cleared." : "Leaving that camp alone.");
+                if (!yes)
+                    plan.autoClear.areaQuietUntilMs = nowMs + AREA_DECLINE_QUIET_MS;
+                Note(plan, yes ? "You want that camp cleared." :
+                    "Leaving that camp alone; no other camp asked about for " +
+                    std::to_string(AREA_DECLINE_QUIET_MS / IN_MILLISECONDS) + " s.");
                 return;
             }
             ClearPlan& clear = plan.clear;
@@ -158,6 +162,13 @@ namespace PullQuestions
         }
         if (!areaPack || areaPack->members.empty())
             return;
+        uint32& quietUntil = plan.autoClear.areaQuietUntilMs;
+        if (quietUntil)
+        {
+            if (int32(quietUntil - nowMs) > 0)
+                return;
+            quietUntil = 0;
+        }
         ObjectGuid first = areaPack->members.front().guid;
         for (PackCreature const& c : areaPack->members)
             if (c.aggressive && !c.noAggro)

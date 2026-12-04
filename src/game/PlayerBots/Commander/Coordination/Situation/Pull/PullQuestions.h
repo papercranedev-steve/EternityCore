@@ -15,6 +15,10 @@
  *            does not hold it); no: the pull waits for their regeneration (no timeout).
  * Shown and unanswered within QUESTION_MAX_MS: no. Never shown (the tank had another question
  * open): dropped, asked again later.
+ * An Area no (also one timed out): no other Area question for AREA_DECLINE_QUIET_MS
+ * (AutoClearPlan::areaQuietUntilMs); a fight he starts himself meanwhile ends that wait
+ * (AutoClear, LeaderActivityFacts::engaged). The other kinds are about a fight already wanted
+ * or waiting, they are still asked.
  */
 
 #ifndef MANGOS_COMMANDER_PULL_QUESTIONS_H
@@ -39,6 +43,8 @@ namespace Commander
         uint32 const NOT_READY_ASK_MS = 5 * 1000;
         // NotReady yes: the waiver ends with the next fight, or after this.
         uint32 const READY_WAIVER_MS = 3 * 60 * 1000;
+        // Area no: the wait before the next Area question (user 2026-12-04: asked too often).
+        uint32 const AREA_DECLINE_QUIET_MS = 2 * 60 * 1000;
 
         // Takes the answer in, or asks the next question: the waiting pull's NotReady first,
         // then (`stance`: the active pull stance) a pack a clear put up, else `areaPack` (may

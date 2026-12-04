@@ -354,6 +354,9 @@ namespace Commander
         // per boss, again after a "wait"; AutoClear.h). Empty: none.
         ObjectGuid bossStartFor;
         uint32 nextQuestionId = 1;
+        // He said no to an Area question (or let it time out): no new one before this
+        // (PullQuestions::AREA_DECLINE_QUIET_MS). A fight he starts himself ends it. 0 = none.
+        uint32 areaQuietUntilMs = 0;
         bool started = false;           // the running clear was started by AutoClear
         bool wasActive = false;         // a clear ran on the last refresh (any: also `.partybot ai clear`)
         ClearEnd lastEnd = ClearEnd::None;

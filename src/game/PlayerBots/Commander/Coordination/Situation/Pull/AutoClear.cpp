@@ -174,7 +174,15 @@ namespace AutoClear
                 bool const ours = pull.target == fight.creature ||
                     std::find(pull.expected.begin(), pull.expected.end(), fight.creature) != pull.expected.end();
                 if (!ours)
+                {
                     Camps::RememberFight(plan.autoClear.camps, fight, nowMs);
+                    // (he fights again: the wait after his Area no ends)
+                    if (plan.autoClear.areaQuietUntilMs)
+                    {
+                        plan.autoClear.areaQuietUntilMs = 0;
+                        Note(plan, "You started a fight: asking about camps again.");
+                    }
+                }
             }
         }
 
