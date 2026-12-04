@@ -1036,6 +1036,19 @@ bool Loot::hasItemFor(Player const* player) const
 }
 // Fin TC
 
+bool Loot::HasLootVisibleTo(Player const* player) const
+{
+    if (gold)
+        return true;
+
+    // Shared items, as LootView::WriteLoot lists them.
+    for (const auto& item : items)
+        if (!item.is_looted && !item.freeforall && item.AllowedForPlayer(player, GetLootTarget()))
+            return true;
+
+    return hasItemFor(player);
+}
+
 //
 // --------- LootTemplate::LootGroup ---------
 //

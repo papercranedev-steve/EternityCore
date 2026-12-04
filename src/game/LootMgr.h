@@ -359,6 +359,9 @@ struct Loot
     // TrinityCore
     bool hasItemFor(Player const* player) const;
     bool hasOverThresholdItem() const;
+    // Gold, a shared item the player may see, or one of his own quest / FFA / conditional items:
+    // false when everything left belongs to someone else (e.g. only a companion's quest drop).
+    bool HasLootVisibleTo(Player const* player) const;
     bool IsAllowedLooter(ObjectGuid guid, bool doPersonalCheck = true) const;
     bool IsOriginalLooter(ObjectGuid guid) const { return IsAllowedLooter(guid, false); }
 

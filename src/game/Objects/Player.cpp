@@ -15381,6 +15381,10 @@ bool Player::IsAllowedToLoot(Creature const* creature)
     if (!loot->IsAllowedLooter(GetObjectGuid()))
         return false;
 
+    // What is left is only for others (e.g. a companion's quest drop): no sparkle, no empty window.
+    if (!loot->HasLootVisibleTo(this))
+        return false;
+
     Group* thisGroup = GetGroup();
 
     if (!thisGroup)

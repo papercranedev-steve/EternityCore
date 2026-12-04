@@ -606,14 +606,15 @@ void WorldSession::DoLootRelease(ObjectGuid lguid)
                         {
                             loot->roundRobinPlayer = 0;
                             group->SendLooter(creature, nullptr);
-
-                            // force update of dynamic flags, otherwise other group's players still not able to loot.
-                            creature->ForceValuesUpdateAtIndex(UNIT_DYNAMIC_FLAGS);
                         }
                     }
                     else
                         loot->roundRobinPlayer = 0;
                 }
+
+                // Force update of dynamic flags: the round robin release lets other group's players loot,
+                // and a viewer whose part was all taken (only others' quest drops left) loses the sparkle.
+                creature->ForceValuesUpdateAtIndex(UNIT_DYNAMIC_FLAGS);
             }
             break;
         }
