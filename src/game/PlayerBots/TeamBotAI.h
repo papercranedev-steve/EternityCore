@@ -94,9 +94,11 @@ public:
     // one line for the party (every voter bot works out the same line; the voice's once key
     // keeps one): the winner bot's need (sorry when a human needed too), its "yours" when a
     // human beat its need, else congratulations on a human's need. Uncommon and better gear
-    // (weapons and armour) only.
+    // only, and a line about a human only when it is an upgrade for him (Shared/GearUpgrade:
+    // armour type, weapon type, stats).
     void OnLootRoll(ObjectGuid looted, uint32 slot, ObjectGuid roller, uint8 rollType) override;
-    void OnLootRollWon(ObjectGuid looted, uint32 slot, uint32 itemId, ObjectGuid winner, uint8 rollType) override;
+    void OnLootRollWon(ObjectGuid looted, uint32 slot, uint32 itemId, uint32 randomPropertyId, ObjectGuid winner,
+                       uint8 rollType) override;
     // To the party voice (praise for a human's interrupt, doc moment 13).
     void OnInterruptSeen(ObjectGuid caster, ObjectGuid target, uint32 interruptedSpellId) override;
     // To the damage meter (Commander/Perception/Forecast/DamageMeter.h): its own and its pet's

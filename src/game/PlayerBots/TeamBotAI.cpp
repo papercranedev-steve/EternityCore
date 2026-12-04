@@ -2631,7 +2631,8 @@ void TeamBotAI::OnLootRoll(ObjectGuid looted, uint32 slot, ObjectGuid roller, ui
         m_lootVotes.clear();
 }
 
-void TeamBotAI::OnLootRollWon(ObjectGuid looted, uint32 slot, uint32 itemId, ObjectGuid winnerGuid, uint8 rollType)
+void TeamBotAI::OnLootRollWon(ObjectGuid looted, uint32 slot, uint32 itemId, uint32 randomPropertyId,
+                              ObjectGuid winnerGuid, uint8 rollType)
 {
     std::vector<std::pair<ObjectGuid, uint8>> votes;
     auto const itr = m_lootVotes.find({ looted.GetRawValue(), slot });
@@ -2641,11 +2642,15 @@ void TeamBotAI::OnLootRollWon(ObjectGuid looted, uint32 slot, uint32 itemId, Obj
         m_lootVotes.erase(itr);
     }
     ItemPrototype const* proto = sObjectMgr.GetItemPrototype(itemId);
-    // Gear only (weapons and armour): a recipe, a pattern or a reagent needed is no news
-    // (user 2026-12-04).
-    if (rollType != ROLL_NEED || !proto || proto->Quality < ITEM_QUALITY_UNCOMMON ||
-        (proto->Class != ITEM_CLASS_WEAPON && proto->Class != ITEM_CLASS_ARMOR))
+    if (rollType != ROLL_NEED || !proto || proto->Quality < ITEM_QUALITY_UNCOMMON)
         return;
+    // About a human only for an upgrade he would wear (Shared/GearUpgrade: armour type, weapon
+    // type, stats for his class): a recipe, a reagent or a piece he cannot use is no news
+    // (user 2026-12-04). A bot needs only upgrades (ChooseLootRoll).
+    auto const upgradesFor = [&](Player const* p)
+    {
+        return BotShared::GearUpgrade::IsUpgrade(p, proto, randomPropertyId);
+    };
     Player* winner = sObjectAccessor.FindPlayer(winnerGuid);
     if (!winner)
         return;
@@ -2662,7 +2667,10 @@ void TeamBotAI::OnLootRollWon(ObjectGuid looted, uint32 slot, uint32 itemId, Obj
         if (!p)
             continue;
         if (!p->IsBot())
-            humanNeeder = humanNeeder ? humanNeeder : p;
+        {
+            if (!humanNeeder && upgradesFor(p))     // (sorry only for what he would wear)
+                humanNeeder = p;
+        }
         else if (botLoser.IsEmpty() || vote.first.GetRawValue() < botLoser.GetRawValue())
             botLoser = vote.first;
     }
@@ -2675,6 +2683,8 @@ void TeamBotAI::OnLootRollWon(ObjectGuid looted, uint32 slot, uint32 itemId, Obj
     {
         // A human's need won: the bot he beat says it is his, else someone congratulates him.
         if (!botLoser.IsEmpty() && botLoser != me->GetObjectGuid())
+            return;
+        if (!upgradesFor(winner))
             return;
         e.key = botLoser.IsEmpty() ? "voice.loot.grats" : "voice.loot.yours";
         e.speaker = botLoser;

@@ -397,8 +397,8 @@ public:
     // and the result, SMSG_LOOT_ROLL_WON; rollType a RollVote). TeamBotAI: the party voice's
     // loot lines.
     virtual void OnLootRoll(ObjectGuid /*looted*/, uint32 /*slot*/, ObjectGuid /*roller*/, uint8 /*rollType*/) {}
-    virtual void OnLootRollWon(ObjectGuid /*looted*/, uint32 /*slot*/, uint32 /*itemId*/, ObjectGuid /*winner*/,
-                               uint8 /*rollType*/) {}
+    virtual void OnLootRollWon(ObjectGuid /*looted*/, uint32 /*slot*/, uint32 /*itemId*/,
+                               uint32 /*randomPropertyId*/, ObjectGuid /*winner*/, uint8 /*rollType*/) {}
     // Someone in sight interrupted `target`'s cast of `interruptedSpellId` (SMSG_SPELLLOGEXECUTE
     // with SPELL_EFFECT_INTERRUPT_CAST). TeamBotAI: tells the party voice.
     virtual void OnInterruptSeen(ObjectGuid /*caster*/, ObjectGuid /*target*/, uint32 /*interruptedSpellId*/) {}

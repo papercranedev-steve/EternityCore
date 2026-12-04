@@ -3817,7 +3817,7 @@ void CombatBotBaseAI::OnPacketReceived(WorldPacket const* packet)
             if (!me || packet->size() < 34)
                 return;
             OnLootRollWon(ObjectGuid(packet->read<uint64>(0)), packet->read<uint32>(8), packet->read<uint32>(12),
-                          ObjectGuid(packet->read<uint64>(24)), packet->read<uint8>(33));
+                          packet->read<uint32>(20), ObjectGuid(packet->read<uint64>(24)), packet->read<uint8>(33));
             return;
         }
         case SMSG_SPELLLOGEXECUTE:
