@@ -467,13 +467,29 @@ namespace FightLoad
             }
         }
 
+        // The damage dealers' own estimates summed (PartyMemberFacts::soloDps; FALLBACK_DPS_PER_LEVEL
+        // x level where unknown): the scale to take a share of a measured partyDps by.
+        float SummedSoloDps(WorldModel const& world)
+        {
+            float summed = 0.0f;
+            for (PartyMemberFacts const& m : world.party)
+                if (m.alive && m.DealsDamage())
+                    summed += m.soloDps > 0.0f ? m.soloDps : Value::FALLBACK_DPS_PER_LEVEL * m.level;
+            return summed;
+        }
+
         // A member healing with its spareHealRates besides the healer bots (Lineup::spareHealers).
-        void AddSpareHealer(PartyMemberFacts const& m, Input& out)
+        void AddSpareHealer(WorldModel const& world, PartyMemberFacts const& m, Input& out)
         {
             if (!m.CanAct() || m.spareHealRates.empty() || !m.UsesMana())
                 return;
-            // Healing instead of hitting: its own damage leaves the party's.
-            out.partyDps = std::max(1.0f, out.partyDps - m.soloDps);
+            // Healing instead of hitting: its share of the party's damage leaves it. A share, not
+            // its soloDps: partyDps may be measured, on another scale than the estimates (a level
+            // 15 priest player's staff estimate took all of a measured 16/s, a lone Coyote
+            // Packleader was "too hard" at 1/s, fight-20261205-001959).
+            float const summed = SummedSoloDps(world);
+            if (summed > 0.0f && m.DealsDamage())
+                out.partyDps = std::max(1.0f, out.partyDps * (1.0f - std::min(1.0f, m.soloDps / summed)));
             Healer h;
             h.guid = m.guid;
             h.rates = m.spareHealRates;
@@ -496,10 +512,7 @@ namespace FightLoad
 
     void LimitByMana(WorldModel const& world, Input& in)
     {
-        float summed = 0.0f;
-        for (PartyMemberFacts const& m : world.party)
-            if (m.alive && m.DealsDamage())
-                summed += m.soloDps > 0.0f ? m.soloDps : Value::FALLBACK_DPS_PER_LEVEL * m.level;
+        float const summed = SummedSoloDps(world);
         if (summed <= 0.0f)
             return;
         float const scale = std::max(1.0f, in.partyDps) / summed;
@@ -586,7 +599,7 @@ namespace FightLoad
         AddHealers(world, out);
         for (ObjectGuid g : lineup.spareHealers)
             if (PartyMemberFacts const* m = world.FindMember(g))
-                AddSpareHealer(*m, out);
+                AddSpareHealer(world, *m, out);
         for (ObjectGuid g : lineup.risen)
         {
             PartyMemberFacts const* m = world.FindMember(g);
@@ -645,7 +658,7 @@ namespace FightLoad
         AddHealers(world, out);
         for (PartyMemberFacts const& m : world.party)
             if (IsPlayerHealer(m))
-                AddSpareHealer(m, out);
+                AddSpareHealer(world, m, out);
         return true;
     }
 }

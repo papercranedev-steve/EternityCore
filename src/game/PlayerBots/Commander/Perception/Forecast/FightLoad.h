@@ -202,7 +202,7 @@ namespace FightLoad
         // The stand-in's armor once set up (a druid's bear form; Perception/Profiles/StandIn.h).
         float tankArmorMult = 1.0f;
         // Members with PartyMemberFacts::spareHealRates who heal too (hybrids, players); their
-        // soloDps leaves the party's damage. A player's heals count PLAYER_HEAL_SHARE: other
+        // share of the party's damage (soloDps / the dealers' summed soloDps) leaves it. A player's heals count PLAYER_HEAL_SHARE: other
         // roles may fail (ai-architecture rule).
         std::vector<ObjectGuid> spareHealers;
         // Dead members with PartyMemberFacts::selfRes that rise now with riseHealth / riseMana
