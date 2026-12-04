@@ -1439,7 +1439,7 @@ void PartyBotAI::UpdateAI(uint32 const diff)
             RefreshBagRules();
             bool const busy = Life::LootRun::Update(me, m_lootRun, pLeader, &m_bagRules) ||
                 Life::GatherRun::Update(me, m_gatherRun, pLeader) ||
-                Life::QuestObjectRun::Update(me, m_questObjectRun, pLeader) ||
+                Life::QuestObjectRun::Update(me, m_questObjectRun, pLeader, &m_bagRules) ||
                 Life::QuestItemUse::Update(me, m_questItemUse, pLeader) ||
                 Life::QuestNpcAct::Update(me, m_questNpcAct, pLeader) ||
                 UpdateQuestTurnIn(pLeader) ||

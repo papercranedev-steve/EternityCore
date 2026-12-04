@@ -27,6 +27,14 @@
 
 class Player;
 
+namespace BotShared
+{
+    namespace BagSorting
+    {
+        struct Rules;
+    }
+}
+
 namespace Life
 {
     // Per bot (a member of its AI). Plain data.
@@ -70,8 +78,11 @@ namespace Life
         constexpr uint32 AFTER_MIN_MS = 1000, AFTER_MAX_MS = 2000;
 
         // `anchor`: objects near it only (the party leader); null = near the bot.
+        // `bags`: what the object gives gets room (Shared/BagSorting::MakeRoomFor, a quest item
+        // from anything not kept), and a chest is opened only with a free slot (one is made
+        // first); null = a chest is not opened with full bags.
         // True: the bot walks to an object or opens one this tick.
-        bool Update(Player* me, QuestObjectRunState& state, Player const* anchor);
+        bool Update(Player* me, QuestObjectRunState& state, Player const* anchor, BotShared::BagSorting::Rules const* bags = nullptr);
         // Stopped while the group fights: the unreachable marks are forgotten (the fight may
         // have killed what stood on the walk; Pick checks the walk again).
         void Stop(Player* me, QuestObjectRunState& state);

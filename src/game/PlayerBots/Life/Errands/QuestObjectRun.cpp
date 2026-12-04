@@ -1,5 +1,6 @@
 #include "Life/Errands/QuestObjectRun.h"
 #include "Life/Errands/ErrandCommon.h"
+#include "Shared/BagSorting.h"
 #include "Shared/LootFacts.h"
 #include "Shared/Inventory.h"
 #include "Shared/ObjectUse.h"
@@ -108,11 +109,21 @@ namespace QuestObjectRun
         }
 
         // The use or the cast is over: take what a loot window shows, put on upgrades.
-        void TakeWhatOpened(Player* me, QuestObjectRunState& state)
+        void TakeWhatOpened(Player* me, QuestObjectRunState& state, BotShared::BagSorting::Rules const* bags)
         {
             if (me->GetLootGuid() == state.object)
-                BotShared::LootFacts::TakeOpenLoot(me);
+                BotShared::LootFacts::TakeOpenLoot(me, false, bags);
             BotShared::Inventory::WearUpgrades(me, state.bagsBefore);
+        }
+
+        // A chest it opens with full bags would keep the quest item, and a chest left with loot
+        // in it stays shut for everyone for 5 minutes (WorldSession::DoLootRelease): a slot is
+        // freed first. False: none could be.
+        bool RoomToOpen(Player* me, GameObject const* go, BotShared::BagSorting::Rules const* bags)
+        {
+            if (go->GetGoType() != GAMEOBJECT_TYPE_CHEST || BotShared::Inventory::FreeBagSlots(me))
+                return true;
+            return bags && BotShared::BagSorting::MakeRoom(me, *bags, 1, BotShared::BagSorting::PRICELESS);
         }
     }
 
@@ -137,7 +148,7 @@ namespace QuestObjectRun
         Errands::StopWalk(me);
     }
 
-    bool Update(Player* me, QuestObjectRunState& state, Player const* anchor)
+    bool Update(Player* me, QuestObjectRunState& state, Player const* anchor, BotShared::BagSorting::Rules const* bags)
     {
         WorldObject const* center = anchor ? static_cast<WorldObject const*>(anchor) : me;
         // (an opening cast keeps the bot standing still: MayRun stays true while it casts)
@@ -159,7 +170,7 @@ namespace QuestObjectRun
             {
                 if (me->IsNonMeleeSpellCasted(false))
                     return true;    // Opening, Pick Lock: the object opens when the cast ends
-                TakeWhatOpened(me, state);
+                TakeWhatOpened(me, state, bags);
                 Finish(me, state, true);
                 Errands::BeginBeat(state.beat, anchor, now, AFTER_MIN_MS, AFTER_MAX_MS);
                 return true;
@@ -207,6 +218,11 @@ namespace QuestObjectRun
             if (Errands::InBeat(me, state.beat, anchor, now))
                 return true;
             BotShared::ObjectUse::Plan const plan = BotShared::ObjectUse::HowToUse(me, go);
+            if (!RoomToOpen(me, go, bags))
+            {
+                Finish(me, state, false);
+                return false;
+            }
             BotShared::Inventory::CollectBagItemGuids(me, state.bagsBefore);
             if (!BotShared::ObjectUse::Start(me, go, plan))
             {
@@ -218,7 +234,7 @@ namespace QuestObjectRun
             // A use or a loot is over at once; a cast is waited for on the next ticks.
             if (!me->IsNonMeleeSpellCasted(false))
             {
-                TakeWhatOpened(me, state);
+                TakeWhatOpened(me, state, bags);
                 Finish(me, state, true);
                 Errands::BeginBeat(state.beat, anchor, now, AFTER_MIN_MS, AFTER_MAX_MS);
             }
