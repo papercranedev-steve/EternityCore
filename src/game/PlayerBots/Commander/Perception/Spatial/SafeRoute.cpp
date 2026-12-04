@@ -80,6 +80,7 @@ namespace SafeRoute
     {
         m_center = center;
         m_radius = scanRadius;
+        m_walkSpeed = me->GetSpeed(MOVE_RUN);
         std::list<Creature*> found;
         IdleAggressorCheck check(me, center, scanRadius);
         MaNGOS::CreatureListSearcher<IdleAggressorCheck> searcher(found, check);
@@ -89,7 +90,8 @@ namespace SafeRoute
             Idle i;
             i.creature = c;
             i.reach = AggroRange::Reach(c, me, margin);
-            i.home = AggroRange::WanderOf(c).home;
+            i.roam = AggroRange::RoamOf(c);
+            i.home = i.roam.wander.home;
             if (i.reach > 0.0f)
                 m_idle.push_back(i);
         }
@@ -99,7 +101,7 @@ namespace SafeRoute
     {
         for (Idle& i : m_idle)
         {
-            if (!AggroRange::CoversWandering(i.creature, i.reach, end))
+            if (!AggroRange::CoversWandering(i.creature, i.roam, i.reach, end, AggroRange::ROAM_HORIZON_SEC))
                 continue;
             float const gap = Distance2d(end, i.home);
             i.endGap = i.endGap < 0.0f ? gap : std::min(i.endGap, gap);
@@ -136,23 +138,26 @@ namespace SafeRoute
         }), m_idle.end());
     }
 
-    Creature const* IdleCreatures::Blocker(Position3 const& p) const
+    Creature const* IdleCreatures::Blocker(Position3 const& p, float walkedYd) const
     {
+        float const horizon = AggroRange::ROAM_HORIZON_SEC + (m_walkSpeed > 0.0f ? walkedYd / m_walkSpeed : 0.0f);
         for (Idle const& c : m_idle)
         {
             // Walking out of its circle or into it at a fight: no closer to it than that end.
             if (c.endGap >= 0.0f && Distance2d(p, c.home) >= c.endGap - END_GAP_TOLERANCE)
                 continue;
-            if (AggroRange::CoversWandering(c.creature, c.reach, p))
+            if (AggroRange::CoversWandering(c.creature, c.roam, c.reach, p, horizon))
                 return c.creature;
         }
         return nullptr;
     }
 
-    bool SegmentIsSafe(IdleCreatures const& idle, Position3 const& a, Position3 const& b, Creature const** blocker)
+    bool SegmentIsSafe(IdleCreatures const& idle, Position3 const& a, Position3 const& b, Creature const** blocker,
+                       float walkedYd)
     {
         // Path corners are far apart in open rooms, so walk each segment in PATH_SAMPLE_STEP steps.
-        uint32 const steps = std::max(1u, uint32(Distance2d(a, b) / PATH_SAMPLE_STEP));
+        float const length = Distance2d(a, b);
+        uint32 const steps = std::max(1u, uint32(length / PATH_SAMPLE_STEP));
         for (uint32 s = 1; s <= steps; ++s)
         {
             float const f = float(s) / steps;
@@ -160,7 +165,7 @@ namespace SafeRoute
             p.x = a.x + (b.x - a.x) * f;
             p.y = a.y + (b.y - a.y) * f;
             p.z = a.z + (b.z - a.z) * f;
-            if (Creature const* c = idle.Blocker(p))
+            if (Creature const* c = idle.Blocker(p, walkedYd + length * f))
             {
                 if (blocker)
                     *blocker = c;
@@ -175,13 +180,15 @@ namespace SafeRoute
         bool PathPointsAreSafe(IdleCreatures const& idle, PathInfo const& path, Creature const** blocker = nullptr)
         {
             auto const& pts = path.getPath();
+            float walked = 0.0f;
             for (size_t i = 1; i < pts.size(); ++i)
             {
                 Position3 a, b;
                 a.x = pts[i - 1].x; a.y = pts[i - 1].y; a.z = pts[i - 1].z;
                 b.x = pts[i].x;     b.y = pts[i].y;     b.z = pts[i].z;
-                if (!SegmentIsSafe(idle, a, b, blocker))
+                if (!SegmentIsSafe(idle, a, b, blocker, walked))
                     return false;
+                walked += Distance2d(a, b);
             }
             return true;
         }

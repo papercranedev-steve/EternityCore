@@ -85,7 +85,7 @@ namespace AdvanceRoute
                 bool const last = along >= maxYd;
                 float const yd = last ? maxYd : along;
                 Position3 const p = Lerp(a, b, (yd - walked) / segment);
-                if (Creature const* c = idle.Blocker(p))
+                if (Creature const* c = idle.Blocker(p, yd))
                 {
                     leg.blocker = c->GetObjectGuid();
                     // Back off along the walk: the last safe sample STOP_BACK_YD before this one.

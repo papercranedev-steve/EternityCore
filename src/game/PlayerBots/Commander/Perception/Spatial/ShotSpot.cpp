@@ -35,8 +35,8 @@ namespace ShotSpot
         {
             Position3 pos;
             Position3 home;
-            float reach = 0.0f;     // aggro range + AGGRO_MARGIN
-            float wander = 0.0f;    // random movement radius around home, 0 = none
+            float reach = 0.0f;     // aggro range + AGGRO_MARGIN (AggroRange::Reach caps it for still ones and wanderers)
+            AggroRange::Roam roam;  // where it may walk (a wanderer: AggroRange::RoamGap)
             bool flies = false;
         };
 
@@ -73,17 +73,24 @@ namespace ShotSpot
                 if (i.reach <= 0.0f)
                     continue;
                 i.pos = PositionOf(c);
-                AggroRange::Wander const w = AggroRange::WanderOf(c);
-                i.home = w.home;
-                i.wander = w.radius;
+                i.roam = AggroRange::RoamOf(c);
+                i.home = i.roam.wander.home;
                 i.flies = c->CanFly();
                 out.push_back(i);
             }
             return out;
         }
 
+        // How long a wanderer may walk while the shooter is there: the stand before the shot
+        // and the shot's own time (AggroRange::ROAM_HORIZON_SEC); the whole circle when the
+        // stand is not known.
+        float RoamHorizon(float standSec)
+        {
+            return standSec > 0.0f ? standSec + AggroRange::ROAM_HORIZON_SEC : AggroRange::NO_HORIZON;
+        }
+
         // Smallest (distance - reach) over the creatures; < 0 = some creature reaches `at`.
-        float Clearance(std::vector<Idle> const& idle, Position3 const& at)
+        float Clearance(std::vector<Idle> const& idle, Position3 const& at, float horizonSec)
         {
             float clearance = NO_CREATURE_CLEARANCE;
             for (Idle const& c : idle)
@@ -92,8 +99,8 @@ namespace ShotSpot
                     std::fabs(c.home.z - at.z) > CREATURE_Z_ATTACK_RANGE)
                     continue;
                 clearance = std::min(clearance, Distance3d(c.pos, at) - c.reach);
-                if (c.wander > 0.0f)
-                    clearance = std::min(clearance, Distance3d(c.home, at) - c.reach - c.wander);
+                if (c.roam.wander.radius > 0.0f)
+                    clearance = std::min(clearance, AggroRange::RoamGap(c.roam, at, horizonSec) - c.reach);
             }
             return clearance;
         }
@@ -265,7 +272,7 @@ namespace ShotSpot
                         [&p](Position3 const& a) { return SafeRoute::Distance2d(a, p) < AVOID_RADIUS; }))
                         continue;
 
-                    float const clearance = Clearance(idle, p);
+                    float const clearance = Clearance(idle, p, RoamHorizon(request.standSec));
                     if (clearance < 0.0f)
                     {
                         reached(Failure::Aggro);
@@ -367,7 +374,7 @@ namespace ShotSpot
         std::vector<ObjectGuid> ignore;
         if (ignoreTarget)
             ignore.push_back(target->GetObjectGuid());
-        return Clearance(ScanIdle(target, shooter, radius, ignore), at) >= 0.0f;
+        return Clearance(ScanIdle(target, shooter, radius, ignore), at, AggroRange::NO_HORIZON) >= 0.0f;
     }
 
     char const* FailureName(Failure failure)

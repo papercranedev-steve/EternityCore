@@ -562,6 +562,8 @@ namespace Commander
             float const rangeTight = k.idle.reachTight + k.idle.wander;
             // Moving along a path (not a wanderer): where it stands now, distance only.
             bool const moving = c->IsMoving() && k.idle.wander <= 0.0f;
+            bool const roams = k.idle.wander > 0.0f;
+            AggroRange::Roam const roam = AggroRange::RoamOf(c);
             Position3 from = k.idle.home;
             if (moving)
             {
@@ -635,7 +637,9 @@ namespace Commander
                             if (checks < MAX_SIGHT_CHECKS)
                             {
                                 ++checks;
-                                covers = AggroRange::CoversWandering(c, k.idle.reach, at);
+                                // The whole circle: kept per cell while its home stays (below the
+                                // part within the horizon).
+                                covers = AggroRange::CoversWandering(c, k.idle.reach, at, AggroRange::NO_HORIZON);
                                 decided = true;
                             }
                             else
@@ -657,12 +661,17 @@ namespace Commander
                     {
                         if (!(bits & (uint64(1) << i)) || !block.cells[i].standable)
                             continue;
-                        block.cells[i].idle |= uint64(1) << bit;
-                        // The hard line: distance only (the sight was checked for `idle`).
                         Position3 at = field.CenterOf(bx * PositionField::BLOCK_CELLS + i % PositionField::BLOCK_CELLS,
                                                       by * PositionField::BLOCK_CELLS + i / PositionField::BLOCK_CELLS);
                         at.z = block.cells[i].z;
-                        if (CoversByDistance(from, rangeTight, c->CanFly(), at))
+                        // A wanderer: where it may walk within the horizon (AggroRange::Roam; the
+                        // kept answer is its whole circle, this part moves with it every build).
+                        float const gap = roams ? AggroRange::RoamGap(roam, at, AggroRange::ROAM_HORIZON_SEC) : 0.0f;
+                        if (roams && gap > k.idle.reach)
+                            continue;
+                        block.cells[i].idle |= uint64(1) << bit;
+                        // The hard line: distance only (the sight was checked for `idle`).
+                        if (CoversByDistance(from, rangeTight, c->CanFly(), at) && (!roams || gap <= k.idle.reachTight))
                             block.cells[i].idleTight |= uint64(1) << bit;
                         any = true;
                     }

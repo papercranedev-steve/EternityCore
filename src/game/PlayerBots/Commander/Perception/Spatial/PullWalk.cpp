@@ -32,11 +32,13 @@ namespace PullWalk
         own.KeepOnly(pack);
 
         auto const& pts = path.getPath();
+        float walked = 0.0f;
         for (size_t i = 1; i < pts.size(); ++i)
         {
             Position3 const a = ToPosition(pts[i - 1]);
             Position3 const b = ToPosition(pts[i]);
-            uint32 const steps = std::max(1u, uint32(SafeRoute::Distance2d(a, b) / SafeRoute::PATH_SAMPLE_STEP));
+            float const length = SafeRoute::Distance2d(a, b);
+            uint32 const steps = std::max(1u, uint32(length / SafeRoute::PATH_SAMPLE_STEP));
             for (uint32 s = 1; s <= steps; ++s)
             {
                 float const f = float(s) / steps;
@@ -46,9 +48,10 @@ namespace PullWalk
                 p.z = a.z + (b.z - a.z) * f;
                 if (own.Near(p))
                     return nullptr;
-                if (Creature const* c = others.Blocker(p))
+                if (Creature const* c = others.Blocker(p, walked + length * f))
                     return c;
             }
+            walked += length;
         }
         return nullptr;
     }

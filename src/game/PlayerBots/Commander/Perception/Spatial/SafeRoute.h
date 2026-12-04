@@ -19,6 +19,7 @@
 #define MANGOS_COMMANDER_SAFE_ROUTE_H
 
 #include "Commander/Perception/WorldModel.h"
+#include "Commander/Perception/Spatial/AggroRange.h"
 #include <vector>
 
 class Creature;
@@ -56,11 +57,13 @@ namespace Commander
                                    float margin = IDLE_MARGIN, float scanRadius = SCAN_RADIUS);
             // Scanned around a point (a long walk: MeleeRoutes).
             IdleCreatures(Player* me, Position3 const& center, float scanRadius, float margin = IDLE_MARGIN);
-            // A creature would attack the bot standing at `p`, or would once it wandered
-            // (AggroRange::CoversWandering).
+            // A creature would attack the bot standing at `p`, or would once it wandered there
+            // within AggroRange::ROAM_HORIZON_SEC (AggroRange::CoversWandering).
             bool Near(Position3 const& p) const { return Blocker(p) != nullptr; }
-            // The first such creature, or null.
-            Creature const* Blocker(Position3 const& p) const;
+            // The first such creature, or null. `walkedYd`: the bot gets to `p` after walking
+            // this far (a path sample): the wanderers walk that much longer too, at the bot's
+            // run speed when scanned.
+            Creature const* Blocker(Position3 const& p, float walkedYd = 0.0f) const;
             bool Empty() const { return m_idle.empty(); }
             // Leave these out (they come anyway: the pull target and its group, for the walk
             // to a face pull spot).
@@ -93,10 +96,12 @@ namespace Commander
             void CountOnlyCloserThan(Position3 const& end);
             Position3 m_center;
             float m_radius = 0.0f;
+            float m_walkSpeed = 0.0f;       // the bot's run speed (Blocker's walkedYd)
             struct Idle
             {
                 Creature const* creature = nullptr;
                 float reach = 0.0f;
+                AggroRange::Roam roam;      // as scanned
                 Position3 home;             // AggroRange::WanderOf (its position when not wandering)
                 // >= 0: covers an end of the walk (LeavingFrom, ArrivingAt), the nearer one's
                 // distance from its home: it counts only at points closer than that.
@@ -155,9 +160,10 @@ namespace Commander
         bool WalkIsSafe(Player* me, IdleCreatures const& idle, Position3 const& to);
 
         // Every PATH_SAMPLE_STEP from `a` (excluded) to `b` (included) is outside `idle`.
-        // `blocker`, if given: the creature of the first sample that is not.
+        // `blocker`, if given: the creature of the first sample that is not. `walkedYd`: the
+        // walk before `a` (IdleCreatures::Blocker).
         bool SegmentIsSafe(IdleCreatures const& idle, Position3 const& a, Position3 const& b,
-                           Creature const** blocker = nullptr);
+                           Creature const** blocker = nullptr, float walkedYd = 0.0f);
 
         float Distance2d(Position3 const& a, Position3 const& b);
     }

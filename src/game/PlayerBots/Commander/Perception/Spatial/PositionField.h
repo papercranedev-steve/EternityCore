@@ -23,7 +23,9 @@
  *  - standable: on the ground and linked to a participant's cell through other cells.
  *  - idle: bit i = idle()[i] would attack a member standing here (AggroRange: aggro range of the
  *    member it reaches farthest + SafeRoute::IDLE_MARGIN, wander circle, height, line of sight;
- *    moving creatures without a wander circle by distance and height only).
+ *    moving creatures without a wander circle by distance and height only). A wanderer: the
+ *    part of its circle it may walk to within AggroRange::ROAM_HORIZON_SEC of this build
+ *    (AggroRange::RoamGap, since 2026-12-04; the circle's answer is kept, this part is not).
  *  - idleTight: the same with SafeRoute::TIGHT_MARGIN (the hard line, since 2026-11-14): a
  *    cell of `idle` within the creature's reachTight (+ wander circle) by distance; its line of
  *    sight was checked for `idle` already. For a member who cannot do its job otherwise

@@ -67,7 +67,7 @@ namespace BringBackLine
             point.pos = p;
             point.yd = yd;
             point.risk = PullOdds::NearbyAdds(world, p, pulled);
-            if (Creature const* c = idle.Blocker(p))
+            if (Creature const* c = idle.Blocker(p, yd))
                 point.aggroBy = c->GetObjectGuid();
             line.points.push_back(std::move(point));
         };

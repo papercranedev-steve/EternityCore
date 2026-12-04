@@ -15,9 +15,10 @@
  *  - its ground is within MAX_HEIGHT_DIFF of the target's height;
  *  - no idle creature that would attack the shooter (AggroRange::IsIdleAggressor, the target
  *    and its pack included) reaches it: distance to the creature < its aggro range +
- *    AGGRO_MARGIN, or for a random wanderer distance to its home < that + its wander
- *    distance. Line of sight is not asked: the tank stands there for seconds and the
- *    creatures move;
+ *    AGGRO_MARGIN, or for a random wanderer AggroRange::RoamGap < that (where it may walk in
+ *    Request::standSec + ROAM_HORIZON_SEC; its whole circle when standSec is 0; since
+ *    2026-12-04, before always the whole circle). Line of sight is not asked: the tank stands
+ *    there for seconds and the creatures move;
  *  - with Request::standSec > 0: no patrolling idle creature (waypoint movement, the target's
  *    side included unless ignored) walks within its aggro range + AGGRO_MARGIN of it during
  *    the next standSec seconds (PatrolTracker; strat-20261107-195427: the priest's opening

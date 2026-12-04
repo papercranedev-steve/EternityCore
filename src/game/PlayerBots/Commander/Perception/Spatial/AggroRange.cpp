@@ -29,7 +29,11 @@ namespace AggroRange
         float const attack = c->GetAttackDistance(who);
         if (attack <= 0.0f)
             return 0.0f;
-        return attack + (StandsStill(c) ? std::min(margin, STILL_MARGIN) : margin);
+        if (StandsStill(c))
+            return attack + std::min(margin, STILL_MARGIN);
+        if (WanderOf(c).radius > 0.0f)
+            return attack + std::min(margin, ROAM_MARGIN);
+        return attack + margin;
     }
 
     bool Covers(Creature const* c, float reach, Position3 const& at)
@@ -64,22 +68,53 @@ namespace AggroRange
         return w;
     }
 
-    bool CoversWandering(Creature const* c, float reach, Position3 const& at)
+    Roam RoamOf(Creature const* c)
+    {
+        Roam r;
+        r.wander = WanderOf(c);
+        r.now.x = c->GetPositionX();
+        r.now.y = c->GetPositionY();
+        r.now.z = c->GetPositionZ();
+        r.speed = c->GetSpeed(c->HasExtraFlag(CREATURE_FLAG_EXTRA_ALWAYS_RUN) ? MOVE_RUN : MOVE_WALK);
+        return r;
+    }
+
+    namespace
+    {
+        float Distance3d(Position3 const& a, Position3 const& b)
+        {
+            float const dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+            return std::sqrt(dx * dx + dy * dy + dz * dz);
+        }
+    }
+
+    float RoamGap(Roam const& roam, Position3 const& at, float horizonSec)
+    {
+        if (roam.wander.radius <= 0.0f)
+            return Distance3d(roam.now, at);
+        float gap = Distance3d(roam.wander.home, at) - roam.wander.radius;
+        if (horizonSec >= 0.0f)
+            gap = std::max(gap, Distance3d(roam.now, at) - roam.speed * horizonSec);
+        return gap;
+    }
+
+    bool CoversWandering(Creature const* c, float reach, Position3 const& at, float horizonSec)
+    {
+        return CoversWandering(c, RoamOf(c), reach, at, horizonSec);
+    }
+
+    bool CoversWandering(Creature const* c, Roam const& roam, float reach, Position3 const& at, float horizonSec)
     {
         if (Covers(c, reach, at))
             return true;
         if (reach <= 0.0f)
             return false;
-        Wander const w = WanderOf(c);
+        Wander const& w = roam.wander;
         if (w.radius <= 0.0f)
             return false;
-        float const dx = w.home.x - at.x;
-        float const dy = w.home.y - at.y;
-        float const dz = w.home.z - at.z;
-        if (!c->CanFly() && std::fabs(dz) > CREATURE_Z_ATTACK_RANGE)
+        if (!c->CanFly() && std::fabs(w.home.z - at.z) > CREATURE_Z_ATTACK_RANGE)
             return false;
-        float const r = reach + w.radius;
-        if (dx * dx + dy * dy + dz * dz > r * r)
+        if (RoamGap(roam, at, horizonSec) > reach)
             return false;
         return c->GetMap()->isInLineOfSight(w.home.x, w.home.y, w.home.z + HOME_EYE_HEIGHT,
                                              at.x, at.y, at.z + LOS_TARGET_HEIGHT);
@@ -100,7 +135,7 @@ namespace AggroRange
         for (Unit const* unit : nearby)
         {
             Creature const* c = unit->ToCreature();
-            if (c && WouldAggroOnRise(c, who) && CoversWandering(c, Reach(c, who, RISE_MARGIN), at))
+            if (c && WouldAggroOnRise(c, who) && CoversWandering(c, Reach(c, who, RISE_MARGIN), at, NO_HORIZON))
                 return true;
         }
         if (!world)
