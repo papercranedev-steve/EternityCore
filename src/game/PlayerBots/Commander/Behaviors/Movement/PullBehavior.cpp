@@ -511,7 +511,20 @@ namespace Commander
                     ProposeAmbushCharge(bot, plan, target, out);
                 if (pull.facePull && ProposeFacePull(bot, pull, target, out))
                     return;
-                if (me->GetVictim() != target)
+                // Walking in while the hold of this module's own walk to the stand spot is
+                // still on (MoveTo holds 1.5 times the walk + 0.5 s): the original chase waits
+                // for it, so chase from here, the rotation acting on the way (Arbiter "Two
+                // channels"). The face pull turned to a walk-in once the player hit first and
+                // the tank stood 1.6 s on its spot, then ran (fight-20261204-223545).
+                float chaseAngle = 0.0f;
+                char const* holder = bot->Directives().GetMovementOwner(WorldTimer::getMSTime());
+                if (holder && !strcmp(holder, "pull") && !bot->GetChaseAngle(target, chaseAngle))
+                {
+                    Proposal p = Make(ProposalTier::Assigned, 5.0f, BotActionType::Chase, pull.target);
+                    p.reason = "walk in: the walk to the stand spot still holds the original chase";
+                    out.push_back(p);
+                }
+                else if (me->GetVictim() != target)
                     out.push_back(Make(ProposalTier::Assigned, 5.0f, BotActionType::Attack, pull.target));
                 // Walk-in pull fought where the pack stands: charge in once it is the victim
                 // (ClassKit::OpenerCharge; a stance swap first when needed). Bringing the pack
