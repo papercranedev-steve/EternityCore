@@ -399,6 +399,7 @@ public:
     bool IsKnockedBack() const { return m_knockback.active; }
     // Walking the leader's recorded trail (Commander/Behaviors/Movement/TrailFollow.h).
     bool IsTrailFollowing() const { return m_trailFollow.active; }
+    Commander::TrailFollowState const& GetTrailFollow() const { return m_trailFollow; }
     // The Commander keeps the Sap controller of a pull in stealth (CrowdControlBehavior,
     // Takeover::Stealth): the rogue rotation's stealth in / cancel stands down.
     bool IsStealthControlled() const;

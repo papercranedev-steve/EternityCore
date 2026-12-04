@@ -1,6 +1,7 @@
 #include "Commander/Behaviors/Movement/TrailFollow.h"
 #include "Commander/Behaviors/Movement/JumpCast.h"
 #include "Commander/BotDirectives.h"
+#include "Commander/Team.h"
 #include "Commander/Perception/Spatial/SafeRoute.h"
 #include "TeamBotAI.h"
 #include "Player.h"
@@ -279,6 +280,28 @@ namespace TrailFollow
             return path.Length();
         }
 
+        // A team mate walking `leader`'s trail is at `entry` or still on the way to an entry
+        // beside it: starting now would run on top of him (QUEUE_GAP_YD).
+        bool MateAtEntry(Player const* me, ObjectGuid const& leader, Position3 const& entry)
+        {
+            for (Player* m : Team::Members(me))
+            {
+                if (!m || m == me || !m->IsInWorld() || m->GetMap() != me->GetMap())
+                    continue;
+                TeamBotAI const* ai = m->AI() ? dynamic_cast<TeamBotAI const*>(m->AI()) : nullptr;
+                if (!ai)
+                    continue;
+                TrailFollowState const& other = ai->GetTrailFollow();
+                if (!other.active || other.leader != leader || other.route.empty())
+                    continue;
+                if (Dist(PosOf(m), entry) < QUEUE_GAP_YD)
+                    return true;
+                if (other.leg == TrailFollowState::Leg::Approach && Dist(other.route.front().pos, entry) < QUEUE_GAP_YD)
+                    return true;
+            }
+            return false;
+        }
+
         // The detour the navmesh path makes is worth the trail way.
         bool Worth(float navmesh, float trailWay)
         {
@@ -365,6 +388,13 @@ namespace TrailFollow
             for (size_t i = best; i < trail.size(); ++i)
                 if (trail[i].magma)
                     return false;
+
+        // One after another on the same trail.
+        if (MateAtEntry(me, leader->GetObjectGuid(), trail[best].pos))
+        {
+            state.nextCheckMs = now + QUEUE_RECHECK_MS;
+            return false;
+        }
 
         state.route.assign(trail.begin() + best, trail.end());
         state.next = 0;

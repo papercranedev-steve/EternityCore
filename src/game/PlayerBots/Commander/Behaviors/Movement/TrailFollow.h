@@ -40,6 +40,7 @@
  * module takes the bot, a victim, stance control or a cast that moving breaks comes (not in
  * the air: the hearthstone with the leader's, Companions/Travel/HearthAlong), the bot cannot move
  * freely, is not where the leg ended (LEG_END_YD), or after the walk's time twice + 5 s.
+ * Team mates on the same trail go one after another (QUEUE_GAP_YD), not on top of each other.
  *
  * Map thread of the bot.
  */
@@ -104,6 +105,14 @@ namespace Commander
         // (user 2026-11-30). A client sends a heartbeat every 500 ms; the arc is short, so this
         // one is faster.
         constexpr uint32 JUMP_BEAT_MS = 50;
+        // The queue: two bots standing together started the same trail in the same second and
+        // ran on top of each other along it (Wildfire and Darriey, user 2026-12-04). A bot waits
+        // while a team mate walking the same leader's trail is within QUEUE_GAP_YD of its entry
+        // point, or still walks to an entry within QUEUE_GAP_YD of it (Approach); it checks
+        // again every QUEUE_RECHECK_MS (the original follow goes on meanwhile). Same speed:
+        // the gap stays.
+        constexpr float QUEUE_GAP_YD = 3.5f;
+        constexpr uint32 QUEUE_RECHECK_MS = 200;
 
         // Bot update while following. True: walking the trail (no MoveFollow, no follow spot check).
         bool Consider(TeamBotAI* bot, TrailFollowState& state, Player const* leader);
