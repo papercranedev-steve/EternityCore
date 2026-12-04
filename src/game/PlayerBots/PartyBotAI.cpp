@@ -1410,14 +1410,13 @@ void PartyBotAI::UpdateAI(uint32 const diff)
             StopErrands();
         else
         {
-            // A trial partner (搭伙, recruiting doc §2.2) only plays along: loot, gather and the
-            // quests; nothing a companion asks of the player (class quests, town trips and their
-            // money, lessons, crafting).
+            // Errands (trainer, vendor, town trips and their money asks, lessons, crafting): every
+            // bot that keeps its own things (LootsForSelf): companions, trial partners (搭伙,
+            // recruiting doc §2.2; user 2026-12-04: the player may say no to the money, a trial
+            // partner without lessons fell levels behind) and the player's own characters
+            // (account doc §3). Class quests and the Artisan trip: companions only.
             bool const bonded = sCompanionMgr.IsBonded(me->GetGUIDLow());
-            // One of the player's own characters (account doc §3): its own trainer, vendor and
-            // crafting errands, paid from its own purse; no class quest nor Artisan asks.
-            bool const ownChar = !bonded && sCompanionMgr.IsAccountBot(me->GetGUIDLow());
-            bool const errands = bonded || ownChar;
+            bool const errands = LootsForSelf();
             m_townTrip.paysOwnWay = sCompanionMgr.PaysOwnWay(me->GetGUIDLow());
             if (bonded)
             {
