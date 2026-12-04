@@ -76,10 +76,20 @@ namespace BotShared
         // with something missing. Most important first.
         std::vector<Need> ToMake(Player const* player);
 
+        // Goods the bags keep, and how many of them.
+        struct Kept
+        {
+            Goods::Spec goods;
+            // A kind (food, drink, ammo, pet food): units kept, the biggest target of its rows;
+            // what is over it is not kept (Shared/BagSorting, user 2026-12-04). 0: every one
+            // (an exact item: reagents, tools, the made goods' reagents).
+            uint32 upTo = 0;
+        };
+
         // The goods of every row of the player's supplies, of any priority, with something
         // missing or not: the made goods and every reagent of their recipes too. What matches
-        // them stays in the bags (Shared/BagSorting; Goods::Matches).
-        std::vector<Goods::Spec> KeptGoods(Player const* player);
+        // them stays in the bags (Shared/BagSorting; Goods::Matches), up to Kept::upTo.
+        std::vector<Kept> KeptGoods(Player const* player);
 
         // Some vendor in the world sells it (index built once).
         bool IsSoldByVendors(uint32 itemId);

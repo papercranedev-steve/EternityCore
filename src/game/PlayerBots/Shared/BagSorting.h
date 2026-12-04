@@ -4,7 +4,9 @@
  *
  * Fate of a bag item, the first that applies:
  *   Keep   quest items (and items a quest in the log wants), keys, conjured or timed items,
- *          what its supplies want (Supplies::KeptGoods: reagents, ammo, food, drink, tools),
+ *          what its supplies want (Supplies::KeptGoods: reagents, ammo, food, drink, tools;
+ *          of food, drink, ammo and pet food only the best stacks up to the supply target,
+ *          the worse ones over it are sorted on below, user 2026-12-04),
  *          health and mana potions and gems it can use (the Commander drinks them);
  *   Vendor gray items that sell; Trash: gray items that do not (only destroyed for room);
  *   Keep   what a player gave it (Shared/GivenItems), an upgrade not worn yet, a bigger bag,

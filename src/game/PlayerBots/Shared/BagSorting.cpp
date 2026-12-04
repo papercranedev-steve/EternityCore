@@ -15,6 +15,7 @@
 #include "SpellMgr.h"
 #include "Log.h"
 #include <algorithm>
+#include <set>
 
 namespace BotShared
 {
@@ -22,7 +23,51 @@ namespace BagSorting
 {
     namespace
     {
-        using Kept = std::vector<Goods::Spec>;
+        // What the supplies keep in these bags: the goods, and the stacks over a kind's
+        // Supplies::Kept::upTo (the worst ones, Goods::Better), which are not kept.
+        struct Kept
+        {
+            std::vector<Supplies::Kept> goods;
+            std::set<Item const*> over;
+
+            explicit Kept(Player const* player) : goods(Supplies::KeptGoods(player))
+            {
+                std::vector<Item*> const items = Inventory::BagItems(player);
+                for (Supplies::Kept const& k : goods)
+                {
+                    if (!k.upTo)
+                        continue;
+                    std::vector<Item*> matching;
+                    for (Item* item : items)
+                        if (Goods::Matches(player, k.goods, item->GetProto()))
+                            matching.push_back(item);
+                    // the best first, of the same item the bigger stack
+                    std::stable_sort(matching.begin(), matching.end(), [&](Item const* a, Item const* b)
+                    {
+                        if (a->GetEntry() == b->GetEntry())
+                            return a->GetCount() > b->GetCount();
+                        return Goods::Better(player, k.goods, a->GetProto(), b->GetProto());
+                    });
+                    uint32 units = 0;
+                    for (Item const* item : matching)
+                    {
+                        if (units >= k.upTo)
+                            over.insert(item);
+                        units += item->GetCount();
+                    }
+                }
+            }
+
+            // The supplies keep `item`.
+            bool Keeps(Player const* player, Item const* item) const
+            {
+                bool const isOver = over.count(item) != 0;
+                for (Supplies::Kept const& k : goods)
+                    if ((!k.upTo || !isOver) && Goods::Matches(player, k.goods, item->GetProto()))
+                        return true;
+                return false;
+            }
+        };
 
         // A health or mana potion / gem the player can use (Commander/Classes/ItemKit drinks them).
         bool RestoresHealthOrMana(Player const* player, ItemPrototype const* proto)
@@ -74,9 +119,8 @@ namespace BagSorting
                 return Fate::Keep;
             if ((proto->Flags & ITEM_FLAG_CONJURED) || item->GetUInt32Value(ITEM_FIELD_DURATION))
                 return Fate::Keep;
-            for (Goods::Spec const& spec : kept)
-                if (Goods::Matches(player, spec, proto))
-                    return Fate::Keep;
+            if (kept.Keeps(player, item))
+                return Fate::Keep;
             if (RestoresHealthOrMana(player, proto))
                 return Fate::Keep;
 
@@ -115,7 +159,7 @@ namespace BagSorting
         // What may be destroyed for room worth `worth`, the cheapest first.
         std::vector<Candidate> Candidates(Player const* player, Rules const& rules, uint32 worth)
         {
-            Kept const kept = Supplies::KeptGoods(player);
+            Kept const kept(player);
             std::vector<Candidate> out;
             for (Item* item : Inventory::BagItems(player))
             {
@@ -155,7 +199,7 @@ namespace BagSorting
 
     Fate FateOf(Player const* player, Item const* item, Rules const& rules)
     {
-        return FateOf(player, item, rules, Supplies::KeptGoods(player));
+        return FateOf(player, item, rules, Kept(player));
     }
 
     uint32 WorthOf(Player const* player, Item const* item, Rules const& rules)
@@ -170,7 +214,7 @@ namespace BagSorting
 
     std::vector<Item*> WithFate(Player const* player, Rules const& rules, std::vector<Fate> const& fates)
     {
-        Kept const kept = Supplies::KeptGoods(player);
+        Kept const kept(player);
         std::vector<Item*> out;
         for (Item* item : Inventory::BagItems(player))
         {

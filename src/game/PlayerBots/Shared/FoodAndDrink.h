@@ -46,8 +46,13 @@ namespace BotShared
         // same and is worth less (the cheaper one goes first).
         bool Better(Player const* player, ItemPrototype const* a, ItemPrototype const* b, Kind kind);
 
-        // The best usable item of that kind in the backpack and bags, or null.
-        Item* BestInBags(Player const* player, Kind kind);
+        // A stack of at most this many is eaten / drunk up first (user 2026-12-04: frees its
+        // bag slot, the leftovers of older food do not pile up).
+        constexpr uint32 SMALL_STACK = 3;
+
+        // The usable item of that kind to eat / drink next from the backpack and bags, or null:
+        // the best of the small stacks (SMALL_STACK), else the best of all.
+        Item* NextInBags(Player const* player, Kind kind);
 
         // The eating / drinking aura of that kind on the player now (from any source), or null.
         SpellEntry const* Active(Player const* player, Kind kind);

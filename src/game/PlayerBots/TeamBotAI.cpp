@@ -1276,7 +1276,7 @@ SpellEntry const* TeamBotAI::NextRest(BotShared::FoodAndDrink::Kind kind, Item**
         *item = nullptr;
     if (GetsFreeSupplies())
         return sSpellMgr.GetSpellEntry(kind == BotShared::FoodAndDrink::Kind::Food ? PB_SPELL_FOOD : PB_SPELL_DRINK);
-    Item* pItem = BotShared::FoodAndDrink::BestInBags(me, kind);
+    Item* pItem = BotShared::FoodAndDrink::NextInBags(me, kind);
     if (!pItem)
         return nullptr;
     if (item)

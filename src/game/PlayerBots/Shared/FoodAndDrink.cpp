@@ -145,9 +145,10 @@ namespace FoodAndDrink
         return a->SellPrice < b->SellPrice;
     }
 
-    Item* BestInBags(Player const* player, Kind kind)
+    Item* NextInBags(Player const* player, Kind kind)
     {
         Item* best = nullptr;
+        Item* bestSmall = nullptr;
         for (Item* item : Inventory::BagItems(player))
         {
             ItemPrototype const* proto = item->GetProto();
@@ -155,8 +156,10 @@ namespace FoodAndDrink
                 continue;
             if (!best || Better(player, proto, best->GetProto(), kind))
                 best = item;
+            if (item->GetCount() <= SMALL_STACK && (!bestSmall || Better(player, proto, bestSmall->GetProto(), kind)))
+                bestSmall = item;
         }
-        return best;
+        return bestSmall ? bestSmall : best;
     }
 
     SpellEntry const* Active(Player const* player, Kind kind)
