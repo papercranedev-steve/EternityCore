@@ -79,8 +79,13 @@ bool PathInfo::calculate(Vector3 const& start, Vector3 dest, bool forceDest, boo
 
 bool PathInfo::StopsAtGameObjects() const
 {
+    // Only in dungeons, raids and battlegrounds: the gates that open (Stratholme, a battleground's
+    // start) are there. In the open world the closed doors are decoration that never opens: two
+    // bots stood for minutes in the Darkmoon Faire's animal cages in Elwynn (2026-12-04), every
+    // path out hit the bars at once and the navmesh leads through them.
     return !m_transport && m_sourceUnit->GetTypeId() == TYPEID_PLAYER &&
-           static_cast<Player const*>(m_sourceUnit)->IsBot();
+           static_cast<Player const*>(m_sourceUnit)->IsBot() &&
+           m_sourceUnit->GetMap()->Instanceable();
 }
 
 bool PathInfo::CalculateThroughObjects(Vector3 const& start, Vector3 dest, bool forceDest, bool offsets)
