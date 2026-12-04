@@ -93,12 +93,11 @@ namespace Trip
         using BotShared::BagSorting::Fate;
         using BotShared::BagSorting::Rules;
 
-        // What is sold where (Shared/BagSorting): vendors always take Vendor items, and Market
-        // items too when the trip has no auction house to post them at.
-        std::vector<Fate> VendorFates(bool withMarket)
-        {
-            return withMarket ? std::vector<Fate>{ Fate::Vendor, Fate::Market } : std::vector<Fate>{ Fate::Vendor };
-        }
+        // What is sold where (Shared/BagSorting): vendors take Vendor items; Market items only
+        // when the trip has no auction house to post them at and the bags are tight, just
+        // enough for ROOM_SLOTS free (user 2026-12-05).
+        uint32 const TIGHT_SLOTS = BotShared::Purchasing::KEEP_FREE_SLOTS;
+        uint32 const ROOM_SLOTS = BotShared::Purchasing::KEEP_FREE_SLOTS + 1;
 
         class AuctionAction final : public IStopAction
         {
@@ -151,7 +150,7 @@ namespace Trip
             Needs needs;
             bool repair = false;
             Rules rules;
-            bool sellMarket = false;    // no auction house stop on this trip
+            bool sellMarket = false;    // no auction house stop on this trip: Market items for room
             char const* Name() const override { return "vendor"; }
             // (every junk stack, the repair and every item bought is a click or two)
             Browse BrowseTime() const override
@@ -164,8 +163,16 @@ namespace Trip
                 if (!vendor)
                     return 0;
                 uint32 sold = 0;
-                uint32 const earned = BotShared::Vendor::Sell(me, vendor,
-                    BotShared::BagSorting::WithFate(me, rules, VendorFates(sellMarket)), &sold);
+                uint32 earned = BotShared::Vendor::Sell(me, vendor,
+                    BotShared::BagSorting::WithFate(me, rules, { Fate::Vendor }), &sold);
+                if (sellMarket)
+                {
+                    // (selling is done at once: the free slots are those after the Vendor items)
+                    uint32 soldMarket = 0;
+                    earned += BotShared::Vendor::Sell(me, vendor,
+                        BotShared::BagSorting::MarketForRoom(me, rules, TIGHT_SLOTS, ROOM_SLOTS), &soldMarket);
+                    sold += soldMarket;
+                }
                 uint32 repaired = 0;
                 if (repair && vendor->HasFlag(UNIT_NPC_FLAGS, UNIT_NPC_FLAG_REPAIR))
                 {
@@ -397,7 +404,8 @@ namespace Trip
         }
 
         // Things for a vendor and no vendor on the way: the nearest one.
-        if (chosen.empty() && (toVendor || (toMarket && !auction->sell)))
+        if (chosen.empty() && (toVendor ||
+                               (!auction->sell && !BotShared::BagSorting::MarketForRoom(me, bags, TIGHT_SLOTS, ROOM_SLOTS).empty())))
             for (Creature* v : vendors)
                 if (SafeTo(me, v))
                 {

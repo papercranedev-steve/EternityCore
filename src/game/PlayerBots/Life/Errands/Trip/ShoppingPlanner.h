@@ -7,8 +7,9 @@
  *
  * Selling (user 2026-11-23, .kiro/docs/2026-11-23-bot-bags.md): Market items are posted at the
  * auction house stop (one is planned for it even when nothing is bought there), Vendor items
- * sold at every vendor stop; with no auction house on the trip the vendors take the Market
- * items too.
+ * sold at every vendor stop; with no auction house on the trip the vendors take Market items
+ * only when the bags are tight, just enough for room, the least lost first (user 2026-12-05,
+ * BagSorting::MarketForRoom).
  *
  * Plan, one money and bag budget for the whole trip (Shared/Purchasing: critical needs may
  * spend everything, the rest keeps the class trainer's price and two free slots), tier by

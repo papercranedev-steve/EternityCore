@@ -15,6 +15,7 @@
  *          what neither a vendor nor the auction house pays for (the hearthstone);
  *   Market tradable, in the auction house price table, worth more there after the house's cut
  *          (MARKET_CUT_PCT) than at a vendor, while the AH buyer bot buys (AHBuyer.Enable);
+ *          kept for the auction house, a vendor takes them only for room (MarketForRoom);
  *   Vendor the rest (bound gear it replaced, items the auction house does not take).
  *
  * MakeRoom: destroys bag items that are not kept, the cheapest first (WorthOf), each only when
@@ -46,7 +47,7 @@ namespace BotShared
         {
             Keep,
             Vendor,
-            Market,     // the auction house; a vendor when the trip has no auction house stop
+            Market,     // the auction house; a vendor only for room (MarketForRoom)
             Trash,
         };
 
@@ -67,6 +68,12 @@ namespace BotShared
         // Bag items of these fates, in bag order.
         std::vector<Item*> WithFate(Player const* player, Rules const& rules, std::vector<Fate> const& fates);
         bool HasAny(Player const* player, Rules const& rules, std::vector<Fate> const& fates);
+
+        // Market items to sell at a vendor for room when no auction house is at hand (user
+        // 2026-12-05): none while more than `tightSlots` bag slots are free; else enough to free
+        // `freeSlots`, the ones a vendor costs least first (the auction house price after its
+        // cut minus the vendor's). Only items a vendor pays for.
+        std::vector<Item*> MarketForRoom(Player const* player, Rules const& rules, uint32 tightSlots, uint32 freeSlots);
 
         // Destroys items until `slots` bag slots are free (see the header). True: they are.
         bool MakeRoom(Player* player, Rules const& rules, uint32 slots, uint32 worth);

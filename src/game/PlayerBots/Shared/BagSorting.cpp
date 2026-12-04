@@ -239,6 +239,37 @@ namespace BagSorting
         return !WithFate(player, rules, fates).empty();
     }
 
+    std::vector<Item*> MarketForRoom(Player const* player, Rules const& rules, uint32 tightSlots, uint32 freeSlots)
+    {
+        std::vector<Item*> out;
+        uint32 const free = Inventory::FreeBagSlots(player);
+        if (free > tightSlots || free >= freeSlots)
+            return out;
+        struct Loss
+        {
+            Item* item;
+            int64 copper;
+        };
+        std::vector<Loss> losses;
+        for (Item* item : WithFate(player, rules, { Fate::Market }))
+        {
+            ItemPrototype const* proto = item->GetProto();
+            if (!proto->SellPrice)
+                continue;
+            uint32 const count = std::max<uint32>(item->GetCount(), 1);
+            int64 const market = int64(MarketValue::AuctionPrice(proto->ItemId, count)) * (100 - MARKET_CUT_PCT) / 100;
+            losses.push_back({ item, market - int64(proto->SellPrice) * count });
+        }
+        std::stable_sort(losses.begin(), losses.end(), [](Loss const& a, Loss const& b) { return a.copper < b.copper; });
+        for (Loss const& l : losses)
+        {
+            if (free + out.size() >= freeSlots)
+                break;
+            out.push_back(l.item);
+        }
+        return out;
+    }
+
     bool MakeRoom(Player* player, Rules const& rules, uint32 slots, uint32 worth)
     {
         uint32 free = Inventory::FreeBagSlots(player);
