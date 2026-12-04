@@ -175,6 +175,15 @@ public:
     bool UpdateWalkAway();
     Life::WalkAwayState m_walkAway;
     bool m_walkAwayTried = false;
+    // Its bags or gear changed by itself (an item used, a quest item gone with its quest, loot,
+    // a destroy for room): the human leader's addon hears PBINVCHG;<name> and asks for them
+    // again if it shows them. Checked every PB_BAGS_WATCH_MS.
+    void WatchBags(Player* pLeader);
+    // The bags just went out (ChatHandler::SendPartyBotInventory): no PBINVCHG for these.
+    void NoteBagsSent();
+    static constexpr uint32 PB_BAGS_WATCH_MS = 1 * IN_MILLISECONDS;
+    uint64 m_bagsSignature = 0;
+    uint32 m_bagsWatchMs = 0;
     // `.partybot remove`: a companion leaves the group (and then walks away), others log out.
     void Dismiss();
     // A companion binds its hearthstone where the leader binds his (Companions/Travel/HomeBind).

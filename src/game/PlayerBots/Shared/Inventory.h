@@ -24,6 +24,11 @@ namespace BotShared
         // Empty slots in the backpack and the bags (special bags such as quivers included).
         uint32 FreeBagSlots(Player const* player);
 
+        // A hash of what it wears and carries (every equipment, bag and backpack slot: item and
+        // count) and its money. Another value: something there changed, however it happened
+        // (an item used up, a quest item gone with its quest, loot, a destroy for room).
+        uint64 BagsSignature(Player const* player);
+
         // Puts on what came into the bags since `before` (empty: all it carries) and is an
         // upgrade (GearUpgrade.h), into the slot it was measured against, as a player drags it
         // there: level, class and proficiency checks apply and the old item goes to the bags.

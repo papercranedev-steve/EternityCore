@@ -2046,6 +2046,8 @@ bool ChatHandler::HandlePartyBotUnequipCommand(char* args)
 //   PBINV;<name>;M;<copper>;<may take 0/1>;<affinity it takes>
 //   PBINV;<name>;R;<may manage 0/1>;<affinity it takes>   (below: the addon only shows the bags)
 //   PBINV;<name>;END
+//   PBINVCHG;<name>   (unasked, to the human leader: its bags or gear changed by itself, an item
+//                      used, a quest abandoned, loot; PartyBotAI::WatchBags. The addon asks again.)
 // `.partybot bags` needs the ViewBags gate, every command that changes his bags ManageBags.
 //   PBOK;<name>;equip;<itemId>
 //   PBOK;<name>;unequip;<itemId>;<mailed 0/1>
@@ -2216,8 +2218,12 @@ bool ChatHandler::HandlePartyBotBagsCommand(char* args)
 
 // The bot's bags and money (PBINV ... END): the answer to `.partybot bags`, and sent along before
 // the PBOK of every command that changed them, so the addon redraws without asking again.
-void ChatHandler::SendPartyBotInventory(Player const* pBot)
+void ChatHandler::SendPartyBotInventory(Player* pBot)
 {
+    // (what goes out now is no news for its bag watch, PBINVCHG)
+    if (PartyBotAI* pAI = pBot->AI() ? dynamic_cast<PartyBotAI*>(pBot->AI()) : nullptr)
+        pAI->NoteBagsSent();
+
     char const* name = pBot->GetName();
     PSendSysMessage("PBINV;%s;BEGIN", name);
 

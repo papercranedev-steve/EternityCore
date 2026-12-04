@@ -56,6 +56,7 @@
 #include "Shared/Trade.h"
 #include "Shared/GearUpgrade.h"
 #include "Shared/BagSorting.h"
+#include "Shared/Inventory.h"
 #include "Shared/GameNames.h"
 #include "Shared/Portals.h"
 #include "Life/Errands/ErrandCommon.h"
@@ -511,6 +512,27 @@ BotShared::BagSorting::Rules PartyBotAI::BagRules() const
 void PartyBotAI::RefreshBagRules()
 {
     m_bagRules = BagRules();
+}
+
+void PartyBotAI::WatchBags(Player* pLeader)
+{
+    uint32 const now = WorldTimer::getMSTime();
+    if (m_bagsWatchMs && WorldTimer::getMSTimeDiff(m_bagsWatchMs, now) < PB_BAGS_WATCH_MS)
+        return;
+    m_bagsWatchMs = std::max<uint32>(now, 1);
+
+    uint64 const signature = BotShared::Inventory::BagsSignature(me);
+    if (signature == m_bagsSignature)
+        return;
+    bool const known = m_bagsSignature != 0;
+    m_bagsSignature = signature;
+    if (known && pLeader && !pLeader->IsBot())
+        BotShared::BotChat::SystemTo(pLeader, "PBINVCHG;" + std::string(me->GetName()));
+}
+
+void PartyBotAI::NoteBagsSent()
+{
+    m_bagsSignature = BotShared::Inventory::BagsSignature(me);
 }
 
 bool PartyBotAI::FillsUpAtOnce()
@@ -1196,6 +1218,8 @@ void PartyBotAI::UpdateAI(uint32 const diff)
 
     if (!pLeader->IsInWorld())
         return;
+
+    WatchBags(pLeader);
 
     // The leader's copy of this bot's quest; what happens to it is the class quest flow's.
     {

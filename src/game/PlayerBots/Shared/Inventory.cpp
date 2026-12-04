@@ -52,6 +52,30 @@ namespace Inventory
         return free;
     }
 
+    uint64 BagsSignature(Player const* player)
+    {
+        // FNV-1a over the slots in order: a move changes it too
+        uint64 hash = 14695981039346656037ULL;
+        auto mix = [&hash](uint64 value)
+        {
+            hash ^= value;
+            hash *= 1099511628211ULL;
+        };
+        auto mixItem = [&mix](Item const* item)
+        {
+            mix(item ? (uint64(item->GetEntry()) << 32 | item->GetCount()) : 0);
+        };
+
+        for (uint8 i = EQUIPMENT_SLOT_START; i < INVENTORY_SLOT_ITEM_END; ++i)
+            mixItem(player->GetItemByPos(INVENTORY_SLOT_BAG_0, i));
+        for (uint8 i = INVENTORY_SLOT_BAG_START; i < INVENTORY_SLOT_BAG_END; ++i)
+            if (Bag const* bag = (Bag const*)player->GetItemByPos(INVENTORY_SLOT_BAG_0, i))
+                for (uint32 j = 0; j < bag->GetBagSize(); ++j)
+                    mixItem(bag->GetItemByPos(uint8(j)));
+        mix(player->GetMoney());
+        return hash;
+    }
+
     uint32 WearUpgrades(Player* player, std::set<ObjectGuid> const& before)
     {
         // Again while something went on: a one-hand weapon over a two-hand one frees the off
