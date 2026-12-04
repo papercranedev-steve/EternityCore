@@ -16,8 +16,9 @@
  * Margins: ENTER_MARGIN to start on it, KEEP_MARGIN to go on (the verdict does not flip while
  * both lose health at a like pace).
  * Readers: DamageTargets::ThreatAllows and ThreatBehavior::DamageNearAggro (no threat rule for
- * an enemy the bot wins alone), RescueAssigner (no rescue of a bot that wins it alone) and the
- * pull's ranged opener (PullBehavior: the tank does not charge it).
+ * an enemy the bot wins alone), RescueAssigner (no rescue of a bot that wins it alone), the
+ * pull's ranged opener (PullBehavior: the tank does not charge it) and the ranged stance before
+ * the fight (OfAll: the planned pull's aggro range does not count for a bot that wins it alone).
  * Pure: WorldModel facts.
  */
 
@@ -44,6 +45,13 @@ namespace SoloFight
 
     Result Of(WorldModel const& world, PartyMemberFacts const& member, EnemyFacts const& enemy, float margin);
     bool Wins(WorldModel const& world, PartyMemberFacts const& member, EnemyFacts const& enemy, float margin);
+
+    // The same against several enemies at once, fighting or not yet (a planned pull's
+    // PullPlan::expected): all of them hit it the whole time (their health summed, their hits
+    // summed; a creature not fighting yet by its PackCreature estimate, physical melee after
+    // MeleeTaken, plus its ranged spell). Not when one of them is a boss or is not known.
+    Result OfAll(WorldModel const& world, PartyMemberFacts const& member, std::vector<ObjectGuid> const& enemies,
+                 float margin);
 }
 }
 

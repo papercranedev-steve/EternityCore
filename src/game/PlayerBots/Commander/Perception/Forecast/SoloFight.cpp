@@ -57,23 +57,76 @@ namespace SoloFight
                 return 0.0f;
             return manaSec + (health - dps * manaSec) / free;
         }
+
+        bool CanFight(PartyMemberFacts const& member)
+        {
+            return member.alive && member.CanAct() && !member.isPet;
+        }
+
+        // `health` to deal while `added` more damage per second than now hits it (header "wins").
+        Result Verdict(WorldModel const& world, PartyMemberFacts const& member, float health, float added, float margin)
+        {
+            Result r;
+            r.killSec = KillSec(member, health);
+            if (r.killSec <= 0.0f)
+                return r;
+            float const incoming = Value::IncomingOn(world, member.guid) + added;
+            float const pool = float(member.health) + member.absorb + OwnReserve(member);
+            r.surviveSec = incoming > 0.0f ? pool / incoming : ThreatView::NO_LIMIT;
+            r.wins = r.surviveSec >= r.killSec * margin;
+            return r;
+        }
+
+        PackCreature const* FindIdle(WorldModel const& world, ObjectGuid guid)
+        {
+            for (PackFacts const& pack : world.packs)
+                for (PackCreature const& c : pack.members)
+                    if (c.guid == guid)
+                        return &c;
+            for (PatrolFacts const& p : world.patrols)
+                if (p.guid == guid)
+                    return &p;
+            return nullptr;
+        }
     }
 
     Result Of(WorldModel const& world, PartyMemberFacts const& member, EnemyFacts const& enemy, float margin)
     {
-        Result r;
-        if (!member.alive || !member.CanAct() || member.isPet || enemy.boss || !enemy.acting || !enemy.health)
-            return r;
-        r.killSec = KillSec(member, float(enemy.health));
-        if (r.killSec <= 0.0f)
-            return r;
-        float incoming = Value::IncomingOn(world, member.guid);
-        if (enemy.victim != member.guid || enemy.crowdControlled)
-            incoming += Value::HitDps(enemy, member);
-        float const pool = float(member.health) + member.absorb + OwnReserve(member);
-        r.surviveSec = incoming > 0.0f ? pool / incoming : ThreatView::NO_LIMIT;
-        r.wins = r.surviveSec >= r.killSec * margin;
-        return r;
+        if (!CanFight(member) || enemy.boss || !enemy.acting || !enemy.health)
+            return Result();
+        bool const added = enemy.victim != member.guid || enemy.crowdControlled;
+        return Verdict(world, member, float(enemy.health), added ? Value::HitDps(enemy, member) : 0.0f, margin);
+    }
+
+    Result OfAll(WorldModel const& world, PartyMemberFacts const& member, std::vector<ObjectGuid> const& enemies,
+                 float margin)
+    {
+        if (!CanFight(member) || enemies.empty())
+            return Result();
+        float health = 0.0f;
+        float added = 0.0f;
+        for (ObjectGuid guid : enemies)
+        {
+            if (EnemyFacts const* e = world.FindEnemy(guid))
+            {
+                if (e->boss)
+                    return Result();
+                if (!e->acting)
+                    continue;
+                health += float(e->health);
+                if (e->victim != member.guid || e->crowdControlled)
+                    added += Value::HitDps(*e, member);
+                continue;
+            }
+            PackCreature const* c = FindIdle(world, guid);
+            if (!c || c->boss)
+                return Result();
+            health += float(c->health);
+            added += c->meleeDps * Value::MeleeTaken(member, c->level, true) + c->rangedDps;
+        }
+        if (health <= 0.0f)
+            return Result();
+        return Verdict(world, member, health, added, margin);
     }
 
     bool Wins(WorldModel const& world, PartyMemberFacts const& member, EnemyFacts const& enemy, float margin)

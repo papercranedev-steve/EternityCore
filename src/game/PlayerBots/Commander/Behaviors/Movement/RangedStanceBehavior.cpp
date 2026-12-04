@@ -11,6 +11,8 @@
 #include "Commander/Perception/Values/SightMargin.h"
 #include "Commander/Behaviors/Movement/JoinGamble.h"
 #include "Commander/Behaviors/Combat/AreaDamageBehavior.h"
+#include "Commander/Perception/Forecast/SoloFight.h"
+#include "Commander/BotDirectives.h"
 #include "Commander/Classes/ClassKit.h"
 #include "Commander/Trace/Trace.h"
 #include "TeamBotAI.h"
@@ -19,6 +21,7 @@
 #include "SpellMgr.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace Commander
 {
@@ -105,8 +108,14 @@ namespace Commander
         }
 
         // A MoveTo (this module's or another's) is under way: keep walking. Without a proposal
-        // the rotation's first cast stops the walk (DoCastSpell -> StopMoving).
-        if (bot->IsMovementHeld() && me->IsMoving())
+        // the rotation's first cast stops the walk (DoCastSpell -> StopMoving). Not this
+        // module's walk to its place for the planned fight once the fight is on: the spot is
+        // judged again by the fight's rules below (fight-20261204-203807: the mage walked on
+        // for 2 s while the wolf already fought).
+        uint32 const nowMs = WorldTimer::getMSTime();
+        char const* const walkOwner = bot->Directives().GetMovementOwner(nowMs);
+        bool const prepareWalk = !prepare && me->IsMoving() && walkOwner && !strcmp(walkOwner, PREPARE_SOURCE);
+        if (bot->IsMovementHeld() && me->IsMoving() && !prepareWalk)
         {
             Proposal hold;
             hold.tier = ProposalTier::Assigned;
@@ -186,7 +195,15 @@ namespace Commander
         bool const backup = areaPlaces && !inReach && AreaSendsElsewhere(plan.area, self->guid, here);
         bool const placed = areaPlaces && !backup;
 
-        SafeRoute::IdleCreatures const idle(me);
+        SafeRoute::IdleCreatures idle(me);
+        // Before the fight the planned pull's own creatures come anyway: their reach only means
+        // the fight may start on this bot a moment early. That costs nothing when it wins that
+        // fight alone (SoloFight::OfAll, user 2026-12-04: the stance by its own death, as the
+        // exposure in the fight; fight-20261204-203807: a level 11 mage walked 12 yd back out
+        // of a level 5 wolf's reach + wander circle before the tank charged it). Other
+        // creatures' reach still counts.
+        if (prepare && SoloFight::OfAll(world, *self, plan.pull.expected, SoloFight::ENTER_MARGIN).wins)
+            idle.Ignore(plan.pull.expected);
         // In the fight a circle covering the victim's spot counts only closer than the victim
         // (FieldSpots.h): a spot taken by that rule is not left again next tick.
         bool const unsafe = (prepare ? idle : idle.ArrivingAt(at)).Near(here);
@@ -277,6 +294,20 @@ namespace Commander
         if (hereValid && lossHere <= margin)
         {
             bot->ClearPlaceUnreachable();
+            // The walk to the place for the planned fight goes on into the fight: stop it here,
+            // the rest of the walk saved for casting (header "Before the fight").
+            if (prepareWalk)
+            {
+                Proposal stop;
+                stop.tier = ProposalTier::Assigned;
+                stop.source = PREPARE_SOURCE;
+                stop.reason = "the fight is on: the spot here is good, stop the walk to the planned place";
+                stop.action.type = BotActionType::StopMove;
+                float const restSec = float(bot->Directives().GetMovementHoldRemaining(nowMs)) / 1000.0f;
+                stop.SetValue(SpotCost::Walk(world, *self, restSec), 0.0f);
+                out.push_back(stop);
+                return;
+            }
             // The area phase holds its caster out of the victim's reach: say so (the stance
             // leaves it there, the area phase moves it).
             if (placed && !inReach && !prepare && Trace::On())
@@ -361,7 +392,7 @@ namespace Commander
             RangedSpot::Spot const& s = found.spot;
             float const walkSec = s.walkSec;
             Proposal p;
-            p.source = "rangedstance";
+            p.source = prepare ? PREPARE_SOURCE : "rangedstance";
             p.action.type = BotActionType::MoveTo;
             p.action.x = s.pos.x;
             p.action.y = s.pos.y;

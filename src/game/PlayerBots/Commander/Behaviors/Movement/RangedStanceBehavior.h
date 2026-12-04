@@ -49,6 +49,13 @@
  * HealerStanceBehavior.h). No planned spot: it waits where it is (PullPlan::HoldsWaiting).
  * A bot eating or drinking stays seated (only an idle creature's reach moves it): it walks
  * to its place once RestBehavior gets it up.
+ * The planned pull's own creatures (PullPlan::expected) do not count as idle creatures for a
+ * bot that wins the fight with all of them alone (SoloFight::OfAll, ENTER_MARGIN; user
+ * 2026-12-04, fight-20261204-203807: a level 11 mage walked out of a level 5 wolf's reach +
+ * wander circle, 27 yd from its home): they come anyway, early on this bot at worst.
+ * The walk to the place (source PREPARE_SOURCE) is not kept once the fight is on: the spot is
+ * judged by the fight's rules, a good spot here stops the walk (StopMove, worth the rest of
+ * the walk).
  * Runs while the party fights (WorldModel::InFight), also for a bot not in combat itself; no
  * victim yet: the brain's target for it (TeamPlan::targets; TargetBehavior attacks only in
  * range and sight). Ranged bots do not follow the leader then (TeamBotAI::IsStanceControlled).
@@ -155,6 +162,9 @@ namespace Commander
         // Header "Short fights": the exposure and sight margin are judged over this long
         // (Exposure::MAX_GAIN_SEC, SightMargin's reacquire), a shorter fight left scales them.
         static constexpr float SHORT_FIGHT_HORIZON_SEC = 3.0f;
+        // Source of the walk to the place for the planned fight (header "Before the fight"):
+        // told apart from the fight's walks once the fight is on.
+        static constexpr char const* PREPARE_SOURCE = "rangedstance.prepare";
 
         char const* GetId() const override { return "rangedstance"; }
         bool AppliesTo(TeamBotAI const* bot) const override;
