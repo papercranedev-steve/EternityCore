@@ -105,7 +105,21 @@ namespace GatherRun
             return target->IsWithinDistInMap(me, SKIN_REACH_YD, true, SizeFactor::None);
         }
 
-        // The nearest corpse or node it wants; those without a safe walk are marked done.
+        // Given up on `target`: tried again after UNREACHABLE_FORGET_MS or a fight.
+        void NoteGiveUp(GatherRunState& state, ObjectGuid target, GatherGiveUp why)
+        {
+            Errands::MarkDone(state.unreachable, target, DONE_KEEP);
+            state.lastGiveUp = why;
+            state.lastGiveUpTarget = target;
+            state.lastGiveUpMs = WorldTimer::getMSTime();
+        }
+
+        bool Skipped(GatherRunState const& state, ObjectGuid guid)
+        {
+            return Errands::IsDone(state.done, guid) || Errands::IsDone(state.unreachable, guid, UNREACHABLE_FORGET_MS);
+        }
+
+        // The nearest corpse or node it wants; those without a safe walk are given up on for now.
         WorldObject* Pick(Player* me, GatherRunState& state, WorldObject const* center, Player const* leader)
         {
             std::vector<WorldObject*> targets;
@@ -116,7 +130,7 @@ namespace GatherRun
                 MaNGOS::CreatureListSearcher<SkinnableCheck> searcher(corpses, check);
                 Cell::VisitGridObjects(me, searcher, SEARCH_YD);
                 for (Creature* c : corpses)
-                    if (!Errands::IsDone(state.done, c->GetObjectGuid()) && center->IsWithinDist(c, ANCHOR_YD, false) && WantsCorpse(me, c, leader))
+                    if (!Skipped(state, c->GetObjectGuid()) && center->IsWithinDist(c, ANCHOR_YD, false) && WantsCorpse(me, c, leader))
                         targets.push_back(c);
             }
             if (me->HasSkill(SKILL_HERBALISM) || me->HasSkill(SKILL_MINING))
@@ -126,7 +140,7 @@ namespace GatherRun
                 MaNGOS::GameObjectListSearcher<NodeCheck> searcher(nodes, check);
                 Cell::VisitGridObjects(me, searcher, SEARCH_YD);
                 for (GameObject* go : nodes)
-                    if (!Errands::IsDone(state.done, go->GetObjectGuid()) && center->IsWithinDist(go, ANCHOR_YD, false) && WantsNode(me, go, leader))
+                    if (!Skipped(state, go->GetObjectGuid()) && center->IsWithinDist(go, ANCHOR_YD, false) && WantsNode(me, go, leader))
                         targets.push_back(go);
             }
             std::sort(targets.begin(), targets.end(), [me](WorldObject* a, WorldObject* b)
@@ -140,7 +154,7 @@ namespace GatherRun
                 ApproachPoint(me, t, ApproachYd(t), x, y, z);
                 if (InReach(me, t) || Errands::WalkIsSafe(me, x, y, z, MAX_PATH_DETOUR))
                     return t;
-                Errands::MarkDone(state.done, t->GetObjectGuid(), DONE_KEEP);
+                NoteGiveUp(state, t->GetObjectGuid(), GatherGiveUp::Unsafe);
             }
             return nullptr;
         }
@@ -172,10 +186,14 @@ namespace GatherRun
             return corpse && skinning && me->CastSpell(corpse, skinning, false) == SPELL_CAST_OK;
         }
 
-        // Done with this target for good: marked so it is not picked again, the walk ended.
-        void Finish(Player* me, GatherRunState& state)
+        // Done with this target, the walk ended. `why` None: gathered (or gone), not picked
+        // again; else given up on, tried again later (UNREACHABLE_FORGET_MS, a fight).
+        void Finish(Player* me, GatherRunState& state, GatherGiveUp why)
         {
-            Errands::MarkDone(state.done, state.target, DONE_KEEP);
+            if (why == GatherGiveUp::None)
+                Errands::MarkDone(state.done, state.target, DONE_KEEP);
+            else
+                NoteGiveUp(state, state.target, why);
             state.target.Clear();
             state.opens = 0;
             state.casting = false;
@@ -195,6 +213,8 @@ namespace GatherRun
 
     void Stop(Player* me, GatherRunState& state)
     {
+        if (Errands::GroupFights(me))
+            state.unreachable.clear();
         state.beat = Errands::Beat();
         state.atTarget = false;
         state.opens = 0;
@@ -241,21 +261,30 @@ namespace GatherRun
                 // plain ore, a corpse) is done after its single open.
                 target = Find(me, state.target);
                 GameObject* go = target ? target->ToGameObject() : nullptr;
-                if (go && state.opens < MAX_OPENS && BotShared::Inventory::FreeBagSlots(me) &&
-                    WantsNode(me, go, anchor) && WorldTimer::getMSTimeDiff(state.startedMs, now) <= GIVE_UP_MS)
+                bool const moreToGather = go && WantsNode(me, go, anchor);
+                if (moreToGather && state.opens < MAX_OPENS && BotShared::Inventory::FreeBagSlots(me) &&
+                    WorldTimer::getMSTimeDiff(state.startedMs, now) <= GIVE_UP_MS)
                 {
                     AfterOpen(state);
                     Errands::BeginBeat(state.beat, anchor, now, AFTER_MIN_MS, AFTER_MAX_MS);
                     return true;
                 }
-                Finish(me, state);
+                // (still holds more, past the limits: tried again later, a full bag lets it be
+                // until there is room)
+                Finish(me, state, moreToGather ? GatherGiveUp::Timeout : GatherGiveUp::None);
                 Errands::BeginBeat(state.beat, anchor, now, AFTER_MIN_MS, AFTER_MAX_MS);
                 return true;
             }
             target = Find(me, state.target);
-            if (!StillWanted(me, target, anchor) || WorldTimer::getMSTimeDiff(state.startedMs, now) > GIVE_UP_MS)
+            // (gone, emptied, the leader's to take: done; not there in time: given up on)
+            if (!StillWanted(me, target, anchor))
             {
-                Finish(me, state);
+                Finish(me, state, GatherGiveUp::None);
+                return false;
+            }
+            if (WorldTimer::getMSTimeDiff(state.startedMs, now) > GIVE_UP_MS)
+            {
+                Finish(me, state, GatherGiveUp::Timeout);
                 return false;
             }
         }
@@ -296,7 +325,7 @@ namespace GatherRun
             me->SetFacingToObject(target);
             if (!StartCast(me, target))
             {
-                Finish(me, state);
+                Finish(me, state, GatherGiveUp::CastFailed);
                 return false;
             }
             state.casting = true;

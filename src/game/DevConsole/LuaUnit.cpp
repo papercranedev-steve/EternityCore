@@ -2751,6 +2751,67 @@ namespace DevConsole
         return 1;
     }
 
+    // u:gather() -> { target, opens, casting, atTarget, startedAgo, done = {guid...},
+    //   unreachable = { {guid, ago} }, lastGiveUp = {why, target, ago} } of a party bot's gathering
+    //   (Life/Errands/GatherRun); nil = not a party bot. Read only.
+    static int U_gather(lua_State* L)
+    {
+        static char const* const WHY[] = { "none", "unsafe", "timeout", "castfailed" };
+        Player* p = CheckPlayer(L, 1);
+        PartyBotAI* ai = GetPartyBotAI(p);
+        if (!ai)
+            return 0;
+        Life::GatherRunState const& s = ai->m_gatherRun;
+        uint32 const now = WorldTimer::getMSTime();
+        lua_newtable(L);
+        if (!s.target.IsEmpty())
+        {
+            lua_pushstring(L, s.target.GetString().c_str());
+            lua_setfield(L, -2, "target");
+            lua_pushinteger(L, WorldTimer::getMSTimeDiff(s.startedMs, now));
+            lua_setfield(L, -2, "startedAgo");
+        }
+        lua_pushinteger(L, s.opens);
+        lua_setfield(L, -2, "opens");
+        lua_pushboolean(L, s.casting);
+        lua_setfield(L, -2, "casting");
+        lua_pushboolean(L, s.atTarget);
+        lua_setfield(L, -2, "atTarget");
+        lua_createtable(L, int(s.done.size()), 0);
+        int i = 0;
+        for (Life::Errands::DoneMark const& mark : s.done)
+        {
+            lua_pushstring(L, mark.guid.GetString().c_str());
+            lua_rawseti(L, -2, ++i);
+        }
+        lua_setfield(L, -2, "done");
+        lua_createtable(L, int(s.unreachable.size()), 0);
+        i = 0;
+        for (Life::Errands::DoneMark const& mark : s.unreachable)
+        {
+            lua_createtable(L, 0, 2);
+            lua_pushstring(L, mark.guid.GetString().c_str());
+            lua_setfield(L, -2, "guid");
+            lua_pushinteger(L, WorldTimer::getMSTimeDiff(mark.atMs, now));
+            lua_setfield(L, -2, "ago");
+            lua_rawseti(L, -2, ++i);
+        }
+        lua_setfield(L, -2, "unreachable");
+        if (s.lastGiveUp != Life::GatherGiveUp::None)
+        {
+            lua_createtable(L, 0, 3);
+            uint8 const why = uint8(s.lastGiveUp);
+            lua_pushstring(L, why < sizeof(WHY) / sizeof(WHY[0]) ? WHY[why] : "?");
+            lua_setfield(L, -2, "why");
+            lua_pushstring(L, s.lastGiveUpTarget.GetString().c_str());
+            lua_setfield(L, -2, "target");
+            lua_pushinteger(L, WorldTimer::getMSTimeDiff(s.lastGiveUpMs, now));
+            lua_setfield(L, -2, "ago");
+            lua_setfield(L, -2, "lastGiveUp");
+        }
+        return 1;
+    }
+
     // u:setprof(skill, value) -> max: the ranks of a profession up to the one that holds `value`,
     // free (Shared/Professions::Grant), no recipes; 0 = no trainer teaches it.
     static int U_setprof(lua_State* L)
@@ -2871,7 +2932,7 @@ namespace DevConsole
             { "setcompanion", U_setcompanion }, { "resting", U_resting },
             { "affinity", U_affinity }, { "setaffinity", U_setaffinity },
             { "prof", U_prof }, { "offline", U_offline }, { "reprof", U_reprof },
-            { "setprof", U_setprof }, { "forgetprofs", U_forgetprofs }, { "trip", U_trip },
+            { "setprof", U_setprof }, { "forgetprofs", U_forgetprofs }, { "trip", U_trip }, { "gather", U_gather },
             { "sees", U_sees }, { "vis", U_vis },
             { "moveto", U_moveto }, { "attack", U_attack }, { "stop", U_stop },
             { "use", U_use }, { "lastcast", U_lastcast }, { "cancelcast", U_cancelcast },
