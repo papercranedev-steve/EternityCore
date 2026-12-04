@@ -305,7 +305,8 @@ namespace Commander
                 r.guid = g;
                 r.pos = PositionOf(runner);
                 r.reachYd = std::min(ReachYd(runner), runner->GetSpeed(MOVE_RUN) * RunKillSec(world, e, FleeSec()));
-                r.arriveSec = float(e.maxHealth) * (1.0f - e.flee.atPct / 100.0f) / dealt + JOIN_SEC;
+                r.runInSec = float(e.maxHealth) * (1.0f - e.flee.atPct / 100.0f) / dealt;
+                r.arriveSec = r.runInSec + JOIN_SEC;
                 r.joiners = PredictJoiners(runner, victim, world, *tank, FIGHT_SPOT_YD, &pull.expected);
                 if (!r.joiners.empty())
                     m_pullRunners.push_back(r);

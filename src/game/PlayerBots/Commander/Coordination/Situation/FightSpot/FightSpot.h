@@ -17,7 +17,10 @@
  *             ControlValue::ClearOfPileYd of S (the area spells there would wake them);
  *   walk      (S not the tank's place) Value::FightExtension(walk to S at WALK_YARDS_PER_SEC,
  *             the tank's backwards walk with the pile on it (Backpedal.h),
- *             the grid walk or the straight line x PATH_FACTOR);
+ *             the grid walk or the straight line x PATH_FACTOR); before the fight at the
+ *             planned fight's incoming damage (PullPlan::expectedIncomingDps; nothing hits us
+ *             yet: user 2026-12-04, fight-20261204-233623: the walk cost 0, so a 13th-level
+ *             runner was dragged 35 yd where 10 would have done);
  *   area      (tank fight spot doc 3.4, user 2026-11-14: the tank keeps the pile where the
  *             mage's worst-case Blizzard wants it, the far half of the circle, not its centre;
  *             the same valuation as the mage's, no zone of its own)
@@ -56,7 +59,11 @@
  *             creatures on the tank that run for help (EnemyFacts::flee predicted, not spent or
  *             prevented; before the fight the pull's, WorldModel::pullRunners): the joiners
  *             whose caller is within the run with the party on it (focusedReachYd) + CALL_YD of
- *             its start at S (straight line, FleePredictor::Reached), points as PointsWithin
+ *             its start (straight line, FleePredictor::Reached). The start: where the pile is
+ *             when it runs (secToFlee; before the fight PullRunnerFacts::runInSec), on the
+ *             straight walk to S at WALK_YARDS_PER_SEC / PATH_FACTOR: S if the tank gets there
+ *             first, else short of it (user 2026-12-04: a spot reached only after it runs does
+ *             not help; one already running starts where it is). Points as PointsWithin
  *             (FleePredictor::PointsOf: the fight now, before it the pull's creatures from the
  *             packs, with the joiners arriving when it runs), cached by the joiners reached.
  *             Counted at the pile's place too (it can make the tank move).

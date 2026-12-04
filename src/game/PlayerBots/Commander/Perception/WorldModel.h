@@ -408,7 +408,8 @@ namespace Commander
         ObjectGuid guid;
         Position3 pos;
         float reachYd = 0.0f;           // the run with the party on it (FleeFacts::focusedReachYd)
-        float arriveSec = 0.0f;         // when its joiners come, from the fight's start (worst: it is killed first)
+        float runInSec = 0.0f;          // when it starts to run, from the fight's start (worst: it is killed first)
+        float arriveSec = 0.0f;         // when its joiners come: runInSec + FleePredictor::JOIN_SEC
         std::vector<FleeJoiner> joiners;
     };
 

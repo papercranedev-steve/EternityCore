@@ -176,22 +176,35 @@ namespace FightSpot
                 std::vector<FleeJoiner> const* joiners = nullptr;
                 Position3 offset;           // from the pile's place (each keeps its place relative to the tank)
                 float reachYd = 0.0f;
+                float runInSec = 0.0f;      // until it runs (0 = running now)
                 float arriveSec = 0.0f;
                 std::map<uint64, float> points;     // by the joiners reached
             };
             bool on = false;
+            Position3 from;                 // the pile's place (Request::at)
             FightLoad::Input base;
             float baseLoss = 0.0f;
             std::vector<Runner> runners;
+
+            // Where the pile is when it runs, walking from `from` to S (header "flee").
+            Position3 RunStart(Runner const& r, Position3 const& s) const
+            {
+                float const dx = s.x - from.x, dy = s.y - from.y;
+                float const yd = std::sqrt(dx * dx + dy * dy);
+                float const walked = r.runInSec * WALK_YARDS_PER_SEC / PATH_FACTOR;
+                float const k = yd > walked ? walked / yd : 1.0f;
+                Position3 start = s;
+                start.x = from.x + dx * k + r.offset.x;
+                start.y = from.y + dy * k + r.offset.y;
+                return start;
+            }
 
             float Loss(WorldModel const& world, Position3 const& s)
             {
                 float total = 0.0f;
                 for (Runner& r : runners)
                 {
-                    Position3 start = s;
-                    start.x += r.offset.x;
-                    start.y += r.offset.y;
+                    Position3 const start = RunStart(r, s);
                     uint64 const mask = FleePredictor::Reached(*r.joiners, start, r.reachYd);
                     if (!mask)
                         continue;
@@ -223,6 +236,7 @@ namespace FightSpot
         Flee MakeFlee(WorldModel const& world, TeamPlan const& plan, PartyMemberFacts const& tank, Request const& r)
         {
             Flee f;
+            f.from = r.at;
             if (r.walkFromAt)
             {
                 for (PullRunnerFacts const& p : world.pullRunners)
@@ -230,6 +244,7 @@ namespace FightSpot
                     Flee::Runner x;
                     x.joiners = &p.joiners;
                     x.reachYd = p.reachYd;
+                    x.runInSec = p.runInSec;
                     x.arriveSec = p.arriveSec;
                     f.runners.push_back(x);
                 }
@@ -246,7 +261,8 @@ namespace FightSpot
                     x.offset.x = e.pos.x - r.at.x;
                     x.offset.y = e.pos.y - r.at.y;
                     x.reachYd = fl.focusedReachYd;
-                    x.arriveSec = (fl.fleeing ? 0.0f : fl.secToFlee) + FleePredictor::JOIN_SEC;
+                    x.runInSec = fl.fleeing ? 0.0f : fl.secToFlee;
+                    x.arriveSec = x.runInSec + FleePredictor::JOIN_SEC;
                     f.runners.push_back(x);
                 }
             }
@@ -466,6 +482,10 @@ namespace FightSpot
             return c;
         float const hereRoom = room.on ? room.Loss(r.at) : 0.0f;
 
+        // Header "walk": before the fight nothing hits us yet, the planned fight's estimate does.
+        float const walkDps = r.walkFromAt ? std::max(world.rates.incomingDps, plan.pull.expectedIncomingDps)
+                                           : world.rates.incomingDps;
+
         Trace::Scope scope("fightspot");
         FieldSpots::Query q;
         q.center = r.at;
@@ -484,7 +504,7 @@ namespace FightSpot
                 x.loss += x.knock;
             }
             float const walkYd = r.walkFromAt ? PackResolver::Distance(r.at, s.pos) * PATH_FACTOR : s.WalkEstimate(PATH_FACTOR);
-            x.walk = Value::FightExtension(world, walkYd / WALK_YARDS_PER_SEC);
+            x.walk = Value::Points(world, walkYd / WALK_YARDS_PER_SEC * walkDps);
             if (room.on)
                 x.area = room.Loss(s.pos) - hereRoom;
             scored.push_back(x);
