@@ -14,7 +14,8 @@
  *
  * In combat:
  *   1. Shadowburn when it kills the victim (DamageSpells::EstimateDirect, no crit) and the
- *      warlock holds more than SHARD_RESERVE Soul Shards (a kill within 5 s gives it back).
+ *      warlock holds more Soul Shards than the Soulstone's (Shared/SoulShards::Reserved; a
+ *      kill within 5 s gives it back). How many it keeps: Shared/SoulShards::Keep.
  *   2. The best of Corruption, Siphon Life, Immolate, Conflagrate (ends the Immolate), Shadow
  *      Bolt (instant with Nightfall's Shadow Trance) and a wand shot on the victim:
  *      CastBestDamage, damage landed before it dies per busy second, less the mana
@@ -38,6 +39,7 @@
  */
 
 #include "Shared/Phrases.h"
+#include "Shared/SoulShards.h"
 #include "Rotations/ClassRotation.h"
 #include "Commander/CommanderMgr.h"
 #include "Commander/Coordination/TeamPlan.h"
@@ -52,9 +54,6 @@
 
 namespace
 {
-    // Shards kept for other uses (Soulstone, Healthstone, summoning); HarvestBehavior::KEEP
-    // fills up to 10 (user 2026-11-15: "5-10").
-    uint32 const SHARD_RESERVE = 5;
     // Minor Soulstone is trained at this level: below it, not knowing it is no news.
     uint32 const SOULSTONE_LEVEL = 18;
 
@@ -168,7 +167,7 @@ namespace
         // 10): the member the brain gives this warlock (SoulstoneAssigner; none without a
         // Commander) gets one. With the stone in the bags: use it on that member (its 30 min
         // cooldown is the warlock's); without: create the best one it knows (a Soul Shard,
-        // SHARD_RESERVE is kept for this) while it and the leader stand still out of combat.
+        // Shadowburn leaves SoulShards::Reserved for this) while it and the leader stand still out of combat.
         // The member goes without one: the warlock says why, once per reason (user 2026-11-20);
         // not for itself (a lone warlock).
         bool Soulstone()
@@ -281,7 +280,7 @@ namespace
             SpellEntry const* pSpell = m_bot.m_spells.warlock.pShadowburn;
             if (!pSpell)
                 return false;
-            if (pSpell->Reagent[0] && me->GetItemCount(pSpell->Reagent[0]) <= SHARD_RESERVE)
+            if (pSpell->Reagent[0] && me->GetItemCount(pSpell->Reagent[0]) <= BotShared::SoulShards::Reserved(me))
                 return false;
             return DamageSpells::EstimateDirect(me, pVictim, pSpell) >= float(pVictim->GetHealth());
         }

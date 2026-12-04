@@ -8,6 +8,7 @@
  *          of food, drink, ammo and pet food only the best stacks up to the supply target,
  *          the worse ones over it are sorted on below, user 2026-12-04),
  *          health and mana potions and gems it can use (the Commander drinks them);
+ *   Trash  Soul Shards over what a warlock keeps (Shared/SoulShards::Spare);
  *   Vendor gray items that sell; Trash: gray items that do not (only destroyed for room);
  *   Keep   what a player gave it (Shared/GivenItems), an upgrade not worn yet, a bigger bag,
  *          unbound gear and bags while the player manages its bags (Rules::keepUnboundGear),

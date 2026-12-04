@@ -4,6 +4,7 @@
 #include "Shared/Inventory.h"
 #include "Shared/ItemUse.h"
 #include "Shared/MarketValue.h"
+#include "Shared/SoulShards.h"
 #include "Shared/Supplies.h"
 #include "Shared/Goods.h"
 #include "AuctionHouseBuyerBot.h"
@@ -29,9 +30,13 @@ namespace BagSorting
         {
             std::vector<Supplies::Kept> goods;
             std::set<Item const*> over;
+            // Soul Shards over what the warlock keeps (Shared/SoulShards): trash.
+            std::set<Item const*> spareShards;
 
             explicit Kept(Player const* player) : goods(Supplies::KeptGoods(player))
             {
+                for (Item const* shard : SoulShards::Spare(player))
+                    spareShards.insert(shard);
                 std::vector<Item*> const items = Inventory::BagItems(player);
                 for (Supplies::Kept const& k : goods)
                 {
@@ -119,6 +124,8 @@ namespace BagSorting
                 return Fate::Keep;
             if ((proto->Flags & ITEM_FLAG_CONJURED) || item->GetUInt32Value(ITEM_FIELD_DURATION))
                 return Fate::Keep;
+            if (kept.spareShards.count(item))
+                return Fate::Trash;
             if (kept.Keeps(player, item))
                 return Fate::Keep;
             if (RestoresHealthOrMana(player, proto))

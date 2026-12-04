@@ -87,6 +87,8 @@ set(BOTSHARED_SRCS
   ${BOTSHARED_DIR}/PetFood.cpp
   ${BOTSHARED_DIR}/Professions.h
   ${BOTSHARED_DIR}/Professions.cpp
+  ${BOTSHARED_DIR}/SoulShards.h
+  ${BOTSHARED_DIR}/SoulShards.cpp
   ${BOTSHARED_DIR}/SkillUpCost.h
   ${BOTSHARED_DIR}/SkillUpCost.cpp
   ${BOTSHARED_DIR}/Provisions.h

@@ -340,6 +340,8 @@ namespace Commander
         // Soul Shard; the item is the spell's SPELL_AURA_CHANNEL_DEATH_ITEM effect). Only
         // HarvestBehavior casts it, on an enemy about to die; the rotation does not.
         virtual SpellEntry const* DeathHarvest() const { return nullptr; }
+        // How many of DeathHarvest's item the bot fills up to (0 = none wanted now).
+        virtual uint32 DeathHarvestKeep() const { return 0; }
         // An instant single target damage spell on a cooldown, kept for killing what is almost
         // dead (mage Fire Blast, user 2026-11-29): the finish of a fight, fodder, a weak add.
         // Only KillShotBehavior casts it; the rotation does not.

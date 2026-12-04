@@ -33,13 +33,14 @@ namespace Commander
         float ItemWorth(TeamBotAI const* bot, WorldModel const& world, PartyMemberFacts const& self, uint32 itemId)
         {
             Player* me = bot->me;
+            uint32 const keep = bot->Kit().DeathHarvestKeep();
             uint32 const held = me->GetItemCount(itemId);
-            if (held >= HarvestBehavior::KEEP)
+            if (held >= keep)
                 return 0.0f;
             ItemPosCountVec dest;
             if (me->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, 1) != EQUIP_ERR_OK)
                 return 0.0f;
-            float const need = 1.0f - float(held) / float(HarvestBehavior::KEEP);
+            float const need = 1.0f - float(held) / float(keep);
             return Value::LostAction(world, self, HarvestBehavior::SHARD_WORTH_SEC * need);
         }
 

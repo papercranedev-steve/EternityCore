@@ -1,4 +1,5 @@
 #include "Commander/Classes/ClassKit.h"
+#include "Shared/SoulShards.h"
 #include "TeamBotAI.h"
 #include "SpellMgr.h"
 
@@ -51,6 +52,12 @@ namespace Commander
             SpellEntry const* DeathHarvest() const override
             {
                 return m_bot.m_spells.warlock.pDrainSoul;
+            }
+
+            // By its shard spells and bag room (Shared/SoulShards, user 2026-12-05).
+            uint32 DeathHarvestKeep() const override
+            {
+                return BotShared::SoulShards::Keep(m_bot.me);
             }
 
             // Phase Shift (Imp, 4511, one rank): it keeps its Blood Pact for the party.

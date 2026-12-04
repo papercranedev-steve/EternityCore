@@ -11,8 +11,9 @@
  *               the bot's party, not already carrying its own death item aura: a Shadowburn
  *               gives that shard), in sight, castable (TeamBotAI::CanTryToCastSpell: range,
  *               mana, the plan's constraints).
- *   not when    it holds KEEP of the item, or has no bag room for one.
- *   benefit     LostAction(SHARD_WORTH_SEC x (1 - held / KEEP)): one more item is worth some
+ *   not when    it holds keep of the item (ClassKit::DeathHarvestKeep: the warlock's
+ *               Shared/SoulShards::Keep), or has no bag room for one.
+ *   benefit     LostAction(SHARD_WORTH_SEC x (1 - held / keep)): one more item is worth some
  *               seconds of its own casting, less the more it holds
  *   cost        LostAction(seconds until it dies): it channels instead of its filler
  * The soonest to die wins; tier Routine (the rotation goes on otherwise).
@@ -32,9 +33,6 @@ namespace Commander
     class HarvestBehavior : public IBehavior
     {
     public:
-        // User 2026-11-15: "5-10 to be sure there are enough". The rotation's Shadowburn keeps
-        // WarlockRotation's reserve below this.
-        static constexpr uint32 KEEP = 10;
         // Untested guess: an item when it holds none is worth this many seconds of its casting
         // (about two Shadow Bolts).
         static constexpr float SHARD_WORTH_SEC = 5.0f;
