@@ -2641,7 +2641,10 @@ void TeamBotAI::OnLootRollWon(ObjectGuid looted, uint32 slot, uint32 itemId, Obj
         m_lootVotes.erase(itr);
     }
     ItemPrototype const* proto = sObjectMgr.GetItemPrototype(itemId);
-    if (rollType != ROLL_NEED || !proto || proto->Quality < ITEM_QUALITY_UNCOMMON)
+    // Gear only (weapons and armour): a recipe, a pattern or a reagent needed is no news
+    // (user 2026-12-04).
+    if (rollType != ROLL_NEED || !proto || proto->Quality < ITEM_QUALITY_UNCOMMON ||
+        (proto->Class != ITEM_CLASS_WEAPON && proto->Class != ITEM_CLASS_ARMOR))
         return;
     Player* winner = sObjectAccessor.FindPlayer(winnerGuid);
     if (!winner)

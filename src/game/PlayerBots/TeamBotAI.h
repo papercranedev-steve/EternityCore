@@ -93,7 +93,8 @@ public:
     // Group loot rolls with a human (doc moment 14): the votes are kept until the result, then
     // one line for the party (every voter bot works out the same line; the voice's once key
     // keeps one): the winner bot's need (sorry when a human needed too), its "yours" when a
-    // human beat its need, else congratulations on a human's need. Uncommon and better only.
+    // human beat its need, else congratulations on a human's need. Uncommon and better gear
+    // (weapons and armour) only.
     void OnLootRoll(ObjectGuid looted, uint32 slot, ObjectGuid roller, uint8 rollType) override;
     void OnLootRollWon(ObjectGuid looted, uint32 slot, uint32 itemId, ObjectGuid winner, uint8 rollType) override;
     // To the party voice (praise for a human's interrupt, doc moment 13).
