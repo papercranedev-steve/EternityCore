@@ -27,8 +27,8 @@
  *   in a patrol's path (PatrolGuardPlan::avoid) unless it is this bot's intercept; not left alone
  *   by the player (`.partybot attackstop`).
  * Nobody gets a target: healers; during a retreat; out of combat while a pull holds them
- *   (non-tanks in Approach / Return / Settle, the pull's tank in WaitReady / Approach: PullBehavior
- *   opens).
+ *   (non-tanks while PullPlan::HoldsWaiting(false): Approach, Return, Settle's arrival wait; the
+ *   pull's tank in WaitReady / Approach: PullBehavior opens).
  *   A boss module's marks (Constraints::HandsOff): an enemy at its damage limit's stop line
  *   (not for its own holder when the limit lets it keep hitting), no melee on a STAMP_NO_MELEE
  *   enemy (its interceptor may); neither is the focus.

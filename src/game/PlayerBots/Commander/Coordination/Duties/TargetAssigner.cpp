@@ -340,7 +340,10 @@ namespace Commander
             // (the ranged opener too, PullPlan::opener: PullBehavior opens with it)
             if (m.guid == plan.pull.tank || m.guid == plan.pull.opener)
                 return phase == PullPhase::WaitReady || phase == PullPhase::Approach;
-            if (phase == PullPhase::Approach || phase == PullPhase::Return || phase == PullPhase::Settle)
+            // The same hold as PullBehavior's (PullPlan::HoldsWaiting): past it the threat rule
+            // decides per target (DamageTargets::ThreatAllows). Held through all of Settle, the
+            // casters stood idle 2.6 s with the enemy already on the tank (fight-20261204-223545).
+            if (plan.pull.HoldsWaiting(false))
                 return true;
             // Resting to full pays more than its part of the fight (RestBehavior, same value):
             // no target until it is done. Its first hit would put it in combat, no more drinking.
