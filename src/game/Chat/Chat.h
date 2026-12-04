@@ -304,6 +304,7 @@ class ChatHandler
         bool HandlePartyBotUnequipSlotCommand(char * args);
         bool HandlePartyBotMoveSlotCommand(char * args);
         bool HandlePartyBotUseSlotCommand(char * args);
+        bool HandlePartyBotSellSlotCommand(char * args);
         bool HandlePartyBotGiveSlotCommand(char * args);
         bool HandlePartyBotTakeSlotCommand(char * args);
         bool HandlePartyBotPassSlotCommand(char * args);

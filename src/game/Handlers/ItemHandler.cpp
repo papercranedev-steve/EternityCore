@@ -453,6 +453,14 @@ void WorldSession::HandleSellItemOpcode(WorldPackets::Item::SellItem const& pack
         return;
     }
 
+    SellItemTo(pCreature, packet);
+}
+
+void WorldSession::SellItemTo(Creature* pCreature, WorldPackets::Item::SellItem const& packet)
+{
+    if (!pCreature || !packet.itemGuid || !GetPlayer()->IsInWorld())
+        return;
+
     // remove fake death
     if (GetPlayer()->HasUnitState(UNIT_STATE_FEIGN_DEATH))
         GetPlayer()->RemoveSpellsCausingAura(SPELL_AURA_FEIGN_DEATH);

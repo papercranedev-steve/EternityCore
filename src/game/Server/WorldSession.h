@@ -712,6 +712,8 @@ class WorldSession
         void HandleAutoEquipItemOpcode(WorldPackets::Item::AutoEquipItem const& packet);
         void HandleItemQuerySingleOpcode(WorldPackets::Item::QueryItem const& packet);
         void HandleSellItemOpcode(WorldPackets::Item::SellItem const& packet);
+        // The sale itself, to a vendor already found (HandleSellItemOpcode: one he can interact with).
+        void SellItemTo(Creature* pCreature, WorldPackets::Item::SellItem const& packet);
         void HandleBuyItemInSlotOpcode(WorldPackets::Item::BuyItemInSlot const& packet);
         void HandleBuyItemOpcode(WorldPackets::Item::BuyItem const& packet);
         void HandleListInventoryOpcode(WorldPackets::Item::ListInventory const& packet);

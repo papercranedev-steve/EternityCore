@@ -117,6 +117,7 @@ ChatCommand * ChatHandler::getCommandTable()
         { "unequipslot",SEC_ADMINISTRATOR,      false, &ChatHandler::HandlePartyBotUnequipSlotCommand, "", nullptr },
         { "moveslot",   SEC_ADMINISTRATOR,      false, &ChatHandler::HandlePartyBotMoveSlotCommand,    "", nullptr },
         { "useslot",    SEC_ADMINISTRATOR,      false, &ChatHandler::HandlePartyBotUseSlotCommand,     "", nullptr },
+        { "sellslot",   SEC_ADMINISTRATOR,      false, &ChatHandler::HandlePartyBotSellSlotCommand,    "", nullptr },
         { "giveslot",   SEC_ADMINISTRATOR,      false, &ChatHandler::HandlePartyBotGiveSlotCommand,    "", nullptr },
         { "takeslot",   SEC_ADMINISTRATOR,      false, &ChatHandler::HandlePartyBotTakeSlotCommand,    "", nullptr },
         { "passslot",   SEC_ADMINISTRATOR,      false, &ChatHandler::HandlePartyBotPassSlotCommand,    "", nullptr },

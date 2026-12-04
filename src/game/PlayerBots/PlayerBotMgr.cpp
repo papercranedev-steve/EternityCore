@@ -2700,6 +2700,100 @@ bool ChatHandler::HandlePartyBotUseSlotCommand(char* args)
     return true;
 }
 
+// .partybot sellslot <name> <bag 0-4> <slot>   the bot sells that stack to the vendor the command
+// user is at (his merchant window open; the bot need not be there, as with his bank), as your own
+// right-click on a merchant: the money and the buyback slot are the bot's.
+// PBOK;<name>;sell;<item>;<count>;<copper>, else PBERR novendor / notingroup / empty / cantsell.
+bool ChatHandler::HandlePartyBotSellSlotCommand(char* args)
+{
+    Player* pPlayer = m_session ? m_session->GetPlayer() : nullptr;
+    if (!pPlayer)
+        return false;
+
+    std::string name;
+    Player* pBot = ExtractPartyBotTarget(&args, name);
+    if (!pBot || !PartyBotGateAllows(pBot, name, uint8(Companions::Gates::Gate::ManageBags)))
+        return false;
+
+    uint32 bagIndex = 0;
+    uint32 slotIndex = 0;
+    uint8 bag = 0;
+    uint8 slot = 0;
+    if (!ExtractUInt32(&args, bagIndex) || !ExtractUInt32(&args, slotIndex) || bagIndex > 4 ||
+        !ResolvePartyBotItemPos(bagIndex, slotIndex, bag, slot))
+    {
+        PSendSysMessage("PBERR;%s;usage;.partybot sellslot <name> <bag 0-4> <slot>", name.c_str());
+        SetSentErrorMessage(true);
+        return false;
+    }
+
+    Creature* pVendor = pPlayer->FindNearestInteractableNpcWithFlag(UNIT_NPC_FLAG_VENDOR);
+    if (!pVendor)
+    {
+        PSendSysMessage("PBERR;%s;novendor", name.c_str());
+        SetSentErrorMessage(true);
+        return false;
+    }
+    if (pBot == pPlayer || !pPlayer->IsInSameRaidWith(pBot))
+    {
+        PSendSysMessage("PBERR;%s;notingroup", name.c_str());
+        SetSentErrorMessage(true);
+        return false;
+    }
+
+    Item* pItem = pBot->GetItemByPos(bag, slot);
+    if (!pItem)
+    {
+        PSendSysMessage("PBERR;%s;empty", name.c_str());
+        SetSentErrorMessage(true);
+        return false;
+    }
+    if (pItem->IsInTrade())
+    {
+        PSendSysMessage("PBERR;%s;other", name.c_str());
+        SetSentErrorMessage(true);
+        return false;
+    }
+    if (pItem->IsBag() && !((Bag*)pItem)->IsEmpty())
+    {
+        PSendSysMessage("PBERR;%s;bagnotempty", name.c_str());
+        SetSentErrorMessage(true);
+        return false;
+    }
+    if (!pItem->GetProto()->SellPrice)
+    {
+        PSendSysMessage("PBERR;%s;cantsell", name.c_str());
+        SetSentErrorMessage(true);
+        return false;
+    }
+
+    ObjectGuid const itemGuid = pItem->GetObjectGuid();
+    uint32 const itemId = pItem->GetEntry();
+    uint32 const count = pItem->GetCount();
+    uint32 const moneyBefore = pBot->GetMoney();
+
+    // the handler's own sale, with the vendor found at the command user (not the bot)
+    WorldPackets::Item::SellItem packet;
+    packet.vendorGuid = pVendor->GetObjectGuid();
+    packet.itemGuid = itemGuid;
+    packet.count = 0;   // the whole stack
+    pBot->GetSession()->SellItemTo(pVendor, packet);
+
+    Item const* pAfter = pBot->GetItemByPos(bag, slot);
+    if (pAfter && pAfter->GetObjectGuid() == itemGuid)
+    {
+        PSendSysMessage("PBERR;%s;cantsell", name.c_str());
+        SetSentErrorMessage(true);
+        return false;
+    }
+
+    uint32 const copper = pBot->GetMoney() > moneyBefore ? pBot->GetMoney() - moneyBefore : 0;
+    pBot->SaveInventoryAndGoldToDB();
+    SendPartyBotInventory(pBot);
+    PSendSysMessage("PBOK;%s;sell;%u;%u;%u", name.c_str(), itemId, count, copper);
+    return true;
+}
+
 // The optional place `<bag 0-5> <slot>` in the receiver's inventory at the end of giveslot /
 // takeslot / passslot (the addon's drop on one slot; 5 = his equipment: he puts it on). Nothing
 // there: dstBag NULL_BAG, anywhere in his bags (BotShared::Handover::Plan). False: not a place.
