@@ -46,6 +46,8 @@
 #include "Commander/Perception/WorldModel.h"
 #include "Commander/Perception/Values/RestValue.h"
 #include "Commander/Perception/Profiles/SpellTags.h"
+#include "Commander/Perception/Spatial/PlayerView.h"
+#include "TargetedMovementGenerator.h"
 #include "Commander/Team.h"
 #include "Companions/CompanionMgr.h"
 #include "Companions/Affinity/TradeGate.h"
@@ -588,7 +590,9 @@ Commander::FollowSpot::Offset PartyBotAI::ChooseFollowOffset(Unit* pLeader, floa
     Commander::SealedRoom seal;
     if (Commander::HumanFollow::NearSealedRoom(me, pLeader, seal))
         return Commander::FollowSpot::Choose(me, pLeader, m_followOffset, 0.0f, heading);
-    return Commander::FollowSpot::Choose(me, pLeader, m_followOffset, lookaheadSec, heading);
+    // (the tank leading the way: in front first)
+    return Commander::FollowSpot::Choose(me, pLeader, m_followOffset, lookaheadSec, heading,
+                                         Commander::HumanFollow::CenterAngle(me, pLeader));
 }
 
 void PartyBotAI::IssueFollow(Unit* pLeader, float heading, char const* why)
@@ -680,18 +684,42 @@ void PartyBotAI::UpdateHumanFollow(Unit* pLeader, bool follows)
     follows = follows && UsesSafeFollow() &&
               me->GetMotionMaster()->GetCurrentMovementGeneratorType() == FOLLOW_MOTION_TYPE;
     Commander::FollowSpot::Offset next;
-    if (!Commander::HumanFollow::Tick(me, pLeader, m_humanIdle, follows, m_followOffset, next))
+    if (!Commander::HumanFollow::Tick(me, pLeader, m_humanIdle, follows, m_followRate > 1.0f, m_followOffset, next))
         return;
 
     // The new place only where FollowSpot allows it (else its choice).
     float const heading = Commander::HumanFollow::Heading(me, pLeader);
+    Commander::FollowSpot::Offset const was = m_followOffset;
     m_followOffset = next;
     m_followOffset = ChooseFollowOffset(pLeader, heading);
     m_followCheckX = pLeader->GetPositionX();
     m_followCheckY = pLeader->GetPositionY();
     m_followCheckO = heading;
     m_followChecked = true;
+    // (the lead's try in front that FollowSpot sent back to where it was: the follow goes on)
+    if (m_followOffset.dist == was.dist && m_followOffset.angle == was.angle)
+        return;
     IssueFollow(pLeader, heading, "human");
+}
+
+void PartyBotAI::UpdateFollowPace(Unit* pFollow, Player* pLeader, bool follows)
+{
+    m_followRate = 1.0f;
+    MotionMaster* mm = me->GetMotionMaster();
+    if (!UsesSafeFollow() || mm->empty() || mm->GetCurrentMovementGeneratorType() != FOLLOW_MOTION_TYPE)
+        return;
+    auto* follow = dynamic_cast<FollowMovementGenerator<Player>*>(mm->top());
+    if (!follow || !follow->HasStyle() || follow->GetTarget() != pFollow)
+        return;
+    if (follows)
+    {
+        Commander::FollowSpot::Offset o;
+        o.dist = follow->GetOffset();
+        o.angle = follow->GetAngle();
+        Player const* viewer = Commander::PlayerView::IsWatched(pLeader) ? pLeader : nullptr;
+        m_followRate = Commander::HumanFollow::CatchUpRate(me, pFollow, viewer, o, follow->GetHeading());
+    }
+    follow->SetSpeedRate(m_followRate);
 }
 
 bool PartyBotAI::WaitForDeadLeader(Player* pLeader)
@@ -1591,6 +1619,7 @@ void PartyBotAI::UpdateAI(uint32 const diff)
             else if (follows)
                 KeepFollowSpotSafe(pFollow);
             UpdateHumanFollow(pFollow, follows);
+            UpdateFollowPace(pFollow, pLeader, follows);
         }
 
         // Fix: a healer that was following when the fight started kept following until it stood

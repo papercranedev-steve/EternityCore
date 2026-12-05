@@ -724,6 +724,13 @@ void FollowMovementGenerator<T>::_setTargetLocation(T &owner)
 
         init.SetVelocity(speed);
     }
+    else if (m_speedRate > 1.0f && dist >= 2.0f)
+    {
+        // (FollowStyle speed rate: catching up; the speed Launch would pick, times the rate)
+        init.SetWalk(false);
+        UnitMoveType const type = owner.m_movementInfo.HasMovementFlag(MOVEFLAG_SWIMMING) ? MOVE_SWIM : MOVE_RUN;
+        init.SetVelocity(owner.GetSpeed(type) * m_speedRate);
+    }
     else
         init.SetWalk(dist < 2.0f);
 
@@ -758,6 +765,9 @@ bool FollowMovementGenerator<T>::StartNow(T &owner, uint32 diff, bool targetMove
     }
     if (m_reactLeftMs < 0)
     {
+        // (catching up, SetSpeedRate: no hesitation)
+        if (targetMoved && m_speedRate > 1.0f && this->IsFarEnoughToMoveStationaryFollower(owner))
+            return true;
         if (targetMoved && this->IsFarEnoughToMoveStationaryFollower(owner))
             m_reactLeftMs = int32(m_style.reactionMs * frand(1.0f - FollowStyle::REACTION_JITTER, 1.0f + FollowStyle::REACTION_JITTER));
         return false;

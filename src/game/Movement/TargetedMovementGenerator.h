@@ -150,6 +150,9 @@ class FollowMovementGenerator : public TargetedMovementGeneratorMedium<T, Follow
         float GetHeading() const { return m_heading; }
         float GetOffset() const { return m_fOffset; }
         float GetAngle() const { return m_fAngle; }
+        // FollowStyle.h: the follower's speed times `rate` (1: its own speed), from the next move on.
+        void SetSpeedRate(float rate) { m_speedRate = rate < 1.0f ? 1.0f : rate; }
+        float GetSpeedRate() const { return m_speedRate; }
         bool IsFarEnoughToMoveStationaryFollower(T &) const;
 
         MovementGeneratorType GetMovementGeneratorType() const { return FOLLOW_MOTION_TYPE; }
@@ -185,6 +188,7 @@ class FollowMovementGenerator : public TargetedMovementGeneratorMedium<T, Follow
         float m_headingY = 0.0f;
         int32 m_reactLeftMs = -1;   // -1: not waiting
         int32 m_faceLeftMs = -1;
+        float m_speedRate = 1.0f;
 
         // Needed to compile with gcc for some reason.
         using TargetedMovementGeneratorMedium<T, FollowMovementGenerator<T> >::i_target;

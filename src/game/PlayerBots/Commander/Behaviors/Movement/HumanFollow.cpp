@@ -2,6 +2,7 @@
 #include "Commander/CommanderMgr.h"
 #include "Commander/PartyCommander.h"
 #include "Commander/Perception/Profiles/PlayerActivity.h"
+#include "Commander/Perception/Spatial/PlayerView.h"
 #include "Commander/Perception/Tanks.h"
 #include "Commander/Team.h"
 #include "MotionMaster.h"
@@ -97,6 +98,7 @@ namespace HumanFollow
         struct Zone
         {
             std::vector<Spot> taken;
+            float inner = DIST_MIN;
             float depth = DIST_MAX;
             float arc = ZONE_ARC;           // radians, total width (LOOSE_ARC spread out)
 
@@ -104,16 +106,17 @@ namespace HumanFollow
             // inner edge as at the outer one).
             float DistOf(float share) const
             {
-                return std::sqrt(DIST_MIN * DIST_MIN + Clamp01(share) * (depth * depth - DIST_MIN * DIST_MIN));
+                return std::sqrt(inner * inner + Clamp01(share) * (depth * depth - inner * inner));
             }
             float ShareOf(float dist) const
             {
-                return Clamp01((dist * dist - DIST_MIN * DIST_MIN) / (depth * depth - DIST_MIN * DIST_MIN));
+                return Clamp01((dist * dist - inner * inner) / (depth * depth - inner * inner));
             }
         };
 
-        // `loose`: spread out while he stands (LOOSE_*).
-        Zone ZoneOf(Player const* bot, Unit const* leader, float heading, bool loose = false)
+        // `loose`: spread out while he stands (LOOSE_*); `leads`: the lead's zone ahead (LEAD_*,
+        // not when spread out).
+        Zone ZoneOf(Player const* bot, Unit const* leader, float heading, bool loose, bool leads)
         {
             Zone z;
             z.arc = loose ? LOOSE_ARC : ZONE_ARC;
@@ -141,6 +144,13 @@ namespace HumanFollow
             float const minDepth = loose ? LOOSE_DIST_MAX : DIST_MAX;
             float const area = loose ? LOOSE_AREA_PER_FOLLOWER : AREA_PER_FOLLOWER;
             z.depth = std::max(minDepth, std::sqrt(DIST_MIN * DIST_MIN + 2.0f * followers * area / z.arc));
+            if (leads && !loose)
+            {
+                // (one lead: the zone does not grow with the followers behind)
+                z.arc = LEAD_ARC;
+                z.inner = LEAD_DIST_MIN;
+                z.depth = LEAD_DIST_MAX;
+            }
             return z;
         }
 
@@ -189,8 +199,9 @@ namespace HumanFollow
         bool Drifted(Player const* bot, Unit const* leader, FollowSpot::Offset const& current, FollowSpot::Offset& next,
                      IdleState const& s)
         {
-            float const center = s.spread ? s.spreadCenter : CenterOf(Leads(bot, leader));
-            Zone const z = ZoneOf(bot, leader, Heading(bot, leader), s.spread);
+            bool const leads = Leads(bot, leader);
+            float const center = s.spread ? s.spreadCenter : CenterOf(leads);
+            Zone const z = ZoneOf(bot, leader, Heading(bot, leader), s.spread, leads);
             if (FollowSpot::AngleGap(current.angle, center) > z.arc / 2.0f + 0.01f)
                 return false;
             next = Place(z, center, z.ShareOf(current.dist), current.angle, DRIFT_SPREAD, DRIFT_ANGLE);
@@ -204,7 +215,7 @@ namespace HumanFollow
             Personality const p = Of(bot);
             s.spread = true;
             s.spreadCenter = CenterOf(Leads(bot, leader) && act.atNpc.IsEmpty());
-            Zone const z = ZoneOf(bot, leader, Heading(bot, leader), true);
+            Zone const z = ZoneOf(bot, leader, Heading(bot, leader), true, false);
             float const share = (p.offset.dist - DIST_MIN) / (DIST_MAX - DIST_MIN);
             float const side = p.offset.angle - float(M_PI);
             return Place(z, s.spreadCenter, share, s.spreadCenter + side * (LOOSE_ARC / ZONE_ARC), PLACE_SPREAD, PLACE_ANGLE);
@@ -326,15 +337,38 @@ namespace HumanFollow
         if (NearSealedRoom(bot, leader, seal))
             return ClosePlace(bot, leader, heading, seal);
         Personality const p = Of(bot);
-        Zone const z = ZoneOf(bot, leader, heading);
+        bool const leads = Leads(bot, leader);
+        Zone const z = ZoneOf(bot, leader, heading, false, leads);
         // (the personality's distance as a share of the 1-follower zone: the same part of a
-        // deeper zone with more followers; its side the same off the middle of either zone)
+        // deeper zone with more followers; its side the same off the middle of either zone,
+        // scaled to the narrower lead zone)
         float const share = (p.offset.dist - DIST_MIN) / (DIST_MAX - DIST_MIN);
-        float const center = CenterOf(Leads(bot, leader));
-        return Place(z, center, share, center + (p.offset.angle - float(M_PI)), PLACE_SPREAD, PLACE_ANGLE);
+        float const center = CenterOf(leads);
+        float const side = (p.offset.angle - float(M_PI)) * (z.arc / ZONE_ARC);
+        return Place(z, center, share, center + side, PLACE_SPREAD, PLACE_ANGLE);
     }
 
-    bool Tick(Player* bot, Unit const* leader, IdleState& s, bool following,
+    float CenterAngle(Player const* bot, Unit const* leader)
+    {
+        return CenterOf(Leads(bot, leader));
+    }
+
+    float CatchUpRate(Player const* bot, Unit const* leader, Player const* viewer,
+                      FollowSpot::Offset const& current, float heading)
+    {
+        if (bot->IsInCombat() || leader->IsInCombat())
+            return 1.0f;
+        Position3 const p = FollowSpot::PointOf(bot, leader, current, heading);
+        float const behind = bot->GetDistance2d(p.x, p.y) - CATCH_UP_FROM_YD;
+        if (behind <= 0.0f)
+            return 1.0f;
+        bool const seen = viewer && viewer->IsInWorld() && viewer->GetMap() == bot->GetMap() &&
+            PlayerView::Inside(viewer, bot->GetPositionX(), bot->GetPositionY()) > 0.0f;
+        return seen ? std::min(SEEN_MAX_RATE, 1.0f + SEEN_RATE_PER_YD * behind)
+                    : std::min(UNSEEN_MAX_RATE, 1.0f + UNSEEN_RATE_PER_YD * behind);
+    }
+
+    bool Tick(Player* bot, Unit const* leader, IdleState& s, bool following, bool catchingUp,
               FollowSpot::Offset const& current, FollowSpot::Offset& next)
     {
         uint32 const now = WorldTimer::getMSTime();
@@ -455,9 +489,29 @@ namespace HumanFollow
             return false;
         }
 
+        // The lead moved behind him for safety: in front again once it is safe (FollowSpot
+        // decides), a try every LEAD_RETRY_MS. (not spread out: the loose zone is its own)
+        if (!s.spread && Leads(bot, leader) &&
+            FollowSpot::AngleGap(current.angle, CenterOf(true)) > LEAD_ARC / 2.0f + 0.01f)
+        {
+            if (!s.leadRetryMs)
+                s.leadRetryMs = now + LEAD_RETRY_MS;
+            else if (Due(now, s.leadRetryMs))
+            {
+                s.leadRetryMs = 0;
+                next = Reroll(bot, leader, Heading(bot, leader));
+                return true;
+            }
+        }
+        else
+            s.leadRetryMs = 0;
+
         Personality const p = Of(bot);
         if (!s.leaderStill)
         {
+            // (catching up: no wandering off its point meanwhile)
+            if (catchingUp)
+                return false;
             if (!s.nextActMs)
                 s.nextActMs = now + urand(DRIFT_EVERY_MIN_MS, DRIFT_EVERY_MAX_MS);
             if (!Due(now, s.nextActMs))

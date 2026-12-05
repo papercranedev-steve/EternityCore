@@ -27,7 +27,9 @@
  * Choose() keeps the current offset while it is safe; else the first safe candidate, at most
  * MAX_CANDIDATES: with a field its clear cells CELL_MIN_DIST..CELL_MAX_DIST from the leader,
  * closest to straight behind first (the leader just walked there, ahead nobody has looked
- * yet); without one CANDIDATE_STEPS from straight behind x CANDIDATE_DISTS. None safe or
+ * yet); without one CANDIDATE_STEPS from straight behind x CANDIDATE_DISTS. The tank leading
+ * the way prefers the front (user 2026-12-05: it went behind at the first unsafe point and
+ * stayed there): the same around straight ahead first, then behind. None safe or
  * MAX_PATH_CHECKS used: FALLBACK_DIST straight behind the leader.
  *
  * Cost: one grid scan around the leader, then per tested point a cell lookup, a distance check
@@ -91,8 +93,11 @@ namespace FollowSpot
     // Where FollowMovementGenerator sends `me` for this offset with the leader where it is now.
     Position3 PointOf(Player const* me, Unit const* leader, Offset const& o, float heading);
 
-    // `current` when it is safe; else the safe candidate closest in angle; else behind the leader.
-    Offset Choose(Player* me, Unit const* leader, Offset const& current, float lookaheadSec, float heading);
+    // `current` when it is safe; else the safe candidate closest in angle to `prefer` (an offset
+    // angle: pi behind the leader, 0 in front for the tank leading the way, HumanFollow), then
+    // behind him; else FALLBACK_DIST behind the leader.
+    Offset Choose(Player* me, Unit const* leader, Offset const& current, float lookaheadSec, float heading,
+                  float prefer = float(M_PI));
 
     // The follow point of `current` (leader where it is now) is not clear in the party's
     // position field: Choose again even though the leader did not move.

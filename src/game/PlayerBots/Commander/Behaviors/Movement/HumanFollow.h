@@ -22,10 +22,12 @@
  * stand: dart throwing, PLACE_TRIES candidates (a Poisson disk built one bot at a time), else
  * the candidate farthest from the others. The zone grows with the followers (AREA_PER_FOLLOWER).
  * Lead (user 2026-11-25): the team's main tank (Tanks::Main, a bot, not the leader itself)
- * takes the same zone in front of the leader instead, and starts at once when the leader walks
- * towards it (LEAD_* style, FollowMovementGenerator's ahead rule). FollowSpot's candidates are
- * behind first: where the front is not safe the tank goes behind and stays there (no drift
- * back) until the next stop rerolls a place in front.
+ * takes a narrower, deeper zone in front of the leader instead (LEAD_ARC, LEAD_DIST_*), and
+ * starts at once when the leader walks towards it (LEAD_* style, FollowMovementGenerator's
+ * ahead rule). FollowSpot tries the front first for it; where the front is not safe the tank
+ * goes behind and tries the front again every LEAD_RETRY_MS (and at the next stop).
+ * Catch up (CatchUpRate): a bot behind its follow point runs faster, little where the player
+ * sees it, more where he does not (Perception/Spatial/PlayerView).
  * Tick: while walking the bot's place drifts a little; once the leader has stood a while the
  * bot looks around, takes a step or sits down (out of combat only). What he does
  * (Perception/Profiles/PlayerActivity, player pacing doc P3): busy where he stands or away, the
@@ -85,6 +87,25 @@ namespace HumanFollow
     // and the reaction: 1.5 + 0.2 s x 7 yd/s = 2.9 yd, the tank stands 2.5 yd + both radii ahead).
     constexpr uint32 LEAD_REACTION_MS = REACTION_MIN_MS;
     constexpr float LEAD_START_SLACK = START_SLACK_MIN;
+    // The lead's zone (user 2026-12-05: in the 3.0 rad zone 2.5-5.5 yd ahead it stood in the
+    // leader's face and beside him, not on the way ahead): LEAD_ARC wide, LEAD_DIST_MIN..MAX
+    // ahead. A place outside it (FollowSpot moved it behind for safety) is tried in front again
+    // every LEAD_RETRY_MS, not only at the next stop.
+    constexpr float LEAD_ARC = 1.2f;
+    constexpr float LEAD_DIST_MIN = 5.0f;
+    constexpr float LEAD_DIST_MAX = 9.0f;
+    constexpr uint32 LEAD_RETRY_MS = 3000;
+
+    // Catch up (user 2026-12-05: a bot as fast as the leader never made up a gap while he
+    // walked on, and fell behind the camera). Farther than CATCH_UP_FROM_YD from its follow
+    // point the bot runs faster, by *_RATE_PER_YD a yard beyond it: where the player sees it
+    // (PlayerView) up to SEEN_MAX_RATE, hardly to be seen; where he does not up to
+    // UNSEEN_MAX_RATE. Out of combat only. Meanwhile no drift (FollowStyle: no reaction delay).
+    constexpr float CATCH_UP_FROM_YD = 2.5f;
+    constexpr float SEEN_RATE_PER_YD = 0.02f;
+    constexpr float SEEN_MAX_RATE = 1.15f;
+    constexpr float UNSEEN_RATE_PER_YD = 0.05f;
+    constexpr float UNSEEN_MAX_RATE = 1.4f;
 
     // Drift (leader walking): every DRIFT_EVERY_MIN..MAX_MS a new place DRIFT_SPREAD /
     // DRIFT_ANGLE around the current one (MIN_GAP kept; the next stop rerolls near the bot's
@@ -194,6 +215,7 @@ namespace HumanFollow
         // Following close at a sealed room's door (CLOSE_*), at this place.
         bool close = false;
         FollowSpot::Offset closeWant;
+        uint32 leadRetryMs = 0;     // the lead behind him: the next try in front (LEAD_RETRY_MS)
         bool stopKnown = false;     // where the leader last stood (REROLL_MOVE_YD)
         float stopX = 0.0f;
         float stopY = 0.0f;
@@ -223,11 +245,21 @@ namespace HumanFollow
 
     FollowStyle StyleOf(Player const* bot, Unit const* leader, float heading);
 
+    // The middle of the bot's zone as an offset angle: pi behind the leader, 0 ahead for the
+    // lead (FollowSpot::Choose tries it first).
+    float CenterAngle(Player const* bot, Unit const* leader);
+
+    // The speed rate of the bot's follow of `leader` at `current` (CATCH_UP_*); `viewer`: the
+    // person whose screen counts (PlayerView), null: nobody's.
+    float CatchUpRate(Player const* bot, Unit const* leader, Player const* viewer,
+                      FollowSpot::Offset const& current, float heading);
+
     // Every bot update with a leader; `following`: it follows `leader` with a style at `current`
-    // (after the follow spot check). Looks around and sits by itself; true: follow at `next`
-    // instead (a reroll at a stop, a drift or a step; the caller checks it with FollowSpot).
+    // (after the follow spot check); `catchingUp`: faster than its own speed (CatchUpRate).
+    // Looks around and sits by itself; true: follow at `next` instead (a reroll at a stop, a
+    // drift or a step; the caller checks it with FollowSpot).
     // Not following or in combat: nothing, and a bot it sat down stands up.
-    bool Tick(Player* bot, Unit const* leader, IdleState& state, bool following,
+    bool Tick(Player* bot, Unit const* leader, IdleState& state, bool following, bool catchingUp,
               FollowSpot::Offset const& current, FollowSpot::Offset& next);
 }
 }

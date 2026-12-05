@@ -235,6 +235,9 @@ public:
     // Every update with a leader: HumanFollow::Tick (a new place at a stop, drift, idle look /
     // step / sit).
     void UpdateHumanFollow(Unit* pLeader, bool follows);
+    // Every update after it: the running follow's speed rate (HumanFollow::CatchUpRate; whose
+    // screen counts: `pLeader`'s when a person plays him).
+    void UpdateFollowPace(Unit* pFollow, Player* pLeader, bool follows);
     // A dead leader (a body, or a ghost on its corpse run): stops the follow and the trail walk
     // and returns true, so the bot waits where it is (by the corpse) instead of going after him.
     bool WaitForDeadLeader(Player* pLeader);
@@ -361,6 +364,8 @@ public:
     size_t m_followEventNext = 0;
     uint32 m_followIssues = 0;
     Commander::HumanFollow::IdleState m_humanIdle;
+    // The follow's speed rate at the last update (UpdateFollowPace; above 1: catching up).
+    float m_followRate = 1.0f;
     // Mounting / dismounting with the leader a moment after him (HumanFollow MOUNT_*): when, 0 = not due.
     uint32 m_mountSyncAtMs = 0;
     // Waiting at its stay spot (HoldStay).

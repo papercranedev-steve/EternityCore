@@ -157,6 +157,8 @@ set(COMMANDER_SRCS
   ${COMMANDER_DIR}/Coordination/Situation/GatherPlanner.cpp
   ${COMMANDER_DIR}/Perception/Spatial/LeftBehind.h
   ${COMMANDER_DIR}/Perception/Spatial/LeftBehind.cpp
+  ${COMMANDER_DIR}/Perception/Spatial/PlayerView.h
+  ${COMMANDER_DIR}/Perception/Spatial/PlayerView.cpp
   ${COMMANDER_DIR}/Coordination/Situation/PushPlanner.h
   ${COMMANDER_DIR}/Coordination/Situation/PushPlanner.cpp
   ${COMMANDER_DIR}/Perception/Forecast/AssistPredictor.h

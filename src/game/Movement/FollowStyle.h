@@ -16,6 +16,10 @@
  *    turns to the leader after turnDelayMs when the leader is outside its faceArc.
  * The first move of a new generator (MoveFollow, Reset) is never held back: a caller that moves
  * the offset (FollowSpot: the old spot pulls a pack) gets the move at once.
+ * Speed rate (FollowMovementGenerator::SetSpeedRate, user 2026-12-05: a bot as fast as the
+ * leader never made up a gap while he kept walking): the caller decides it (PartyBot:
+ * HumanFollow::CatchUpRate), the generator runs its moves of 2 yd or more at the follower's
+ * speed times it; above 1 a standing follower that has to start does so without its reaction.
  */
 
 #ifndef MANGOS_FOLLOWSTYLE_H

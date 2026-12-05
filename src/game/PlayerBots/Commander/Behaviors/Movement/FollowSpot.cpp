@@ -135,7 +135,9 @@ namespace FollowSpot
         // cells CELL_MIN_DIST..CELL_MAX_DIST from the leader that are clear (FieldClear,
         // standable), closest to straight behind first. Without: the fixed CANDIDATE_STEPS x
         // CANDIDATE_DISTS behind the leader.
-        std::vector<Offset> Candidates(Player const* me, Unit const* leader, FieldView const& view, float heading)
+        // `prefer`: the offset angle tried first (Choose).
+        std::vector<Offset> Candidates(Player const* me, Unit const* leader, FieldView const& view, float heading,
+                                       float prefer)
         {
             std::vector<Offset> out;
             float const lx = leader->GetPositionX(), ly = leader->GetPositionY(), lo = heading;
@@ -166,7 +168,7 @@ namespace FollowSpot
                         Cell k;
                         k.o.dist = std::max(0.0f, d - radii);
                         k.o.angle = std::atan2(dy, dx) - lo;
-                        k.gap = AngleGap(k.o.angle, float(M_PI));
+                        k.gap = AngleGap(k.o.angle, prefer);
                         cells.push_back(k);
                     }
                 std::sort(cells.begin(), cells.end(), [](Cell const& a, Cell const& b)
@@ -179,7 +181,12 @@ namespace FollowSpot
             }
             for (float step : CANDIDATE_STEPS)
                 for (float dist : CANDIDATE_DISTS)
-                    out.push_back(Offset{ dist, float(M_PI) + step });
+                    out.push_back(Offset{ dist, prefer + step });
+            // (in front first: then behind as everyone else)
+            if (AngleGap(prefer, float(M_PI)) > 1.6f)
+                for (float step : CANDIDATE_STEPS)
+                    for (float dist : CANDIDATE_DISTS)
+                        out.push_back(Offset{ dist, float(M_PI) + step });
             return out;
         }
 
@@ -212,7 +219,8 @@ namespace FollowSpot
         return PointAt(me, leader, at, o);
     }
 
-    Offset Choose(Player* me, Unit const* leader, Offset const& current, float lookaheadSec, float heading)
+    Offset Choose(Player* me, Unit const* leader, Offset const& current, float lookaheadSec, float heading,
+                  float prefer)
     {
         FieldView const view = ViewOf(me);
         SafeRoute::IdleCreatures const idle(me, leader, FOLLOW_MARGIN);
@@ -225,10 +233,10 @@ namespace FollowSpot
             WalkIsSafe(me, leader, track, idle, current, pathChecks))
             return current;
 
-        // Behind the leader first, then turning to the sides: the leader has just walked
-        // there, ahead nobody has looked yet.
+        // Behind the leader first (the lead: in front first), then turning to the sides: the
+        // leader has just walked there, ahead nobody has looked yet.
         uint32 tried = 0;
-        for (Offset const& o : Candidates(me, leader, view, heading))
+        for (Offset const& o : Candidates(me, leader, view, heading, prefer))
         {
             if (pathChecks >= MAX_PATH_CHECKS || tried >= MAX_CANDIDATES)
                 break;
