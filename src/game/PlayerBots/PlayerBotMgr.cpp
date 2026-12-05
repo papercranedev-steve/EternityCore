@@ -2042,7 +2042,7 @@ bool ChatHandler::HandlePartyBotUnequipCommand(char* args)
 // Inventory commands used by the PartyBotBags addon.
 // Replies are system messages in a machine readable form, ';' separated:
 //   PBINV;<name>;BEGIN
-//   PBINV;<name>;B;<bag 0-4>;<size>;<id:count|0>,...   (bag 0 = backpack)
+//   PBINV;<name>;B;<bag 0-4>;<size>;<id:count[:enchant:suffix]|0>,...   (bag 0 = backpack)
 //   PBINV;<name>;M;<copper>;<may take 0/1>;<affinity it takes>
 //   PBINV;<name>;R;<may manage 0/1>;<affinity it takes>   (below: the addon only shows the bags)
 //   PBINV;<name>;END
@@ -2164,8 +2164,9 @@ Player* ChatHandler::ExtractPartyBotTarget(char** args, std::string& name)
     return pBot;
 }
 
-// "<size>;<id:count|0>,..." of one container in the addon's numbering: 0 backpack, 1-4 bags,
-// 6 the bank's 24 item slots, 7-12 bank bag 1-6 (size 0: no bag there)
+// "<size>;<id:count[:enchant:suffix]|0>,..." of one container in the addon's numbering: 0 backpack,
+// 1-4 bags, 6 the bank's 24 item slots, 7-12 bank bag 1-6 (size 0: no bag there). enchant (permanent)
+// and random property suffix only when either is set: the tooltip needs them for the item's stats.
 static std::string PartyBotBagContents(Player const* pBot, uint32 bagIndex)
 {
     uint8 bag = INVENTORY_SLOT_BAG_0;
@@ -2197,7 +2198,13 @@ static std::string PartyBotBagContents(Player const* pBot, uint32 bagIndex)
         if (i)
             ss << ",";
         if (Item* pItem = pBot->GetItemByPos(bag, uint8(first + i)))
+        {
             ss << pItem->GetEntry() << ":" << pItem->GetCount();
+            uint32 const enchant = pItem->GetEnchantmentId(PERM_ENCHANTMENT_SLOT);
+            int32 const suffix = pItem->GetItemRandomPropertyId();
+            if (enchant || suffix)
+                ss << ":" << enchant << ":" << suffix;
+        }
         else
             ss << "0";
     }
