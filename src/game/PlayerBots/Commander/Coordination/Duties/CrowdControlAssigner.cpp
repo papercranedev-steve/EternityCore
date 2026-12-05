@@ -1,6 +1,7 @@
 #include "Commander/Coordination/Duties/CrowdControlAssigner.h"
 #include "Commander/Coordination/Doctrine/OffTank.h"
 #include "Commander/Coordination/TeamPlan.h"
+#include "Commander/Coordination/Situation/Pull/PullPlanner.h"
 #include "Commander/Perception/Values/ControlValue.h"
 #include "Commander/Perception/Values/ManaWorth.h"
 #include "Commander/Perception/Values/ValueModel.h"
@@ -125,7 +126,10 @@ namespace Commander
             // The doctrine left its target to area spells (no fallback offer for it either).
             if (e && a && DoctrineForbids(plan, *a, e->guid))
                 openingTarget = e->guid;
-            else if (e && e->acting && !e->control.spellId && b && b->CanAct())
+            // A controller that sat down since rests on (PullPlanner::RestPays): the offers
+            // below for anyone.
+            else if (e && e->acting && !e->control.spellId && b && b->CanAct() &&
+                     !PullPlanner::RestPays(world, plan.pull, *b))
             {
                 openingTarget = e->guid;
                 DutyNeed need;
@@ -150,6 +154,10 @@ namespace Commander
         {
             if (!b.isBot || b.isPet || !b.CanAct())
                 continue;
+            // Out of combat, its rest pays more than its part of the fight (PullPlanner::RestPays,
+            // as TargetAssigner): no control but a doctrine hold until it is done. A mage sat
+            // down at 28% mana stood up for a sheep 0.8 s later (fight-20261205-150251).
+            bool const rests = PullPlanner::RestPays(world, plan.pull, b);
             for (ControlAbility const& a : b.controls)
             {
                 if (!a.ready || a.peacefulOnly)
@@ -157,6 +165,8 @@ namespace Commander
 
                 if (a.radius > 0.0f)
                 {
+                    if (rests)
+                        continue;
                     std::vector<EnemyFacts const*> const targets = ControlValue::Targets(world, b, a, nullptr);
                     if (targets.empty() || std::all_of(targets.begin(), targets.end(),
                             [&a](EnemyFacts const* e) { return HeldLongEnough(*e, a); }))
@@ -209,6 +219,7 @@ namespace Commander
                     bool const isHold = hold && hold->bot == b.guid && hold->spellId == a.spellId;
                     char const* holdWhy = hold && !isHold ? "doctrine: held by its hold's controller"
                         : holds && holds->spellId == a.spellId && holds->enemy != e.guid ? "doctrine: this spell holds another enemy"
+                        : rests && !isHold ? "rests on (worth more than its part of the fight)"
                         : nullptr;
                     if (!isHold && (holdWhy || DoctrineForbids(plan, a, e.guid) || (!committed.IsEmpty() && committed != e.guid)))
                     {

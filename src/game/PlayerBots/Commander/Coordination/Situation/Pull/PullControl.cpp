@@ -1,4 +1,5 @@
 #include "Commander/Coordination/Situation/Pull/PullControl.h"
+#include "Commander/Coordination/Situation/Pull/PullPlanner.h"
 #include "Commander/Coordination/TeamPlan.h"
 #include "Commander/Coordination/Doctrine/Battlefield.h"
 #include "Commander/Coordination/Doctrine/TacticalDoctrine.h"
@@ -195,6 +196,20 @@ namespace PullControl
             return nullptr;
         };
 
+        // A bot whose rest pays more than its part of the fight rests on (PullPlanner::RestPays):
+        // standing up for the opening throws its drink away (fight-20261205-150251).
+        std::vector<ObjectGuid> resting;
+        std::string restingNames;   // for the note
+        for (PartyMemberFacts const& m : world.party)
+            if (m.isBot && !m.isPet && m.guid != pull.tank && !m.controls.empty() &&
+                PullPlanner::RestPays(world, pull, m))
+            {
+                resting.push_back(m.guid);
+                restingNames += (restingNames.empty() ? "" : ", ") + NameOf(pull, m.guid);
+            }
+        if (!resting.empty())
+            plan.notes.push_back("Opening control: " + restingNames + " rest on (worth more than a control now).");
+
         std::vector<Option> options;
         // Every option judged, for the note below (which enemy was worth it and which was not).
         std::vector<std::pair<float, std::string>> considered;
@@ -211,7 +226,8 @@ namespace PullControl
                 leftAlone += (leftAlone.empty() ? "" : ", ") + std::string(c->GetName()) + " (" + noMezHere + ")";
             for (PartyMemberFacts const& m : world.party)
             {
-                if (!m.isBot || m.isPet || !m.CanAct() || m.guid == pull.tank)
+                if (!m.isBot || m.isPet || !m.CanAct() || m.guid == pull.tank ||
+                    std::find(resting.begin(), resting.end(), m.guid) != resting.end())
                     continue;
                 for (ControlAbility const& a : m.controls)
                 {

@@ -279,6 +279,12 @@ namespace Commander
         float ReadyHealthShare(PullPlan const& pull, PartyMemberFacts const& m);
         // Both, for RestValue (Of, DrinkBelowShare, EatBelowShare).
         RestValue::Ready ReadyShares(PullPlan const& pull, PartyMemberFacts const& m);
+        // Bot `m` is out of combat and resting pays more than its part of the fight
+        // (RestValue::Of with ReadyShares, the value RestBehavior rests by): it gets no
+        // target and no control until it is done (TargetAssigner, PullControl,
+        // CrowdControlAssigner). A mage sat down at 16% mana stood up for the opening sheep
+        // after 1 s, sat down again and stood up for it again (fight-20261205-150251).
+        bool RestPays(WorldModel const& world, PullPlan const& pull, PartyMemberFacts const& m);
         // `pull`: the waiting pull (its tank's health, ReadyHealthShare); null: bots need what
         // their next fight takes, players READY_HEALTH_PCT.
         std::vector<Issue> CheckReady(WorldModel const& world, float healerManaPct = READY_MANA_PCT,

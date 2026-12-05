@@ -527,6 +527,12 @@ namespace Commander
         return r;
     }
 
+    bool PullPlanner::RestPays(WorldModel const& world, PullPlan const& pull, PartyMemberFacts const& m)
+    {
+        return m.isBot && !m.isPet && !m.inCombat &&
+            RestValue::Of(world, m, pull.PlannedFight(), ReadyShares(pull, m)).Pays();
+    }
+
     bool PullPlanner::ForecastReady(WorldModel const& world, PullPlan const& pull, std::vector<Issue> const& issues,
                                     ReadyForecast& out)
     {

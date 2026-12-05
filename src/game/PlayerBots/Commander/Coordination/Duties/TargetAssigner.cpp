@@ -7,7 +7,6 @@
 #include "Commander/Perception/WorldModel.h"
 #include "Commander/Perception/Values/SwitchCost.h"
 #include "Commander/Perception/Tanks.h"
-#include "Commander/Perception/Values/RestValue.h"
 #include "Commander/CommanderMgr.h"
 #include "Timer.h"
 #include <algorithm>
@@ -348,8 +347,7 @@ namespace Commander
             // Resting to full pays more than its part of the fight (RestBehavior, same value):
             // no target until it is done. Its first hit would put it in combat, no more drinking.
             // (Free rest, no fight on or planned: there is no target to give either.)
-            return !Tanks::IsTank(m) && RestValue::Of(world, m, plan.pull.PlannedFight(),
-                                                      PullPlanner::ReadyShares(plan.pull, m)).Pays();
+            return !Tanks::IsTank(m) && PullPlanner::RestPays(world, plan.pull, m);
         }
 
         // TargetDuty::suggestUntilMs (header): a valued switch to an enemy about to run away.
