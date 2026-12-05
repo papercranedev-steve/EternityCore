@@ -3,6 +3,7 @@
 #include "Commander/Perception/WorldModelBuilder.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "Commander/Perception/Values/ManaWorth.h"
+#include "Commander/Perception/Values/DispelValue.h"
 #include "Commander/Perception/Profiles/ProfileStore.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
 #include "Creature.h"
@@ -101,6 +102,17 @@ namespace CastValues
                     if (ref.spellId == spellId && RepeatSec(&ref) > 0.0f)
                         return RepeatSec(&ref);
             return CAST_INTERVAL_SEC;
+        }
+
+        // `v`, a cast of `sp` with `sec` of casting still to come, less what the enemy does in
+        // those seconds instead once it is stopped (header StopBenefit). A cast that kills or
+        // takes mana a healer needs keeps its whole value.
+        void SubtractReplacement(WorldModel const& world, EnemyFacts const& enemy, SpellProfile const& sp, float sec,
+                                 CastValue& v)
+        {
+            if (v.lethal || v.manaCritical || sec <= 0.0f)
+                return;
+            v.points = std::max(0.0f, v.points - ReplacementRate(world, enemy, sp.school) * sec);
         }
 
         // Health `e` will be missing in `sec`: missing now plus what the party takes off it
@@ -221,8 +233,9 @@ namespace CastValues
     }
 
     // Evaluate without the planning cache. With an empty target it reads from `enemy` only
-    // entry, level, meleeHit, victim and maxHealth (guid and pos only matter for a cast at
-    // the caster itself). Keep SamePlanInputs below in step when this changes.
+    // entry, level, meleeHit, victim, health, maxHealth, meleeDps and rangedDps (guid and pos
+    // only matter for a cast at the caster itself; EnemyDyingSec its health and the party's
+    // damage on it). Keep SamePlanInputs below in step when this changes.
     static CastValue EvaluateUncached(WorldModel const& world, EnemyFacts const& enemy, uint32 spellId, ObjectGuid target)
     {
         CastValue v;
@@ -327,6 +340,49 @@ namespace CastValues
                 v.points = summon >= 0.0f ? summon : SUMMON_POINTS;
                 break;
             }
+            case CastCategory::Resurrect:
+            {
+                // A dead ally back at full health, like the caster: the time we take to kill it
+                // again, and its swings meanwhile. Only the cast at a corpse: planned, it may
+                // have nobody to raise (no interrupter held back for it).
+                if (!known)
+                    break;
+                float const sec = float(enemy.maxHealth) / Value::DealtDps(world);
+                v.points = Value::FightExtension(world, sec) + Value::Points(world, enemy.meleeDps * sec);
+                break;
+            }
+            case CastCategory::Buff:
+            {
+                // On the caster or one of its allies, not on one of us.
+                if (known && !onCaster && victim)
+                    break;
+                EnemyFacts const* buffed = known ? world.FindEnemy(target) : &enemy;
+                if (!buffed)
+                    buffed = &enemy;
+                // A shield is health it does not lose; more damage done lasts while it lives
+                // (no duration: at most SUMMON_MAX_SEC, like a summon's life).
+                v.points = Value::FightExtension(world, amounts.absorb / Value::DealtDps(world));
+                float const ttd = Value::EnemyDyingSec(world, *buffed);
+                float const sec = profile->durationMs ? std::min(profile->durationMs / 1000.0f, ttd)
+                                                      : std::min(ttd, SUMMON_MAX_SEC);
+                if (amounts.outputPct > 0.0f && sec > 0.0f)
+                    v.points += Value::Points(world, (buffed->meleeDps + buffed->rangedDps) * amounts.outputPct / 100.0f * sec);
+                break;
+            }
+            case CastCategory::Debuff:
+            {
+                if (offParty)
+                    break;
+                // Not estimated effect by effect (armor, cast speed, a slow): about one global
+                // cooldown of its target's output, as a dispel values the same debuff
+                // (DispelValue "anything else").
+                float const sec = std::min(std::max(profile->durationMs / 1000.0f, Value::GCD_SEC), DispelValue::OTHER_SEC);
+                if (known && victim)
+                    v.points = Value::LostAction(world, *victim, sec);
+                else
+                    v.points = PartyAverage(world, [&](PartyMemberFacts const& m) { return Value::LostAction(world, m, sec); });
+                break;
+            }
             case CastCategory::Other:
                 v.points = OTHER_POINTS;
                 break;
@@ -411,7 +467,8 @@ namespace CastValues
         bool SamePlanInputs(EnemyFacts const& a, EnemyFacts const& b)
         {
             return a.entry == b.entry && a.level == b.level && a.meleeHit == b.meleeHit &&
-                   a.victim == b.victim && a.maxHealth == b.maxHealth;
+                   a.victim == b.victim && a.maxHealth == b.maxHealth && a.health == b.health &&
+                   a.meleeDps == b.meleeDps && a.rangedDps == b.rangedDps;
         }
 
         // This thread's table for `world`, emptied if it held another model, refresh or
@@ -462,6 +519,28 @@ namespace CastValues
         s_profileGeneration.fetch_add(1, std::memory_order_acq_rel);
     }
 
+    float ReplacementRate(WorldModel const& world, EnemyFacts const& enemy, uint8 lockedSchool)
+    {
+        // Its swings at its victim. A caster standing back walks in first: counted as if it
+        // swung at once (the most it could do instead).
+        PartyMemberFacts const* victim = world.FindMember(enemy.victim);
+        float best = Value::Points(world, victim ? Value::HitDps(enemy, *victim) : enemy.meleeDps);
+        std::shared_ptr<CreatureProfile const> creature = sProfileStore.GetCreature(enemy.entry);
+        if (!creature)
+            return best;
+        for (CreatureSpellRef const& ref : creature->spells)
+        {
+            if (!IsAvailable(ref, enemy))
+                continue;
+            std::shared_ptr<SpellProfile const> sp = sProfileStore.GetSpell(ref.spellId);
+            if (!sp || sp->school == lockedSchool)
+                continue;
+            float const interval = std::max({ RepeatSec(&ref), CastSec(*sp), WorldModelBuilder::CREATURE_SPELL_CHECK_SEC });
+            best = std::max(best, Evaluate(world, enemy, ref.spellId, ObjectGuid()).points / interval);
+        }
+        return best;
+    }
+
     CastValue PlannedCast(WorldModel const& world, EnemyFacts const& enemy)
     {
         // Not only the last cast: the Scarlet Adept opens with Holy Strike, its heal comes later
@@ -474,6 +553,89 @@ namespace CastValues
                 best = v;
         });
         return best;
+    }
+
+    namespace
+    {
+        // PlannedCast by the value of stopping each cast (StopBenefit), `except` left out.
+        CastValue PlannedStop(WorldModel const& world, EnemyFacts const& enemy, uint32 except)
+        {
+            CastValue best;
+            ForEachInterruptibleCast(enemy, [&](uint32 spellId, CreatureSpellRef const*, SpellProfile const& sp)
+            {
+                if (spellId == except)
+                    return;
+                CastValue v = Evaluate(world, enemy, spellId, ObjectGuid());
+                SubtractReplacement(world, enemy, sp, CastSec(sp), v);
+                if (v.points > best.points)
+                    best = v;
+            });
+            return best;
+        }
+
+        // InterruptBenefit (net false) and StopBenefit (net true).
+        CastValue Benefit(WorldModel const& world, EnemyFacts const& enemy, bool net, uint32 except)
+        {
+            bool const live = enemy.castingSpellId && enemy.castInterruptible;
+            CastValue v;
+            uint32 remainingMs = enemy.castRemainingMs;
+            std::shared_ptr<SpellProfile const> p;
+            if (live)
+            {
+                // (the spell stays named: locking its school may still stop something, LockoutBenefit)
+                if (net && enemy.castingSpellId == except)
+                {
+                    v.spellId = except;
+                    return v;
+                }
+                v = Evaluate(world, enemy, enemy.castingSpellId, enemy.castTarget);
+                p = sProfileStore.GetSpell(enemy.castingSpellId);
+                // A channel already partly done: stopping it saves the rest only (Soul Tap 4 s into
+                // its 12 s has 2/3 of its drain left).
+                if (p && p->channeled && enemy.castTotalMs > 0 && enemy.castRemainingMs < enemy.castTotalMs)
+                {
+                    float const left = float(enemy.castRemainingMs) / float(enemy.castTotalMs);
+                    v.points *= left;
+                    if (v.manaDrained > 0.0f)
+                    {
+                        v.manaDrained *= left;
+                        PartyMemberFacts const* victim = world.FindMember(enemy.castTarget);
+                        v.manaCritical = v.manaCritical && victim && ManaWorth::Critical(world, *victim, v.manaDrained);
+                    }
+                }
+                if (net && p)
+                    SubtractReplacement(world, enemy, *p, remainingMs / 1000.0f, v);
+            }
+            else
+            {
+                v = net ? PlannedStop(world, enemy, except) : PlannedCast(world, enemy);
+                p = v.spellId ? sProfileStore.GetSpell(v.spellId) : nullptr;
+                if (!p)
+                    return CastValue();
+                remainingMs = p->channeled ? p->durationMs : p->castMs;
+            }
+
+            // It may die before the cast completes (only when it is being hit: Value::EnemyDyingSec).
+            float const remainingSec = remainingMs / 1000.0f;
+            float const ttd = Value::EnemyDyingSec(world, enemy);
+            if (remainingSec > 0.0f && ttd < remainingSec)
+            {
+                v.points *= ttd / remainingSec;
+                v.lethal = v.lethal && ttd >= remainingSec * 0.5f;
+                v.manaCritical = v.manaCritical && ttd >= remainingSec * 0.5f;
+            }
+            // A heal on an ally that dies before the heal lands is worth nothing.
+            if (live && p && p->category == CastCategory::Heal && enemy.castTarget != enemy.guid)
+            {
+                if (EnemyFacts const* healed = world.FindEnemy(enemy.castTarget))
+                {
+                    float const healedTtd = Value::EnemyDyingSec(world, *healed);
+                    if (remainingSec > 0.0f && healedTtd < remainingSec)
+                        v.points *= healedTtd / remainingSec;
+                }
+            }
+            return v;
+        }
     }
 
     float DrainedManaPoints(WorldModel const& world, PartyMemberFacts const& member, float mana)
@@ -489,61 +651,16 @@ namespace CastValues
 
     CastValue InterruptBenefit(WorldModel const& world, EnemyFacts const& enemy)
     {
-        bool const live = enemy.castingSpellId && enemy.castInterruptible;
-        CastValue v;
-        uint32 remainingMs = enemy.castRemainingMs;
-        std::shared_ptr<SpellProfile const> p;
-        if (live)
-        {
-            v = Evaluate(world, enemy, enemy.castingSpellId, enemy.castTarget);
-            p = sProfileStore.GetSpell(enemy.castingSpellId);
-            // A channel already partly done: stopping it saves the rest only (Soul Tap 4 s into
-            // its 12 s has 2/3 of its drain left).
-            if (p && p->channeled && enemy.castTotalMs > 0 && enemy.castRemainingMs < enemy.castTotalMs)
-            {
-                float const left = float(enemy.castRemainingMs) / float(enemy.castTotalMs);
-                v.points *= left;
-                if (v.manaDrained > 0.0f)
-                {
-                    v.manaDrained *= left;
-                    PartyMemberFacts const* victim = world.FindMember(enemy.castTarget);
-                    v.manaCritical = v.manaCritical && victim && ManaWorth::Critical(world, *victim, v.manaDrained);
-                }
-            }
-        }
-        else
-        {
-            v = PlannedCast(world, enemy);
-            p = v.spellId ? sProfileStore.GetSpell(v.spellId) : nullptr;
-            if (!p)
-                return CastValue();
-            remainingMs = p->channeled ? p->durationMs : p->castMs;
-        }
+        return Benefit(world, enemy, false, 0);
+    }
 
-        // It may die before the cast completes (only when it is being hit: Value::EnemyDyingSec).
-        float const remainingSec = remainingMs / 1000.0f;
-        float const ttd = Value::EnemyDyingSec(world, enemy);
-        if (remainingSec > 0.0f && ttd < remainingSec)
-        {
-            v.points *= ttd / remainingSec;
-            v.lethal = v.lethal && ttd >= remainingSec * 0.5f;
-            v.manaCritical = v.manaCritical && ttd >= remainingSec * 0.5f;
-        }
-        // A heal on an ally that dies before the heal lands is worth nothing.
-        if (live && p && p->category == CastCategory::Heal && enemy.castTarget != enemy.guid)
-        {
-            if (EnemyFacts const* healed = world.FindEnemy(enemy.castTarget))
-            {
-                float const healedTtd = Value::EnemyDyingSec(world, *healed);
-                if (remainingSec > 0.0f && healedTtd < remainingSec)
-                    v.points *= healedTtd / remainingSec;
-            }
-        }
-        return v;
+    CastValue StopBenefit(WorldModel const& world, EnemyFacts const& enemy, uint32 worthlessSpellId)
+    {
+        return Benefit(world, enemy, true, worthlessSpellId);
     }
 
     float LockoutBenefit(WorldModel const& world, EnemyFacts const& enemy,
-                         InterruptAbility const& ability, uint32 interruptedSpellId)
+                         InterruptAbility const& ability, uint32 interruptedSpellId, uint32 worthlessSpellId)
     {
         if (!ability.lockoutMs || !interruptedSpellId)
             return 0.0f;
@@ -565,15 +682,20 @@ namespace CastValues
         // gain: the ranged damage it does not deal during the lockout (rangedDps is that
         // spell's damage per second). Adding both counted it twice, so the main ranged spell
         // counts only the larger of the two; other spells of the school are added as before.
+        // Each blocked cast and the walk-in are worth what they deal less what the enemy does in
+        // their time instead (ReplacementRate: other schools, its swings). A spell the caller
+        // calls worthless (`worthlessSpellId`: the main ranged spell of a caster lured out of
+        // its sight, which fails anyway) gains nothing, nor does its walk-in.
+        float const replacement = ReplacementRate(world, enemy, school);
         bool walkInApplies = false;
         float walkIn = 0.0f;
-        if (creature->mainRangedSpellId && !enemy.meleeEnabled)
+        if (creature->mainRangedSpellId && !enemy.meleeEnabled && creature->mainRangedSpellId != worthlessSpellId)
         {
             std::shared_ptr<SpellProfile const> ranged = sProfileStore.GetSpell(creature->mainRangedSpellId);
             if (ranged && ranged->school == school)
             {
                 walkInApplies = true;
-                walkIn = Value::Points(world, enemy.rangedDps * window);
+                walkIn = std::max(0.0f, Value::Points(world, enemy.rangedDps * window) - replacement * window);
             }
         }
 
@@ -584,7 +706,7 @@ namespace CastValues
             if (!IsAvailable(ref, enemy))
                 continue;
             std::shared_ptr<SpellProfile const> sp = sProfileStore.GetSpell(ref.spellId);
-            if (!sp || sp->school != school)
+            if (!sp || sp->school != school || ref.spellId == worthlessSpellId)
                 continue;
             // One try per spell list check at most; otherwise its average repeat delay.
             float const interval = std::max({ RepeatSec(&ref), CastSec(*sp), WorldModelBuilder::CREATURE_SPELL_CHECK_SEC });
@@ -596,7 +718,10 @@ namespace CastValues
             float const blocked = std::max(0.0f, window - wait) / interval;
             if (blocked <= 0.0f)
                 continue;
-            float const gain = blocked * Evaluate(world, enemy, ref.spellId, ObjectGuid()).points;
+            CastValue const v = Evaluate(world, enemy, ref.spellId, ObjectGuid());
+            float const worth = v.lethal || v.manaCritical ? v.points
+                                                           : std::max(0.0f, v.points - replacement * CastSec(*sp));
+            float const gain = blocked * worth;
             if (walkInApplies && ref.spellId == creature->mainRangedSpellId)
                 mainRangedBlocked += gain;
             else
@@ -648,8 +773,10 @@ namespace CastValues
                 float const repeat = RepeatSec(ref);
                 float const interval = repeat > 0.0f ? repeat : CAST_INTERVAL_SEC;
                 float const share = std::min(1.0f, window / interval);
-                float const value = Evaluate(world, other, spellId, ObjectGuid()).points;
-                worst = std::max(worst, share * std::max(0.0f, value - cast.points));
+                // (what stopping it would be worth, as `cast` is: StopBenefit)
+                CastValue v = Evaluate(world, other, spellId, ObjectGuid());
+                SubtractReplacement(world, other, sp, CastSec(sp), v);
+                worst = std::max(worst, share * std::max(0.0f, v.points - cast.points));
             });
         }
         return cost + worst;
@@ -720,7 +847,10 @@ namespace CastValues
                     : RepeatWaitSec(world, e, spellId, ref);
                 float const repeat = RepeatSec(ref);
                 c.intervalSec = repeat > 0.0f ? repeat : CAST_INTERVAL_SEC;
-                c.points = Evaluate(world, e, spellId, ObjectGuid()).points;
+                // What stopping it will be worth (StopBenefit's terms, the live needs use them too).
+                CastValue v = Evaluate(world, e, spellId, ObjectGuid());
+                SubtractReplacement(world, e, sp, CastSec(sp), v);
+                c.points = v.points;
                 if (c.points > 0.0f)
                     out.push_back(c);
             });

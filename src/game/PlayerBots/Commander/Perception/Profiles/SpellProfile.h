@@ -67,6 +67,10 @@ namespace Commander
         bool healsToFull = false;       // SPELL_EFFECT_HEAL_MAX_HEALTH: heal = target's missing health
         uint32 summonEntry = 0;         // first creature summon effect: creature entry (EffectMiscValue)
         float summonCount = 0.0f;       // creatures of that entry per cast (effect value, at least 1)
+        // Helpful auras (CastCategory::Buff): damage a shield absorbs, and the percent more
+        // damage its target deals (damage done and attack speed auras added up).
+        float absorb = 0.0f;
+        float outputPct = 0.0f;
 
         float TotalDamage() const { return damage + periodicDamage; }
         float TotalHeal() const { return heal + periodicHeal; }

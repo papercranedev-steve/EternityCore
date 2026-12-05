@@ -1042,7 +1042,10 @@ namespace Commander
         bool castingNow = false;     // enemy has an interruptible cast in progress
         uint8 category = 0;          // CastCategory of the current or last cast
         float points = 0.0f;         // what stopping the cast is worth (the need's points)
-        // Planned (not castingNow): the cast expected (CastValues::PlannedCast), its cast time
+        // A cast of it worth nothing to stop (CastValues::StopBenefit): the main ranged spell of
+        // a caster lured out of its victim's sight (STAMP_LURE). 0 = none.
+        uint32 worthlessSpellId = 0;
+        // Planned (not castingNow): the cast expected (CastValues::StopBenefit), its cast time
         // (the time a bot has to reach the caster once it starts: RangedStanceBehavior's
         // interrupt reach) and when it can come at the earliest (WorldTimer ms, its repeat
         // delay; 0 = any time). The primary keeps its interrupt's power only shortly before

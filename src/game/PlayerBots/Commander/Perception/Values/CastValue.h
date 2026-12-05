@@ -90,10 +90,29 @@ namespace Commander
         // channel's duration. 0 when unknown or instant.
         float CastSecOf(uint32 spellId);
 
-        // Benefit of interrupting the enemy's current cast (or, when it is not casting,
-        // PlannedCast for planning), times the chance it lives long enough to complete it.
-        // A live channel is worth the part still to come (castRemainingMs / castTotalMs).
+        // What the enemy's current cast (or, when it is not casting, PlannedCast for planning)
+        // is worth when it completes, times the chance it lives long enough to complete it.
+        // A live channel is worth the part still to come (castRemainingMs / castTotalMs). The
+        // gross value: what killing it before the cast ends saves (FocusAssigner's intercept).
         CastValue InterruptBenefit(WorldModel const& world, EnemyFacts const& enemy);
+
+        // Points per second `enemy` deals instead of a stopped cast while `lockedSchool` is
+        // locked (user 2026-12-05: a stopped Fireball becomes a Frostbolt): the best of its
+        // swings at its victim (Value::HitDps; a caster standing back as if it swung at once)
+        // and each available profile spell of another school, Evaluate (no target) over its
+        // interval (repeat delay, cast time, at least one spell list check).
+        float ReplacementRate(WorldModel const& world, EnemyFacts const& enemy, uint8 lockedSchool);
+
+        // What interrupting the current cast (or planning for its best cast) is worth: the
+        // InterruptBenefit of the cast less ReplacementRate(its school) x the casting time it
+        // still had (the full cast time when planned). A damage cast the enemy can replace with
+        // another (a second school, a filler of about the same rate) is worth little; a heal,
+        // summon, control or mana drain is not replaced in kind and keeps most of its value.
+        // A cast that kills (lethal) or takes mana a healer needs (manaCritical) keeps its whole
+        // value. `worthlessSpellId` counts as worth nothing (the brain's: the main ranged spell
+        // of a caster lured out of its victim's sight, which fails anyway); planning then takes
+        // the enemy's next best cast. Used by the interrupt duties and their reserves.
+        CastValue StopBenefit(WorldModel const& world, EnemyFacts const& enemy, uint32 worthlessSpellId = 0);
 
         // Points `mana` drained from `member` is worth (the mana part of a mana burn / drain;
         // DispelValue for mana leech debuffs): HEAL_PER_MANA per mana, times
@@ -104,10 +123,12 @@ namespace Commander
         // Extra benefit of `ability` locking the school of `interruptedSpellId`: other casts of
         // that school the enemy would make during the lockout, plus the enemy walking into melee
         // when its main ranged spell is locked (that spell counts once: the larger of its blocked
-        // casts and the walk-in term). 0 for stuns and silences (no lockout). Repeat
-        // delays count from the latest cast start seen (EnemyFacts::castStarts, at refresh time).
+        // casts and the walk-in term), each less what the enemy does in its time instead
+        // (ReplacementRate, as StopBenefit). `worthlessSpellId` (StopBenefit) adds nothing.
+        // 0 for stuns and silences (no lockout). Repeat delays count from the latest cast start
+        // seen (EnemyFacts::castStarts, at refresh time).
         float LockoutBenefit(WorldModel const& world, EnemyFacts const& enemy,
-                             InterruptAbility const& ability, uint32 interruptedSpellId);
+                             InterruptAbility const& ability, uint32 interruptedSpellId, uint32 worthlessSpellId = 0);
 
         // Cost of `who` using `ability` on `enemy` to stop `cast`: its global cooldown, walking
         // into range, and the ability being on cooldown when this or another enemy casts
@@ -132,7 +153,7 @@ namespace Commander
             uint8 school = 0;
             float waitSec = 0.0f;       // not before: its repeat delay left
             float intervalSec = 0.0f;   // then about once per this (repeat delay, else CAST_INTERVAL_SEC)
-            float points = 0.0f;        // Evaluate, empty target (> 0 only)
+            float points = 0.0f;        // Evaluate, empty target, less its replacement (StopBenefit); > 0 only
         };
         std::vector<ExpectedCast> ExpectedCasts(WorldModel const& world);
 

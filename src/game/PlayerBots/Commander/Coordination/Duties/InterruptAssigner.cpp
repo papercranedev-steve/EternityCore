@@ -31,7 +31,19 @@ namespace Commander
             CastValue cast;
             uint8 category = 0;
             float castSec = 0.0f;       // planned: the cast's time once it starts (0 = unknown)
+            uint32 worthless = 0;       // WorthlessCast
         };
+
+        // The main ranged spell of a caster lured out of its victim's sight (doctrine STAMP_LURE,
+        // FightPlace.h): it fails anyway and the caster walks over, so stopping it gains nothing
+        // (user 2026-12-05: kicking it only spends the kick). Its other casts are judged as usual.
+        uint32 WorthlessCast(TeamPlan const& plan, EnemyFacts const& e)
+        {
+            if (!plan.doctrine.Has(e.guid, STAMP_LURE))
+                return 0;
+            std::shared_ptr<CreatureProfile const> creature = sProfileStore.GetCreature(e.entry);
+            return creature ? creature->mainRangedSpellId : 0;
+        }
 
         // The doctrine stamped `enemy` NoMez and `a` leaves a control that ends on the next hit
         // (Gouge): the same rule as the crowd control duty (CrowdControlAssigner). Null: allowed.
@@ -81,7 +93,8 @@ namespace Commander
                     rejected.push_back(std::move(r));
                     continue;
                 }
-                float const benefit = target.cast.points + CastValues::LockoutBenefit(world, e, a, target.cast.spellId);
+                float const benefit = target.cast.points +
+                                      CastValues::LockoutBenefit(world, e, a, target.cast.spellId, target.worthless);
                 // The cooldown part is the team's (OfferReserves, DutyAllocator): another bot may
                 // still cover what comes next.
                 float const cost = CastValues::InterruptActionCost(world, m, a, e);
@@ -173,8 +186,12 @@ namespace Commander
             Caster c;
             c.enemy = &e;
             c.live = e.castingSpellId && e.castInterruptible;
-            c.cast = CastValues::InterruptBenefit(world, e);
-            if (!c.cast.spellId || c.cast.points <= 0.0f)
+            c.worthless = WorthlessCast(plan, e);
+            // Net of what the enemy casts or swings instead (CastValues::StopBenefit).
+            c.cast = CastValues::StopBenefit(world, e, c.worthless);
+            // A live cast worth nothing itself may still be worth its school lockout (Holy Strike
+            // locks the heal): the candidates' benefit decides (Evaluate).
+            if (!c.cast.spellId || (c.cast.points <= 0.0f && !c.live))
                 continue;
             if (c.live)
                 c.category = e.castCategory;
@@ -225,7 +242,7 @@ namespace Commander
         for (CastValues::ExpectedCast const& next : CastValues::ExpectedCasts(world))
         {
             EnemyFacts const* e = world.FindEnemy(next.enemy);
-            if (!e)
+            if (!e || next.spellId == WorthlessCast(plan, *e))
                 continue;
             DutyReserve r;
             r.group = next.enemy;
@@ -279,22 +296,24 @@ namespace Commander
             duty.primarySpellId = r.primarySpellId;
             duty.backup = r.backup;
             duty.backupSpellId = r.backupSpellId;
-            // Planned: the cast Offer valued (InterruptBenefit = PlannedCast while it does not
+            EnemyFacts const* e = world.FindEnemy(r.target);
+            if (e)
+                duty.worthlessSpellId = WorthlessCast(plan, *e);
+            // Planned: the cast Offer valued (StopBenefit = its planned best while it does not
             // cast), its cast time and its repeat delay left (ExpectedCasts).
-            if (!r.now && !r.primary.IsEmpty())
-                if (EnemyFacts const* e = world.FindEnemy(r.target))
+            if (!r.now && !r.primary.IsEmpty() && e)
+            {
+                duty.plannedSpellId = CastValues::StopBenefit(world, *e, duty.worthlessSpellId).spellId;
+                duty.plannedCastSec = CastValues::CastSecOf(duty.plannedSpellId);
+                if (!expectedBuilt)
                 {
-                    duty.plannedSpellId = CastValues::InterruptBenefit(world, *e).spellId;
-                    duty.plannedCastSec = CastValues::CastSecOf(duty.plannedSpellId);
-                    if (!expectedBuilt)
-                    {
-                        expected = CastValues::ExpectedCasts(world);
-                        expectedBuilt = true;
-                    }
-                    for (CastValues::ExpectedCast const& x : expected)
-                        if (x.enemy == r.target && x.spellId == duty.plannedSpellId && x.waitSec > 0.0f)
-                            duty.dueAtMs = world.refreshedAtMs + uint32(x.waitSec * 1000.0f);
+                    expected = CastValues::ExpectedCasts(world);
+                    expectedBuilt = true;
                 }
+                for (CastValues::ExpectedCast const& x : expected)
+                    if (x.enemy == r.target && x.spellId == duty.plannedSpellId && x.waitSec > 0.0f)
+                        duty.dueAtMs = world.refreshedAtMs + uint32(x.waitSec * 1000.0f);
+            }
             duties.push_back(duty);
         }
         plan.interrupts = std::move(duties);

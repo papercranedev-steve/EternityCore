@@ -177,6 +177,14 @@ namespace SpellProfiles
                     if (IsManaEffect(spell, i))
                         a.mana += std::max(0.0f, value) * ticks;
                     break;
+                case SPELL_AURA_SCHOOL_ABSORB:
+                    a.absorb += std::max(0.0f, value);
+                    break;
+                case SPELL_AURA_MOD_DAMAGE_PERCENT_DONE:
+                case SPELL_AURA_MOD_ATTACKSPEED:
+                case SPELL_AURA_MOD_MELEE_HASTE:
+                    a.outputPct += std::max(0.0f, value);
+                    break;
                 default:
                     if (SpellTags::IsControlEffect(spell, i))
                         a.controlSec = std::max(a.controlSec, durationSec);

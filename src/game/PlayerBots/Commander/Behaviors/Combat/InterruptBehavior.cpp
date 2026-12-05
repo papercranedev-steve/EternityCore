@@ -172,7 +172,10 @@ namespace Commander
                     continue;
             }
 
-            CastValue const value = CastValues::InterruptBenefit(world, live);
+            // Net of what the enemy does instead (CastValues::StopBenefit, as the plan valued it).
+            // Worth nothing itself (the lured caster's main ranged spell, a cast it simply
+            // replaces), the school lockout may still pay: the proposals' value - cost decides.
+            CastValue const value = CastValues::StopBenefit(world, live, duty.worthlessSpellId);
             // Urgent (before a heal that is not an emergency one scoring higher): the cast kills,
             // or drains mana a healer needs for this fight (CastValue::manaCritical).
             ProposalTier const tier = value.lethal || value.manaCritical ? ProposalTier::Urgent : ProposalTier::Assigned;
@@ -209,7 +212,7 @@ namespace Commander
                 p.action.target = duty.enemy;
                 p.action.spell = spell;
                 // The school lockout is part of what this ability buys (Counterspell 10 s > Kick 5 s).
-                p.SetValue(value.points + CastValues::LockoutBenefit(world, live, a, value.spellId),
+                p.SetValue(value.points + CastValues::LockoutBenefit(world, live, a, value.spellId, duty.worthlessSpellId),
                            CostOf(world, *myFacts, a, live, value, duty) + preference);
                 made.push_back(p);
                 preference += 0.01f;
@@ -231,7 +234,8 @@ namespace Commander
                 p.action.type = BotActionType::Attack;
                 p.action.target = duty.enemy;
                 // Walking in is part of InterruptCost; a little extra so a ranged option wins ties.
-                float const benefit = value.points + (melee ? CastValues::LockoutBenefit(world, live, *melee, value.spellId) : 0.0f);
+                float const benefit = value.points +
+                    (melee ? CastValues::LockoutBenefit(world, live, *melee, value.spellId, duty.worthlessSpellId) : 0.0f);
                 p.SetValue(benefit, (melee ? CostOf(world, *myFacts, *melee, live, value, duty) : benefit) + 0.05f);
                 made.push_back(p);
             }
@@ -255,7 +259,7 @@ namespace Commander
                         p.action.z = to.z;
                         p.action.holdMs = uint32(walkYd / CastValues::RUN_YARDS_PER_SEC * 1000.0f) + STEP_HOLD_EXTRA_MS;
                         // After the cast proposals (they fail out of range), as "go to caster".
-                        p.SetValue(value.points + CastValues::LockoutBenefit(world, live, *ranged, value.spellId),
+                        p.SetValue(value.points + CastValues::LockoutBenefit(world, live, *ranged, value.spellId, duty.worthlessSpellId),
                                    CostOf(world, *myFacts, *ranged, live, value, duty) + 0.05f);
                         made.push_back(p);
                     }
@@ -314,7 +318,7 @@ namespace Commander
                      HasReadyInterruptOnceFree(world.FindMember(duty.primary), live))
                 continue;
 
-            CastValue const value = CastValues::InterruptBenefit(world, live);
+            CastValue const value = CastValues::StopBenefit(world, live, duty.worthlessSpellId);
             for (InterruptAbility const& a : myFacts->interrupts)
             {
                 if (!a.ready || !CastValues::CanStop(a, live))
@@ -323,7 +327,7 @@ namespace Commander
                 // Usable right after the stop: a GCD still running would waste it.
                 if (!spell || !me->IsSpellReady(spell) || me->HasGCD(spell))
                     continue;
-                float const net = value.points + CastValues::LockoutBenefit(world, live, a, value.spellId) -
+                float const net = value.points + CastValues::LockoutBenefit(world, live, a, value.spellId, duty.worthlessSpellId) -
                                   CostOf(world, *myFacts, a, live, value, duty);
                 best = std::max(best, net);
             }

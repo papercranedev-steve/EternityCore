@@ -12,16 +12,20 @@ class SpellEntry;
 
 namespace Commander
 {
-    // What an enemy cast does, for interrupt priority. Higher value = interrupt first
-    // when one spell has effects of several categories. Values are not stored anywhere.
+    // What an enemy cast does, for interrupt valuation (CastValues::Evaluate). When one spell
+    // has effects of several categories the higher value wins (a Frostbolt's slow does not make
+    // it a debuff). Values are not stored anywhere.
     enum class CastCategory : uint8
     {
         Other     = 0,
-        Damage    = 1,
-        ManaDrain = 2,  // mana burn / drain: lost mana is lost healing
-        Summon    = 3,  // summons creatures (adds, totems, guardians)
-        Control   = 4,  // fear, sleep, polymorph, charm, silence, stun on someone else
-        Heal      = 5,
+        Debuff    = 1,  // a harmful aura on someone else that is none of the below (curse, armor, slow)
+        Damage    = 2,
+        Buff      = 3,  // a helpful aura on the caster or its ally: absorb, damage done, attack speed
+        ManaDrain = 4,  // mana burn / drain: lost mana is lost healing
+        Summon    = 5,  // summons creatures (adds, totems, guardians)
+        Control   = 6,  // fear, sleep, polymorph, charm, silence, stun on someone else
+        Heal      = 7,
+        Resurrect = 8,  // brings a dead ally back
     };
 
     namespace SpellTags

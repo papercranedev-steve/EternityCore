@@ -34,6 +34,22 @@ namespace SpellTags
                     return false;
             }
         }
+
+        // Helpful auras whose worth is estimated (SpellAmounts::absorb / outputPct): a shield,
+        // more damage done, faster swings.
+        bool IsBuffAura(uint32 aura)
+        {
+            switch (aura)
+            {
+                case SPELL_AURA_SCHOOL_ABSORB:
+                case SPELL_AURA_MOD_DAMAGE_PERCENT_DONE:
+                case SPELL_AURA_MOD_ATTACKSPEED:
+                case SPELL_AURA_MOD_MELEE_HASTE:
+                    return true;
+                default:
+                    return false;
+            }
+        }
     }
 
     bool IsControlEffect(SpellEntry const* spell, uint32 i)
@@ -270,6 +286,10 @@ namespace SpellTags
 
             switch (effect)
             {
+                case SPELL_EFFECT_RESURRECT:
+                case SPELL_EFFECT_RESURRECT_NEW:
+                    raise(CastCategory::Resurrect);
+                    break;
                 case SPELL_EFFECT_HEAL:
                 case SPELL_EFFECT_HEAL_MAX_HEALTH:
                     raise(CastCategory::Heal);
@@ -313,6 +333,11 @@ namespace SpellTags
                     raise(CastCategory::ManaDrain);
                     break;
                 default:
+                    if (IsBuffAura(spell->EffectApplyAuraName[i]) && spell->IsPositiveEffect(SpellEffectIndex(i)))
+                        raise(CastCategory::Buff);
+                    else if (!spell->IsPositiveEffect(SpellEffectIndex(i)) &&
+                             spell->EffectImplicitTargetA[i] != TARGET_UNIT_CASTER)
+                        raise(CastCategory::Debuff);
                     break;
             }
         }
@@ -323,8 +348,11 @@ namespace SpellTags
     {
         switch (category)
         {
+            case CastCategory::Resurrect: return "resurrect";
             case CastCategory::Heal:      return "heal";
             case CastCategory::Control:   return "control";
+            case CastCategory::Buff:      return "buff";
+            case CastCategory::Debuff:    return "debuff";
             case CastCategory::Summon:    return "summon";
             case CastCategory::ManaDrain: return "mana drain";
             case CastCategory::Damage:    return "damage";
