@@ -2,6 +2,7 @@
 #include "Commander/Coordination/TeamPlan.h"
 #include "Commander/Perception/Profiles/Tags.h"
 #include "Commander/Perception/Spatial/PackResolver.h"
+#include "Commander/Perception/Spatial/RouteRisk.h"
 #include <algorithm>
 
 namespace Commander
@@ -129,6 +130,43 @@ namespace FightPlace
         }
         out.corner = !out.targets.empty();
         return out;
+    }
+
+    LureReason WhyLure(WorldModel const& world, Lure const& lure, bool areaPile, PartyMemberFacts const& tank)
+    {
+        if (lure.targets.empty())
+            return LureReason::None;
+        if (lure.corner)
+            return LureReason::Corner;
+        if (areaPile)
+            return LureReason::Area;
+        for (PartyMemberFacts const& m : world.party)
+            if (m.role == ROLE_RANGE_DPS && m.DealsDamage() && m.CanAct())
+                return LureReason::None;
+        for (ObjectGuid g : lure.targets)
+        {
+            EnemyFacts const* e = world.FindEnemy(g);
+            if (!e)
+                continue;
+            if (RouteRisk::Blocked(world, tank, *e))
+                return LureReason::Reach;
+            for (PartyMemberFacts const& m : world.party)
+                if (m.role == ROLE_MELEE_DPS && m.DealsDamage() && m.CanAct() && RouteRisk::Blocked(world, m, *e))
+                    return LureReason::Reach;
+        }
+        return LureReason::None;
+    }
+
+    char const* Name(LureReason why)
+    {
+        switch (why)
+        {
+            case LureReason::None:   return "none";
+            case LureReason::Area:   return "into the area pile";
+            case LureReason::Corner: return "corner fight";
+            case LureReason::Reach:  return "nobody shoots it and the walk to it pulls more";
+        }
+        return "?";
     }
 }
 }

@@ -376,15 +376,26 @@ namespace Commander
             {
                 lure = pull.losCasters;
                 d.lureCorner = prev.lureCorner;
-                d.outliersWhy = "the tank is out of their sight, they walk to it";
+                d.lureWhy = prev.lureWhy;
+                d.outliersWhy = std::string("the tank is out of their sight, they walk to it (") +
+                                FightPlace::Name(d.lureWhy) + ")";
             }
             else if (pull.phase == PullPhase::Settle && pull.losBreak == PullLosBreak::None && pullTank && pullTank->alive)
             {
+                // Only for a reason (FightPlace::WhyLure, user 2026-12-05): a lone caster in the
+                // open is shot from range or walked to, nobody waits for it.
                 FightPlace::Lure const l = FightPlace::LureTargets(world, pull, *pullTank);
-                lure = l.targets;
-                d.lureCorner = l.corner;
-                d.outliersWhy = l.corner ? "corner fight: the tank hides from the far ones"
-                                         : "they stand back and cast: the tank hides from them";
+                d.lureWhy = FightPlace::WhyLure(world, l, d.tactic == PileTactic::Area, *pullTank);
+                if (d.lureWhy != LureReason::None)
+                {
+                    lure = l.targets;
+                    d.lureCorner = l.corner;
+                    d.outliersWhy = std::string(l.corner ? "corner fight: the tank hides from the far ones"
+                                                         : "they stand back and cast: the tank hides from them") +
+                                    " (" + FightPlace::Name(d.lureWhy) + ")";
+                }
+                else if (!l.targets.empty())
+                    d.outliersWhy = "they stand back and cast: no hiding (no area pile, shot from range or a safe walk)";
             }
             // After the pull: the casters the caster lure works on (CasterLureAssigner, last refresh).
             else if (pull.phase == PullPhase::None)
@@ -399,9 +410,12 @@ namespace Commander
             if (!lure.empty())
             {
                 d.outliers = OutlierTactic::Lure;
+                // Brought to the pile (area spells, a corner): a hit would turn it to the hitter
+                // in its sight, so nobody but its victim hits it until it comes (TeamPlan::DamageHeld).
+                bool const hold = d.lureWhy == LureReason::Area || d.lureWhy == LureReason::Corner;
                 for (DoctrineEnemy& x : d.enemies)
                     if (std::find(lure.begin(), lure.end(), x.guid) != lure.end())
-                        x.stamps |= STAMP_LURE;
+                        x.stamps |= STAMP_LURE | (hold ? STAMP_LURE_HOLD : 0u);
             }
             else if (d.tactic == PileTactic::Area && anyOutlier)
             {

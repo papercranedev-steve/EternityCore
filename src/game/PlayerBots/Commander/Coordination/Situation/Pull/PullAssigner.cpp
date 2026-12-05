@@ -161,16 +161,16 @@ namespace Commander
             return std::string();
         }
 
-        // Bringing the pack back is given up (StandBackHitByOthers): fought where it stands, no
+        // Bringing the pack back is given up (StandBackOnOthers): fought where it stands, no
         // line of sight pull either (SearchLosBreak would not run it for the same reason; set
         // here so the fight spot and the tank's stance judge the fight at once).
-        void StopBringingBack(TeamPlan& plan, WorldModel const& world, ObjectGuid hitter)
+        void StopBringingBack(TeamPlan& plan, WorldModel const& world, ObjectGuid on)
         {
             PullPlan& pull = plan.pull;
             pull.returnToSpot = false;
             pull.losBreak = PullLosBreak::Ended;
-            plan.notes.push_back(Format("A caster standing back is hit by %s: it will not follow %s back, fighting where it stands.",
-                NameIn(pull, world, hitter).c_str(), NameIn(pull, world, pull.tank).c_str()));
+            plan.notes.push_back(Format("A caster standing back casts at %s: it will not follow %s back, fighting where it stands.",
+                NameIn(pull, world, on).c_str(), NameIn(pull, world, pull.tank).c_str()));
         }
 
         // How long the pack may take to reach the tank (PullAssigner::ARRIVAL_*).
@@ -348,15 +348,15 @@ namespace Commander
                     // (an ally's fight nearby, e.g. a guard, is not ours)
                     if (!e.onAllyOnly && IsUnexpected(e, pull))
                         unexpected.push_back(e.guid);
-                // A caster standing back hit by someone else will not follow the tank back: no
+                // A caster standing back on someone else will not follow the tank back: no
                 // waiting below for it to turn to the tank, fought where it stands. The wait held
                 // the damage dealers out of combat while it cast at the player for 8 s
                 // (fight-20261205-152300).
-                ObjectGuid hitter;
+                ObjectGuid on;
                 bool const gaveUpReturn = fightStarted && pull.returnToSpot && !pull.layout.active &&
-                                          StandBackHitByOthers(world, pull, hitter);
+                                          StandBackOnOthers(world, pull, on);
                 if (gaveUpReturn)
-                    StopBringingBack(plan, world, hitter);
+                    StopBringingBack(plan, world, on);
                 // Brought back: only once the target is on the tank. Started by someone else first
                 // (Rivendare's aura as the party walked in, rivendare-20261129-191909), the tank
                 // walked backwards to the spot without ever hitting him and he ran at the healer:
@@ -452,12 +452,12 @@ namespace Commander
             }
             case PullPhase::Return:
             {
-                // A caster standing back hit by someone else does not follow the tank: fight it
+                // A caster standing back on someone else does not follow the tank: fight it
                 // where it stands (the tank's stance walks to it).
-                ObjectGuid hitter;
-                if (!pull.layout.active && StandBackHitByOthers(world, pull, hitter))
+                ObjectGuid on;
+                if (!pull.layout.active && StandBackOnOthers(world, pull, on))
                 {
-                    StopBringingBack(plan, world, hitter);
+                    StopBringingBack(plan, world, on);
                     enter(PullPhase::Settle);
                     return;
                 }
@@ -498,12 +498,12 @@ namespace Commander
                 if (pull.losBreak == PullLosBreak::Active)
                 {
                     bool timedOut = false;
-                    ObjectGuid hitter;
-                    if (StandBackHitByOthers(world, pull, hitter))
+                    ObjectGuid on;
+                    if (StandBackOnOthers(world, pull, on))
                     {
                         pull.losBreak = PullLosBreak::Ended;
-                        plan.notes.push_back(Format("A caster standing back is hit by %s: it will not come out, fighting here.",
-                            NameIn(pull, world, hitter).c_str()));
+                        plan.notes.push_back(Format("A caster standing back casts at %s: it will not come out, fighting here.",
+                            NameIn(pull, world, on).c_str()));
                     }
                     else if (LosBreakOver(world, pull, tank->pos, now, timedOut))
                     {

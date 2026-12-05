@@ -139,7 +139,8 @@ namespace Commander
             ObjectGuid const guid = target->GetObjectGuid();
             Unit const* victim = target->GetVictim();
             if (char const* held = plan.DamageHeld(self, guid, target->GetHealthPercent(),
-                                                   victim ? victim->GetObjectGuid() : ObjectGuid()))
+                                                   victim ? victim->GetObjectGuid() : ObjectGuid(),
+                                                   spell && SpellTags::StopsCasts(spell)))
                 return held;
             // An attack: by the bot's way of fighting. A melee ability: by anyone.
             if (!spell)

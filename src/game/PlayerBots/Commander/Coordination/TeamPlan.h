@@ -405,7 +405,7 @@ namespace Commander
         None,       // not searched yet (no caster standing back seen in Settle so far)
         NoPoint,    // searched: no usable point, fight where we are
         Active,     // the tank stands at losPoint until the casters come or the timeout
-        // Over, or not tried: someone else hits a caster standing back (PullDetail::StandBackHitByOthers)
+        // Over, or not tried: a caster standing back is on someone else (PullDetail::StandBackOnOthers)
         Ended,
     };
 
@@ -1464,6 +1464,10 @@ namespace Commander
         // Nobody fights it in melee (it blows up next to whoever hits it: Walking Bomb), except
         // the bot sent to intercept it (TeamPlan::MeleeBlock).
         STAMP_NO_MELEE      = 1 << 23,
+        // Lured (STAMP_LURE) to bring it to the pile (DoctrinePlan::lureWhy Area or Corner, user
+        // 2026-12-05): nobody hits it until it comes, except the one it is on (TeamPlan::DamageHeld;
+        // interrupts still may). A hit would turn it to the hitter, who stands in its sight.
+        STAMP_LURE_HOLD     = 1 << 24,
     };
 
     // DoctrineEnemy::killTier of the role stamps' kill order (healers, summoners, totems, mana
@@ -1569,6 +1573,16 @@ namespace Commander
         KillFirst,  // no luring: under the Area tactic the focus is among them first (melee go when the walk is safe)
     };
 
+    // Why the pull's line of sight break lures (FightPlace::WhyLure, user 2026-12-05: hiding
+    // only for a reason; a lone caster in the open is shot or walked to).
+    enum class LureReason : uint8
+    {
+        None,       // no reason: not lured (or a caster lure after the pull, CasterLureAssigner)
+        Area,       // the pile is the area spells' (PileTactic::Area): they come into it
+        Corner,     // a corner fight: the far ones come round the corner
+        Reach,      // nobody hits it from range and the walk to it would pull more
+    };
+
     // The kinds of groups the battlefield is split into (Coordination/Doctrine/Battlefield.h,
     // doc .kiro/docs/2026-11-09-doctrine/2026-11-13-battlefield-groups.md 3).
     enum class GroupKind : uint8
@@ -1639,6 +1653,7 @@ namespace Commander
         OutlierTactic outliers = OutlierTactic::None;
         std::string outliersWhy;
         bool lureCorner = false;            // Lure for a corner fight (not casters standing back)
+        LureReason lureWhy = LureReason::None;  // the pull's Lure: why (Area / Corner stamp STAMP_LURE_HOLD)
         std::vector<CharmedAlly> charmed;
         std::vector<DoctrineGroup> groups;  // the battlefield split (Battlefield.h), kept by guid
         // Controls the fight needs (TacticCheck.h), kept until the enemy dies, the controller
@@ -2592,9 +2607,14 @@ namespace Commander
             return "no melee on it";
         }
         // Why nobody but its holder hits `unit` (health `healthPct`, hitting `victim`) any more:
-        // its damage limit's stop line is reached (DamageLimit). Empty bot = a party-wide choice.
-        char const* DamageHeld(ObjectGuid bot, ObjectGuid unit, float healthPct, ObjectGuid victim) const
+        // its damage limit's stop line is reached (DamageLimit), or it is lured to the pile
+        // (STAMP_LURE_HOLD: only the one it is on hits it; `stopsCast`: an interrupt, allowed).
+        // Empty bot = a party-wide choice.
+        char const* DamageHeld(ObjectGuid bot, ObjectGuid unit, float healthPct, ObjectGuid victim,
+                               bool stopsCast = false) const
         {
+            if (!stopsCast && doctrine.Has(unit, STAMP_LURE_HOLD) && (bot.IsEmpty() || victim != bot))
+                return "lured to the pile: hands off until it comes";
             DamageLimit const* l = doctrine.LimitOn(unit);
             if (!l || healthPct > l->stopPct)
                 return nullptr;

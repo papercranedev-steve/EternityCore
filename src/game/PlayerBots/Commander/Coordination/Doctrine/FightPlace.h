@@ -50,6 +50,7 @@
 namespace Commander
 {
     struct PullPlan;
+    enum class LureReason : uint8;      // TeamPlan.h
 
     namespace FightPlace
     {
@@ -112,6 +113,16 @@ namespace Commander
             bool corner = false;                    // the corner fight's targets, not casters standing back
         };
         Lure LureTargets(WorldModel const& world, PullPlan const& pull, PartyMemberFacts const& tank);
+
+        // Why lure `lure`'s targets (user 2026-12-05: the line of sight break is for the area
+        // spells or against adds, not a habit; a lone caster in the open is shot or walked to):
+        //   Corner  a corner fight's far ones (Lure::corner);
+        //   Area    the pile is the area spells' (`areaPile`, PileTactic::Area): they come into it;
+        //   Reach   no member deals damage from range (ROLE_RANGE_DPS) and the walk of the tank
+        //           or a melee damage dealer to one of them would pull more (RouteRisk::Blocked);
+        //   None    otherwise: not lured.
+        LureReason WhyLure(WorldModel const& world, Lure const& lure, bool areaPile, PartyMemberFacts const& tank);
+        char const* Name(LureReason why);
     }
 }
 

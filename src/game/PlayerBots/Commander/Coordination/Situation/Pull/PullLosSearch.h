@@ -21,15 +21,14 @@ namespace Commander
                           bool& timedOut);
 
         // Pure: a pulled enemy that stands back and casts (Tags::EngageOf), acting and not
-        // crowd controlled, is hit by someone other than the tank: a recent direct hit
-        // (EnemyFacts::dealtBy), a periodic effect (partyDots) or a cast on its way
-        // (PartyMemberFacts::pendingHit), the player's or a bot's (in combat bots are not held,
-        // one that wins alone has no threat rule: SoloFight.h). Bringing it back or hiding from
-        // it then gains nothing: the tank out of melee adds no threat, it stays and turns to
-        // the hitter (fight-20261205-141349: the priest's Smite while the tank walked back).
-        // `hitter` says who. A melee enemy hit on its way still comes (to the hitter, who
-        // stands at the fight spot): not counted.
-        bool StandBackHitByOthers(WorldModel const& world, PullPlan const& pull, ObjectGuid& hitter);
+        // crowd controlled, is on someone other than the tank and the ranged opener (its
+        // victim, by threat). Bringing it back or hiding from it then gains nothing: it stands
+        // and casts at that one, who is in its sight (fight-20261205-141349: the priest's Smite
+        // while the tank walked back; fight-20261205-152300: the player opened). Judged by its
+        // victim, not by who hits it (user 2026-12-05): a hit the tank's threat covers, an
+        // interrupt, change nothing. `who` says who it is on. A melee enemy on someone else
+        // still comes to the fight spot: not counted.
+        bool StandBackOnOthers(WorldModel const& world, PullPlan const& pull, ObjectGuid& who);
     }
 }
 

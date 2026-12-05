@@ -106,31 +106,18 @@ namespace Commander
             return true;
         }
 
-        bool StandBackHitByOthers(WorldModel const& world, PullPlan const& pull, ObjectGuid& hitter)
+        bool StandBackOnOthers(WorldModel const& world, PullPlan const& pull, ObjectGuid& who)
         {
             for (ObjectGuid g : pull.expected)
             {
                 EnemyFacts const* e = world.FindEnemy(g);
                 if (!e || !e->acting || e->crowdControlled || Tags::EngageOf(*e) != Engage::StandBack)
                     continue;
-                for (DealtRate const& d : e->dealtBy)
-                    if (d.source != pull.tank && d.dps > 0.0f)
-                    {
-                        hitter = d.source;
-                        return true;
-                    }
-                for (PartyDot const& d : e->partyDots)
-                    if (d.caster != pull.tank)
-                    {
-                        hitter = d.caster;
-                        return true;
-                    }
-                for (PartyMemberFacts const& m : world.party)
-                    if (m.guid != pull.tank && m.alive && m.pendingHit.target == g)
-                    {
-                        hitter = m.guid;
-                        return true;
-                    }
+                if (!e->victim.IsEmpty() && e->victim != pull.tank && e->victim != pull.opener)
+                {
+                    who = e->victim;
+                    return true;
+                }
             }
             return false;
         }
@@ -162,15 +149,15 @@ namespace Commander
         if (casters.empty())
             return;
 
-        // Someone else hits a caster standing back: hiding the tank does not bring it
-        // (PullDetail::StandBackHitByOthers), fight where we are.
-        ObjectGuid hitter;
-        if (PullDetail::StandBackHitByOthers(world, pull, hitter))
+        // A caster standing back is on someone else: hiding the tank does not bring it
+        // (PullDetail::StandBackOnOthers), fight where we are.
+        ObjectGuid on;
+        if (PullDetail::StandBackOnOthers(world, pull, on))
         {
             pull.losBreak = PullLosBreak::Ended;
-            Unit const* who = map->GetUnit(hitter);
-            plan.notes.push_back(Format("%s stands back and casts, and %s hits it: it will not come out, fighting here.",
-                casters.front()->GetName(), hitter == world.leader ? "you" : who ? who->GetName() : "someone"));
+            Unit const* who = map->GetUnit(on);
+            plan.notes.push_back(Format("%s stands back and casts at %s: it will not come out, fighting here.",
+                casters.front()->GetName(), on == world.leader ? "you" : who ? who->GetName() : "someone"));
             return;
         }
 
