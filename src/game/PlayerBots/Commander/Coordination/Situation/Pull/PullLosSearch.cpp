@@ -21,6 +21,7 @@
 #include "Commander/Perception/Spatial/ShotSpot.h"
 #include "Commander/Perception/Tanks.h"
 #include "Commander/Perception/Profiles/ProfileStore.h"
+#include "Commander/Perception/Profiles/Tags.h"
 #include "Commander/Perception/Values/ValueModel.h"
 #include "TeamBotAI.h"
 #include "Creature.h"
@@ -46,14 +47,14 @@ namespace Commander
     namespace
     {
         // Moving there takes the tank towards an idle hostile creature that is not in the pull.
-        bool TowardsOtherCreature(WorldModel const& world, PullPlan const& pull, Position3 const& point,
+        bool TowardsOtherCreature(WorldModel const& world, std::vector<ObjectGuid> const& expected, Position3 const& point,
                                   Position3 const& center)
         {
             for (PackFacts const& p : world.packs)
             {
                 for (PackCreature const& c : p.members)
                 {
-                    if (!c.aggressive || c.noAggro || Contains(pull.expected, c.guid))
+                    if (!c.aggressive || c.noAggro || Contains(expected, c.guid))
                         continue;
                     float const d = PackResolver::Distance(c.pos, point);
                     if (d < PullPlanner::LOS_OTHER_CREATURE_CLEARANCE && d < PackResolver::Distance(c.pos, center))
@@ -104,6 +105,35 @@ namespace Commander
             }
             return true;
         }
+
+        bool StandBackHitByOthers(WorldModel const& world, PullPlan const& pull, ObjectGuid& hitter)
+        {
+            for (ObjectGuid g : pull.expected)
+            {
+                EnemyFacts const* e = world.FindEnemy(g);
+                if (!e || !e->acting || e->crowdControlled || Tags::EngageOf(*e) != Engage::StandBack)
+                    continue;
+                for (DealtRate const& d : e->dealtBy)
+                    if (d.source != pull.tank && d.dps > 0.0f)
+                    {
+                        hitter = d.source;
+                        return true;
+                    }
+                for (PartyDot const& d : e->partyDots)
+                    if (d.caster != pull.tank)
+                    {
+                        hitter = d.caster;
+                        return true;
+                    }
+                for (PartyMemberFacts const& m : world.party)
+                    if (m.guid != pull.tank && m.alive && m.pendingHit.target == g)
+                    {
+                        hitter = m.guid;
+                        return true;
+                    }
+            }
+            return false;
+        }
     }
 
     void PullPlanner::SearchLosBreak(TeamPlan& plan, WorldModel const& world, Map* map, uint32 nowMs)
@@ -132,6 +162,18 @@ namespace Commander
         if (casters.empty())
             return;
 
+        // Someone else hits a caster standing back: hiding the tank does not bring it
+        // (PullDetail::StandBackHitByOthers), fight where we are.
+        ObjectGuid hitter;
+        if (PullDetail::StandBackHitByOthers(world, pull, hitter))
+        {
+            pull.losBreak = PullLosBreak::Ended;
+            Unit const* who = map->GetUnit(hitter);
+            plan.notes.push_back(Format("%s stands back and casts, and %s hits it: it will not come out, fighting here.",
+                casters.front()->GetName(), hitter == world.leader ? "you" : who ? who->GetName() : "someone"));
+            return;
+        }
+
         // Around the fight spot when the pack was brought back, else where the tank fights.
         Position3 const center = pull.returnToSpot ? pull.spot : tankAt;
 
@@ -143,7 +185,7 @@ namespace Commander
         search.mover = tank;
         search.rejects = [&world, &pull, &center](Position3 const& p)
         {
-            return TowardsOtherCreature(world, pull, p, center) || InPatrolPath(world, p);
+            return TowardsOtherCreature(world, pull.expected, p, center) || InPatrolPath(world, p);
         };
 
         Creature const* first = casters.front();
@@ -195,5 +237,25 @@ namespace Commander
                 plan.notes.push_back(Format("%s: no spot out of the casters' sight behind %s, staying.",
                     healer->GetName(), tank->GetName()));
         }
+    }
+
+    bool PullPlanner::HasLosBreakNear(WorldModel const& world, Map* map, Player* tank,
+                                      std::vector<ObjectGuid> const& expected, Position3 const& center)
+    {
+        LosBreak::Search search;
+        search.center = center;
+        search.mover = tank;
+        for (ObjectGuid g : expected)
+            if (Creature const* c = map->GetCreature(g))
+                if (c->IsAlive() && Tags::EngageOfEntry(c->GetEntry()) == Engage::StandBack)
+                    search.casters.push_back(c);
+        if (search.casters.empty())
+            return true;
+        search.rejects = [&world, &expected, &center](Position3 const& p)
+        {
+            return TowardsOtherCreature(world, expected, p, center) || InPatrolPath(world, p);
+        };
+        Position3 point;
+        return LosBreak::FindPoint(map, search, point);
     }
 }

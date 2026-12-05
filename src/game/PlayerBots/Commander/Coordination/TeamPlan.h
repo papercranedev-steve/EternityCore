@@ -405,6 +405,7 @@ namespace Commander
         None,       // not searched yet (no caster standing back seen in Settle so far)
         NoPoint,    // searched: no usable point, fight where we are
         Active,     // the tank stands at losPoint until the casters come or the timeout
+        // Over, or not tried: someone else hits a caster standing back (PullDetail::StandBackHitByOthers)
         Ended,
     };
 

@@ -19,6 +19,17 @@ namespace Commander
         // else, the fight is over, or after PullAssigner::LOS_BREAK_TIMEOUT_MS (`timedOut`).
         bool LosBreakOver(WorldModel const& world, PullPlan const& pull, Position3 const& tankAt, uint32 nowMs,
                           bool& timedOut);
+
+        // Pure: a pulled enemy that stands back and casts (Tags::EngageOf), acting and not
+        // crowd controlled, is hit by someone other than the tank: a recent direct hit
+        // (EnemyFacts::dealtBy), a periodic effect (partyDots) or a cast on its way
+        // (PartyMemberFacts::pendingHit), the player's or a bot's (in combat bots are not held,
+        // one that wins alone has no threat rule: SoloFight.h). Bringing it back or hiding from
+        // it then gains nothing: the tank out of melee adds no threat, it stays and turns to
+        // the hitter (fight-20261205-141349: the priest's Smite while the tank walked back).
+        // `hitter` says who. A melee enemy hit on its way still comes (to the hitter, who
+        // stands at the fight spot): not counted.
+        bool StandBackHitByOthers(WorldModel const& world, PullPlan const& pull, ObjectGuid& hitter);
     }
 }
 

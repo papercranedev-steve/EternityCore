@@ -127,6 +127,15 @@ namespace Commander
         // the timeout covers them.
         void SearchLosBreak(TeamPlan& plan, WorldModel const& world, Map* map, uint32 nowMs);
 
+        // Map thread, Plan: the same search as SearchLosBreak around `center` (the spot a pack
+        // is brought back to) for the `expected` creatures that stand back and cast
+        // (Tags::EngageOfEntry), before the fight. True when there is none of them or a point
+        // is found. Bringing such a caster back only works by hiding from it there: without a
+        // point the tank walks back in its sight and it stays (fight-20261205-141349: 5 s
+        // backwards, then "no spot out of its sight", then the walk back to it).
+        bool HasLosBreakNear(WorldModel const& world, Map* map, Player* tank,
+                             std::vector<ObjectGuid> const& expected, Position3 const& center);
+
         // Spell the tank can open a pull with from range, 0 = none. `range` = the distance
         // to use (spell range, at most PULL_RANGE). Per class:
         //  Warrior  Shoot Bow / Shoot Gun / Shoot Crossbow (needs that ranged weapon and ammo)

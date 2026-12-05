@@ -161,6 +161,18 @@ namespace Commander
             return std::string();
         }
 
+        // Bringing the pack back is given up (StandBackHitByOthers): fought where it stands, no
+        // line of sight pull either (SearchLosBreak would not run it for the same reason; set
+        // here so the fight spot and the tank's stance judge the fight at once).
+        void StopBringingBack(TeamPlan& plan, WorldModel const& world, ObjectGuid hitter)
+        {
+            PullPlan& pull = plan.pull;
+            pull.returnToSpot = false;
+            pull.losBreak = PullLosBreak::Ended;
+            plan.notes.push_back(Format("A caster standing back is hit by %s: it will not follow %s back, fighting where it stands.",
+                NameIn(pull, world, hitter).c_str(), NameIn(pull, world, pull.tank).c_str()));
+        }
+
         // How long the pack may take to reach the tank (PullAssigner::ARRIVAL_*).
         uint32 ArrivalTimeoutMs(WorldModel const& world, PullPlan const& pull, Position3 const& tankAt)
         {
@@ -359,9 +371,15 @@ namespace Commander
                         plan.notes.push_back(Format("%u enemy(s) not in the prediction joined the pull.",
                             uint32(unexpected.size())));
                     }
+                    ObjectGuid hitter;
+                    bool const gaveUpReturn = pull.returnToSpot && !pull.layout.active &&
+                                              StandBackHitByOthers(world, pull, hitter);
+                    if (gaveUpReturn)
+                        StopBringingBack(plan, world, hitter);
                     enter(pull.returnToSpot ? PullPhase::Return : PullPhase::Settle);
-                    // Opened from a distance, fought here: wait where the tank opened.
-                    if (!pull.returnToSpot && pull.OpensFromAfar())
+                    // Opened from a distance, fought here: wait where the tank opened (not when
+                    // the bringing back was given up: fought where the caster stands).
+                    if (!pull.returnToSpot && !gaveUpReturn && pull.OpensFromAfar())
                     {
                         pull.awaitArrival = true;
                         pull.arrivalPoint = tank->pos;
@@ -430,6 +448,15 @@ namespace Commander
             }
             case PullPhase::Return:
             {
+                // A caster standing back hit by someone else does not follow the tank: fight it
+                // where it stands (the tank's stance walks to it).
+                ObjectGuid hitter;
+                if (!pull.layout.active && StandBackHitByOthers(world, pull, hitter))
+                {
+                    StopBringingBack(plan, world, hitter);
+                    enter(PullPhase::Settle);
+                    return;
+                }
                 // Standing while controlled or casting is not being stuck.
                 if (tank->controlled || tank->casting ||
                     PackResolver::Distance(tank->pos, pull.returnProgressAt) >= RETURN_PROGRESS_YD)
@@ -467,7 +494,14 @@ namespace Commander
                 if (pull.losBreak == PullLosBreak::Active)
                 {
                     bool timedOut = false;
-                    if (LosBreakOver(world, pull, tank->pos, now, timedOut))
+                    ObjectGuid hitter;
+                    if (StandBackHitByOthers(world, pull, hitter))
+                    {
+                        pull.losBreak = PullLosBreak::Ended;
+                        plan.notes.push_back(Format("A caster standing back is hit by %s: it will not come out, fighting here.",
+                            NameIn(pull, world, hitter).c_str()));
+                    }
+                    else if (LosBreakOver(world, pull, tank->pos, now, timedOut))
                     {
                         pull.losBreak = PullLosBreak::Ended;
                         if (timedOut)

@@ -10,7 +10,10 @@
  *   Corner     the player wants corner fights (PullPlace::Corner, a test switch);
  *   BringBack  the pack stands farther than PullPlanner::RETURN_MIN_DISTANCE from the leader,
  *              the party should not fight it there (PullOdds::FightThere) and the leader's spot
- *              has less add risk; brought back only as far as BringBackPoint says;
+ *              has less add risk; brought back only as far as BringBackPoint says. Not when an
+ *              expected enemy stands back and nothing near that spot hides the tank from it
+ *              (Input::noCoverBack, PullPlanner::HasLosBreakNear): it stays where it is and
+ *              casts at the tank walking back (fight-20261205-141349), fought Here instead;
  *   Corner     the fight estimate is hard (IsHard: FightLoad says the tank drops below
  *              CORNER_TANK_PCT, the healers end below CORNER_MANA_LEFT_SHARE of their mana, or
  *              it is not bearable) and the pack is not brought back (user 2026-11-07: Auto takes
@@ -71,6 +74,8 @@ namespace Commander
             float packRisk = 0.0f;                  // PullOdds::AddRisk::total at the pack
             float spotRisk = 0.0f;                  // and at the leader's spot
             bool standsBack = false;                // an expected enemy has a main ranged spell
+            // standsBack and no point out of its sight near the bring-back spot (PullPlanner::HasLosBreakNear)
+            bool noCoverBack = false;
             bool haveEstimate = false;              // FightLoad::Build succeeded
             FightLoad::Result estimate;
         };

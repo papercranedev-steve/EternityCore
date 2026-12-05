@@ -778,7 +778,21 @@ namespace Commander
         });
         placeIn.haveEstimate = haveLoad;
         placeIn.estimate = estimate;
-        FightPlace::Choice const place = FightPlace::Choose(placeIn);
+        FightPlace::Choice place = FightPlace::Choose(placeIn);
+        // A caster standing back is brought back only by hiding from it at the spot: look for
+        // the point now, around the spot as planned from the opening chosen so far (opening
+        // from range for the bringing back, below, starts the walk a little farther out).
+        if (place.place == FightPlace::Kind::BringBack && placeIn.standsBack && !best.ambush && !opened &&
+            !sealed.active && !layout.active)
+        {
+            ReturnSpot const planned = ChooseReturnSpot(world, tank, best.ranged || best.face ? best.spot.at : PositionOf(best.pullTarget),
+                                                        spot, best.expected, edge, packRisk.total);
+            if (!HasLosBreakNear(world, map, tank, best.expected, planned.at))
+            {
+                placeIn.noCoverBack = true;
+                place = FightPlace::Choose(placeIn);
+            }
+        }
         // An ambushed patrol is fought where it meets the tank (the spot is near the party).
         // (a sealed room: fought inside, the door is shut behind the party)
         // (the boss module's place: brought there, sealed room or not)
@@ -961,6 +975,8 @@ namespace Commander
         else if (pull.returnToSpot)
             report.push_back(Format("Tank brings them back to where you stand, walking backwards (%s; at your spot %.1f; "
                 "%s).", odds.c_str(), spotRisk.total, back.why));
+        else if (placeIn.noCoverBack && !pull.corner)
+            report.push_back(Format("Fight where they stand: %s (%s).", place.why.c_str(), odds.c_str()));
         else if (!distant)
             report.push_back("Fight where they stand (they are next to you).");
         else if (fightThere)

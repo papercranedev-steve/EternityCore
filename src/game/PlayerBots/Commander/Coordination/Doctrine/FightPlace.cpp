@@ -24,7 +24,7 @@ namespace FightPlace
             c.place = Kind::Corner;
             c.why = "the leader chose corner fights";
         }
-        else if (in.distant && !in.fightThere && in.spotRisk < in.packRisk)
+        else if (in.distant && !in.fightThere && in.spotRisk < in.packRisk && !(in.standsBack && in.noCoverBack))
         {
             c.place = Kind::BringBack;
             c.why = "add risk at the pack, the leader's spot is safer";
@@ -42,8 +42,10 @@ namespace FightPlace
         }
         else
         {
+            bool const noCover = in.distant && !in.fightThere && in.spotRisk < in.packRisk;
             c.place = Kind::Here;
-            c.why = !in.distant ? "they are next to the leader"
+            c.why = noCover ? "a caster stands back and nothing near the safer spot hides from it: it would not come"
+                  : !in.distant ? "they are next to the leader"
                   : in.fightThere ? "the party can take an add there"
                   : "the leader's spot is no safer";
         }
