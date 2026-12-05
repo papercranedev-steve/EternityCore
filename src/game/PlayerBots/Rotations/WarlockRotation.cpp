@@ -2,6 +2,8 @@
  * Warlock rotation (moved out of PartyBotAI.cpp 2026-11-14; reworked 2026-11-15 for the level 60
  * 22/3/26 spec with Siphon Life, Improved Imp and Ruin, user: no pet sacrifice for now).
  *
+ * In and out of combat, before anything else: Unending Breath on the warlock or a party member
+ * in the water (SelectUnendingBreathTarget, 2026-12-05).
  * Out of combat: Detect Invisibility on the tanks and the real players (none in a raid
  * instance, user 2026-11-25), Demon Armor; with a victim (an opener): the
  * combat steps; without one: a Soulstone on the member the brain gives this warlock
@@ -77,6 +79,10 @@ namespace
             Player* me = bot.me;
             auto const& s = bot.m_spells.warlock;
 
+            if (Unit* pTarget = SelectUnendingBreathTarget())
+                if (Buff(pTarget, s.pUnendingBreath))
+                    return;
+
             if (s.pDetectInvisibility)
                 if (Unit* pTarget = SelectDetectInvisibilityTarget(s.pDetectInvisibility))
                     if (Buff(pTarget, s.pDetectInvisibility))
@@ -85,7 +91,8 @@ namespace
             if (Buff(me, s.pDemonArmor))
                 return;
 
-            EndBuffing(s.pDetectInvisibility);
+            // (both on the global cooldown: either one tells when it is over)
+            EndBuffing(s.pDetectInvisibility ? s.pDetectInvisibility : s.pUnendingBreath);
 
             Unit* pVictim = me->GetVictim();
             if (!pVictim)
@@ -106,6 +113,11 @@ namespace
             auto const& s = bot.m_spells.warlock;
 
             KeepPetAside();
+
+            // A fight in the water: nobody drowns while the warlock casts (one global cooldown).
+            if (Unit* pTarget = SelectUnendingBreathTarget())
+                if (Cast(pTarget, s.pUnendingBreath))
+                    return;
 
             if (Unit* pVictim = me->GetVictim())
                 Damage(pVictim);
@@ -135,6 +147,36 @@ namespace
                 return;
 
             ChaseWhenOutOfRange(pVictim);
+        }
+
+        // Unending Breath on whoever is in the water (swimming or under it): the warlock itself
+        // first, then the party members, bots and players (user 2026-12-05: it was never cast,
+        // the spell was not even looked up). Not on pets. Without a Commander: only itself.
+        Unit* SelectUnendingBreathTarget() const
+        {
+            Player* me = m_bot.me;
+            SpellEntry const* pSpell = m_bot.m_spells.warlock.pUnendingBreath;
+            if (!pSpell)
+                return nullptr;
+            auto const inWater = [](Player const* p) { return p->IsInWater() || p->IsUnderwater(); };
+            if (inWater(me) && m_bot.IsValidBuffTarget(me, pSpell) && !m_bot.IsBuffPendingFromOther(me, pSpell, nullptr))
+                return me;
+            std::shared_ptr<Commander::PartyCommander> commander = sCommanderMgr.FindCommander(me);
+            if (!commander)
+                return nullptr;
+            for (Commander::PartyMemberFacts const& m : commander->GetWorld().party)
+            {
+                if (!m.alive || m.isPet || m.guid == me->GetObjectGuid())
+                    continue;
+                Player* pTarget = me->GetMap()->GetPlayer(m.guid);
+                if (!pTarget || !pTarget->IsInWorld() || !inWater(pTarget) || !me->IsValidHelpfulTarget(pTarget) ||
+                    !m_bot.IsValidBuffTarget(pTarget, pSpell) ||
+                    m_bot.IsBuffPendingFromOther(pTarget, pSpell, nullptr) ||
+                    !me->IsWithinDist(pTarget, 30.0f) || !me->IsWithinLOSInMap(pTarget))
+                    continue;
+                return pTarget;
+            }
+            return nullptr;
         }
 
         // Detect Invisibility only on the tanks (Tanks::IsTank, bots and players) and the real

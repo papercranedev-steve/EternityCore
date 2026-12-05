@@ -983,6 +983,11 @@ void CombatBotBaseAI::PopulateSpellData()
                     if (IsHigherRankSpell(m_spells.warlock.pDetectInvisibility))
                         m_spells.warlock.pDetectInvisibility = pSpellEntry;
                 }
+                else if (pSpellEntry->SpellName[0].find("Unending Breath") != std::string::npos)
+                {
+                    if (IsHigherRankSpell(m_spells.warlock.pUnendingBreath))
+                        m_spells.warlock.pUnendingBreath = pSpellEntry;
+                }
                 else if (pSpellEntry->SpellName[0].find("Shadow Ward") != std::string::npos)
                 {
                     if (IsHigherRankSpell(m_spells.warlock.pShadowWard))

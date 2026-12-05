@@ -599,6 +599,7 @@ public:
             SpellEntry const* pDemonArmor;
             SpellEntry const* pDeathCoil;
             SpellEntry const* pDetectInvisibility;
+            SpellEntry const* pUnendingBreath;      // on members in the water (WarlockRotation)
             SpellEntry const* pShadowWard;
             SpellEntry const* pShadowBolt;
             SpellEntry const* pCorruption;
