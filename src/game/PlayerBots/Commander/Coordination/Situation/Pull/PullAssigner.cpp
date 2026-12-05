@@ -348,6 +348,15 @@ namespace Commander
                     // (an ally's fight nearby, e.g. a guard, is not ours)
                     if (!e.onAllyOnly && IsUnexpected(e, pull))
                         unexpected.push_back(e.guid);
+                // A caster standing back hit by someone else will not follow the tank back: no
+                // waiting below for it to turn to the tank, fought where it stands. The wait held
+                // the damage dealers out of combat while it cast at the player for 8 s
+                // (fight-20261205-152300).
+                ObjectGuid hitter;
+                bool const gaveUpReturn = fightStarted && pull.returnToSpot && !pull.layout.active &&
+                                          StandBackHitByOthers(world, pull, hitter);
+                if (gaveUpReturn)
+                    StopBringingBack(plan, world, hitter);
                 // Brought back: only once the target is on the tank. Started by someone else first
                 // (Rivendare's aura as the party walked in, rivendare-20261129-191909), the tank
                 // walked backwards to the spot without ever hitting him and he ran at the healer:
@@ -371,11 +380,6 @@ namespace Commander
                         plan.notes.push_back(Format("%u enemy(s) not in the prediction joined the pull.",
                             uint32(unexpected.size())));
                     }
-                    ObjectGuid hitter;
-                    bool const gaveUpReturn = pull.returnToSpot && !pull.layout.active &&
-                                              StandBackHitByOthers(world, pull, hitter);
-                    if (gaveUpReturn)
-                        StopBringingBack(plan, world, hitter);
                     enter(pull.returnToSpot ? PullPhase::Return : PullPhase::Settle);
                     // Opened from a distance, fought here: wait where the tank opened (not when
                     // the bringing back was given up: fought where the caster stands).
