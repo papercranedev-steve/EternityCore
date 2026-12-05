@@ -44,9 +44,26 @@ bool ClassRotation::CastBestDamage(Unit* pVictim, std::initializer_list<DamageOp
         return false;
     Player* me = m_bot.me;
     bool const shooting = IsShootingWandAt(pVictim);
-    // A global cooldown (a spell's, a wand shot's) or a cast running: nothing to choose yet.
-    if (me->HasGCD(nullptr) || me->IsNonMeleeSpellCasted(false, false, true))
+    // A cast running: nothing to choose yet.
+    if (me->IsNonMeleeSpellCasted(false, false, true))
         return true;
+    // A global cooldown: nothing to choose yet, unless it is the wand's shot's. Each shot fired
+    // starts one (Spell::cast, 1.5 s less the map update) and the next shot comes about when it
+    // ends (fight-20261205-141521: a shot every 1.42 s, the GCD 1.4 s), so the bot tick never
+    // saw the wand without one: the choice was made once per enemy, a Shadow Bolt worth more
+    // later never ended the wand. Inside the shot's GCD: a spell ready when it ends counts as
+    // castable, and a spell best stops the wand so it goes out then (the next shot would have
+    // gone out at that moment too).
+    bool const shotGcd = shooting && me->HasGCD(nullptr);
+    if (me->HasGCD(nullptr) && !shotGcd)
+        return true;
+    auto const castable = [&](SpellEntry const* pSpell)
+    {
+        if (!shotGcd)
+            return m_bot.CanTryToCastSpell(pVictim, pSpell);
+        float const readyIn = m_bot.SpellReadyInSec(pVictim, pSpell);
+        return readyIn >= 0.0f && readyIn * 1000.0f <= float(me->GetGCDLeft(pSpell)) + 1.0f;
+    };
 
     SpellEntry const* pShoot = withWand ? sSpellMgr.GetSpellEntry(ClassRotations::SPELL_SHOOT_WAND) : nullptr;
     bool const wandUsable = pShoot && m_bot.CanShootWand() && !me->IsMoving() &&
@@ -68,7 +85,7 @@ bool ClassRotation::CastBestDamage(Unit* pVictim, std::initializer_list<DamageOp
         known = true;
         for (DamageOption const& o : options)
         {
-            if (!o.spell || m_bot.IsHeldFromRotation(o.spell) || !m_bot.CanTryToCastSpell(pVictim, o.spell))
+            if (!o.spell || m_bot.IsHeldFromRotation(o.spell) || !castable(o.spell))
                 continue;
             Commander::DamageSpellValue::Rating const r =
                 Commander::DamageSpellValue::Rate(me, world, pVictim, o.spell, pFiller, nowMs, o.consumes);
@@ -88,6 +105,8 @@ bool ClassRotation::CastBestDamage(Unit* pVictim, std::initializer_list<DamageOp
 
     if (!known)
     {
+        if (shotGcd)
+            return true;
         for (DamageOption const& o : options)
             if (Cast(pVictim, o.spell))
                 return true;
@@ -104,6 +123,12 @@ bool ClassRotation::CastBestDamage(Unit* pVictim, std::initializer_list<DamageOp
             if (shooting || StartWand(pVictim))
                 return true;
             continue;
+        }
+        if (shotGcd)
+        {
+            // (cast on the first tick after the GCD, the same choice made again then)
+            me->InterruptSpell(CURRENT_AUTOREPEAT_SPELL, true);
+            return true;
         }
         if (m_bot.DoCastSpell(pVictim, r.spell) == SPELL_CAST_OK)
             return true;

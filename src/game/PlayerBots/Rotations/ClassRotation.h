@@ -71,7 +71,9 @@ protected:
     // before the victim dies, less the mana's worth), the next when a cast is refused; worth
     // nothing (the mana is worth more than the damage it lands): not cast. The wand best: kept
     // going or started (StartWand); a spell best: cast, which ends the wand. Inside a global
-    // cooldown or a cast: nothing chosen (true). Values unknown (DamageSpellValue::Rating::known):
+    // cooldown or a cast: nothing chosen (true), except the GCD of a wand shot while the wand
+    // runs at it: a spell ready when it ends and worth more stops the wand (cast the tick after,
+    // 2026-12-05). Values unknown (DamageSpellValue::Rating::known):
     // the first in the list that casts, then the wand below 5% mana. True = acted or waiting
     // (the wand counts); false = nothing to do on it (out of range: the caller walks closer).
     bool CastBestDamage(Unit* pVictim, std::initializer_list<DamageOption> options, bool withWand = false);
