@@ -120,19 +120,18 @@ namespace Professions
             auto itr = Data().find(skill);
             return itr != Data().end() ? &itr->second : nullptr;
         }
+    }
 
-        // The profession a spell belongs to, 0 = none.
-        uint32 ProfessionOf(uint32 spellId)
-        {
-            if (SpellLearnSkillNode const* node = sSpellMgr.GetSpellLearnSkill(spellId))
-                if (IsProfession(node->skill))
-                    return node->skill;
-            SkillLineAbilityMapBounds const bounds = sSpellMgr.GetSkillLineAbilityMapBoundsBySpellId(spellId);
-            for (auto itr = bounds.first; itr != bounds.second; ++itr)
-                if (IsProfession(itr->second->skillId))
-                    return itr->second->skillId;
-            return 0;
-        }
+    uint32 ProfessionOf(uint32 spellId)
+    {
+        if (SpellLearnSkillNode const* node = sSpellMgr.GetSpellLearnSkill(spellId))
+            if (IsProfession(node->skill))
+                return node->skill;
+        SkillLineAbilityMapBounds const bounds = sSpellMgr.GetSkillLineAbilityMapBoundsBySpellId(spellId);
+        for (auto itr = bounds.first; itr != bounds.second; ++itr)
+            if (IsProfession(itr->second->skillId))
+                return itr->second->skillId;
+        return 0;
     }
 
     Kind KindOf(uint32 skill)

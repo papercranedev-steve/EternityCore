@@ -146,6 +146,10 @@ namespace Supplies
                 SpellEntry const* spell = sSpellMgr.GetSpellEntry(entry.first);
                 if (!spell || spell->IsPassiveSpell() || CreatesOrEnchantsItems(spell))
                     continue;
+                // A profession's spells are not cast on the road (Basic Campfire's Simple Wood);
+                // what it makes is the made rows' business (MadeFoodAndDrinkNeeds).
+                if (Professions::ProfessionOf(spell->Id))
+                    continue;
                 Priority const priority = PriorityOf(spell);
                 // Portals are what the party travels by (the talk window's "open a portal"):
                 // below half the stock, a trip of its own.

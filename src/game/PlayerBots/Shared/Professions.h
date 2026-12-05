@@ -48,6 +48,8 @@ namespace BotShared
         bool IsProfession(uint32 skill);
         std::vector<uint32> const& Primaries();     // crafting and gathering
         std::vector<uint32> const& Secondaries();
+        // The profession a spell belongs to (learns its skill or is on its skill line), 0 = none.
+        uint32 ProfessionOf(uint32 spellId);
 
         // A rank a profession trainer teaches: the spell that sets the skill line's maximum.
         struct Rank

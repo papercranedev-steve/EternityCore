@@ -6,7 +6,8 @@
  *  - reagents of the spells it knows (highest rank of each spell only), when some vendor sells
  *    them: Arcane Powder, Holy Candle, Symbol of Kings, Wild Berries / Thornroot, Rebirth seeds,
  *    Rune of Teleportation, Light Feather, Flash Powder ... Crafting and poison making (spells
- *    that create or enchant items) and reagents no vendor sells (Soul Shard) are left out;
+ *    that create or enchant items), profession spells (Basic Campfire) and reagents no vendor
+ *    sells (Soul Shard) are left out;
  *  - extra items that are not a spell's reagent (EXTRA table: the Ankh for Reincarnation);
  *  - ammo for the ranged weapon it wears;
  *  - food, and drink when it has mana (Shared/FoodAndDrink: what PartyBotAI rests with);
