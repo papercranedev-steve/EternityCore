@@ -85,6 +85,7 @@
 #include "world/world_event_wareffort.h"
 #include "PlayerBots/Shared/QuestEvents.h"
 #include "PlayerBots/Shared/QuestOverrides.h"
+#include "PlayerBots/Shared/XpCatchUp.h"
 
 #include <climits>
 
@@ -3034,6 +3035,9 @@ void Player::GiveXP(uint32 xp, Unit const* victim)
 
     if (GetPersonalXpRate() >= 0.0f)
         xp *= GetPersonalXpRate();
+
+    // party bots: a bot behind its real player catches up to about a level below him
+    xp = BotShared::XpCatchUp::Adjust(this, xp);
 
     if (xp < 1)
         return;

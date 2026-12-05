@@ -32,6 +32,7 @@
 #include "Shared/ClassQuestChains.h"
 #include "Shared/I18n.h"
 #include "Shared/Phrases.h"
+#include "Shared/XpCatchUp.h"
 #include "Shared/Gaze.h"
 #include "Shared/Handover.h"
 #include "Shared/GivenItems.h"
@@ -85,6 +86,7 @@ void PlayerBotMgr::LoadConfig()
 
     BotShared::I18n::LoadConfig();  // PlayerBots/Shared/: languages and the bots' text
     BotShared::Phrases::LoadConfig();
+    BotShared::XpCatchUp::LoadConfig();
     sPopulationMgr.LoadConfig();    // PlayerBots/Population/
     sCompanionMgr.LoadConfig();     // PlayerBots/Companions/
 

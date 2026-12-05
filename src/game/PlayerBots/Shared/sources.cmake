@@ -103,6 +103,8 @@ set(BOTSHARED_SRCS
   ${BOTSHARED_DIR}/DungeonClears.cpp
   ${BOTSHARED_DIR}/QuestEvents.h
   ${BOTSHARED_DIR}/QuestEvents.cpp
+  ${BOTSHARED_DIR}/XpCatchUp.h
+  ${BOTSHARED_DIR}/XpCatchUp.cpp
   ${BOTSHARED_DIR}/QuestMirror.h
   ${BOTSHARED_DIR}/QuestMirror.cpp
   ${BOTSHARED_DIR}/QuestOverrides.h
