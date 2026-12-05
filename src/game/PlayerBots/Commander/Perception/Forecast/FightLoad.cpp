@@ -503,6 +503,20 @@ namespace FightLoad
             h.restRegenPerSec = m.manaRegen;
             out.healers.push_back(std::move(h));
         }
+
+        bool IsSpare(Lineup const& lineup, ObjectGuid g)
+        {
+            return std::find(lineup.spareHealers.begin(), lineup.spareHealers.end(), g) != lineup.spareHealers.end();
+        }
+
+        // The players in the healer role (IsPlayerHealer) besides the healer bots, those of
+        // `lineup` aside (added there).
+        void AddPlayerHealers(WorldModel const& world, Lineup const& lineup, Input& out)
+        {
+            for (PartyMemberFacts const& m : world.party)
+                if (IsPlayerHealer(m) && !IsSpare(lineup, m.guid))
+                    AddSpareHealer(world, m, out);
+        }
     }
 
     bool IsPlayerHealer(PartyMemberFacts const& m)
@@ -598,6 +612,7 @@ namespace FightLoad
             AddSpawns(out, e.guid, e.entry, false, *tank);
         }
         AddHealers(world, out);
+        AddPlayerHealers(world, lineup, out);
         for (ObjectGuid g : lineup.spareHealers)
             if (PartyMemberFacts const* m = world.FindMember(g))
                 AddSpareHealer(world, *m, out);
@@ -665,9 +680,7 @@ namespace FightLoad
                     AddSpawns(out, c->GetObjectGuid(), c->GetEntry(), !c->IsInCombat(), *tank);
                 }
         AddHealers(world, out);
-        for (PartyMemberFacts const& m : world.party)
-            if (IsPlayerHealer(m))
-                AddSpareHealer(world, m, out);
+        AddPlayerHealers(world, Lineup(), out);
         return true;
     }
 }

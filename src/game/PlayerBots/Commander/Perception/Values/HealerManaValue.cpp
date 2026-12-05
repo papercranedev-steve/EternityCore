@@ -24,12 +24,8 @@ namespace HealerManaValue
         if (!holder)
             return 0.0f;
 
-        FightLoad::Lineup lineup;
-        for (PartyMemberFacts const& m : world.party)
-            if (IsPlayerHealer(m))
-                lineup.spareHealers.push_back(m.guid);
-        FightLoad::Input in;
-        if (!FightLoad::FromWorld(world, lineup, in))
+        FightLoad::Input in;    // (players in the healer role too: FromWorld)
+        if (!FightLoad::FromWorld(world, in))
             return 0.0f;
 
         FightLoad::Healer* boosted = nullptr;

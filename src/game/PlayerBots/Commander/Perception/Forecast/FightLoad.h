@@ -21,8 +21,9 @@
  *            of the mana efficiency), the fastest in an emergency. Mana for the heal plus
  *            ManaBudget::OVERHEAL waste, regenerating at its in-combat rate. Not counted:
  *            Illumination, potions (a caller may add them: Healer::itemMana), Lay on Hands.
- *            Players count only where a caller adds them (Lineup::spareHealers; Build: a
- *            player in the healer role, IsPlayerHealer), their heals at PLAYER_HEAL_SHARE.
+ *            Players: those in the healer role always (IsPlayerHealer; Build and FromWorld),
+ *            the others where a caller adds them (Lineup::spareHealers), their heals at
+ *            PLAYER_HEAL_SHARE.
  *   spawns   (todo 9) a creature's death spawns come when it dies, its aggro summons with it
  *            (Build, FromWorld; CreatureProfile::deathSpawns / aggroSpawns, health and melee
  *            from the template); a self-destruct blows up on the tank lifeSec after it came
@@ -191,7 +192,9 @@ namespace FightLoad
     bool Build(WorldModel const& world, Map* map, std::vector<ObjectGuid> const& creatures, Input& out);
     Foe FoeOf(Creature const* creature, PartyMemberFacts const& tank);
     // The current fight from the facts only (pure): every acting enemy of ours; one under a
-    // control effect joins when it ends (sameFight).
+    // control effect joins when it ends (sameFight). Healers as Build's: the healer bots and
+    // the players in the healer role (until 2026-12-05 only the bots: with a priest player and
+    // no healer bot the fight spot judged every patrol as fought unhealed and walked away).
     bool FromWorld(WorldModel const& world, Input& out);
 
     // Who carries the current fight, when it is not the party as it stands (user 2026-11-15,
